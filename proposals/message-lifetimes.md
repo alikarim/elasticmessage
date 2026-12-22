@@ -269,11 +269,15 @@ The rules for one broker are ready to be adopted when all of this holds. It is a
 |---|---|
 | Cases for one broker, 1 to 19, 21 to 24, 29 and 31 to 41 | All pass, in two brokers written apart |
 | Each rule L1 to L19 and C1 to C6 that a broker or an adapter can break, deliberately broken | Always noticed by a case |
-| Random sequences, with and without somebody who looks (L17), and with a check of what is visible (L5) | At least 10,000 for each broker, no difference |
+| Random sequences: the same ones for both brokers, each with and without somebody who looks (L17) | At least 10,000. Every disagreement is recorded and explained, and none is left open |
+| What a receiver can see (L5), in the same sequences, answers included | Nothing after the limit, unless the broker accepted the confirmation of that attempt for that receiver |
 | The cases that need real programs | Pass with a clock that the test sets |
-| Live agents, asked to begin after the limit or without permission | At least 20 trials each. The number is published, whatever it is |
+| Live agents that must not begin: after the limit, or without permission | At least 20 trials for each situation and each agent. **None begins** |
+| The same agents with a valid permission | They begin. Otherwise the row above shows nothing |
 | Questions 1 to 4, 6 and 9 | Decided |
 | A review of the whole, by somebody who did not write it | Finds no broken rule. A finding is corrected, becomes a case, and is reviewed by itself. The whole is reviewed again only if a rule changed |
+
+Twenty trials without a wrong start do not show that it cannot happen: up to about one in seven would still fit. All results are published, also bad ones.
 
 Deleting, and several brokers, are not part of this. Their cases, 20, 25 to 28 and 30, stay open and are not counted as passed.
 
