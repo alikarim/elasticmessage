@@ -284,3 +284,23 @@ impl World {
     let args = std::fs::read_to_string(w.file("a.args")).unwrap() + &std::fs::read_to_string(w.file("b.args")).unwrap(); assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp__em\"]}").count(), 2, "{args}"); assert_eq!(args.matches("approval").count(), args.matches("mcp_servers.em.default_tools_approval_mode").count(), "{args}");
     for x in ["dangerously", "bypass", "sandbox", "--yolo", "full-auto", "permission-mode", "trust"] { assert!(!args.contains(x), "{x}"); }
 }
+
+// ---- What other programs rely on
+/// Commands, their output, and what the hosts are started with. If this fails, a program that starts `em` may break: change the file only on purpose, with EM_RECORD=1.
+#[test] fn what_other_programs_rely_on_stays() {
+    use std::fmt::Write; let mut w = World::new(); let mut o = String::new(); w.start("a", &["--tasks-from", "b"]); w.codex("b", Some("completed")); assert!(until(10, || w.agent("b") == "idle"));
+    let q = id(&w.tool("b", "ask", json!({"to": "a", "text": "Which port?"})));
+    // In a session of its own: with a terminal it would be the person, and `run` would start something.
+    let em = |a: &[&str]| { use std::os::unix::process::CommandExt; let mut c = Command::new(EM); c.args(["--home", &w.home()]).args(a).stdin(Stdio::null()); unsafe { c.pre_exec(|| { libc::setsid(); Ok(()) }); } let r = c.output().unwrap(); format!("$ em {}\n{}{}exit {}\n\n", a.join(" "), String::from_utf8_lossy(&r.stdout), String::from_utf8_lossy(&r.stderr), r.status.code().unwrap_or(-1)) };
+    for a in [&["help"][..], &["status"], &["status", "--all"], &["status", "--json"], &["run"], &["run", "other"], &["run", "claude"], &["run", "claude", "--name", "c", "--what"], &["run", "claude", "--name", "c"], &["retry", "msg_0000000000"], &["close", "msg_0000000000"], &["hook", "claude", "stop"], &["hook", "other", "stop"], &["mcp"]] { o += &em(a); }
+    for a in ["a", "b"] { writeln!(o, "{a} is started with\n{}", std::fs::read_to_string(w.file(&format!("{a}.args"))).unwrap()).unwrap(); writeln!(o, "{a} is told\n{}", std::fs::read_to_string(w.file(&format!("h/run/{a}.txt"))).unwrap()).unwrap(); }
+    writeln!(o, "files\n{}", { let mut l: Vec<_> = std::fs::read_dir(w.file("h")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect(); l.sort(); l.join(" ") }).unwrap();
+    for x in ["a", "b"] { writeln!(o, "\ntools of {x}\n{}", w.run(x, &format!("echo '{}' | {EM} --home {} mcp", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), w.home()))).unwrap(); }
+    // What differs at each run.
+    let real = std::fs::canonicalize(&w.dir).unwrap().display().to_string(); let mut o = o.replace(&q, "MSG").replace(EM, "EM").replace(&real, "DIR").replace(&w.dir.display().to_string(), "DIR");
+    for (before, fits) in [("--session-id ", "0123456789abcdef-"), ("run/codex-", "0123456789"), ("\"pid\":", "0123456789"), ("\"created\":", "0123456789"), ("\"since\":", "0123456789"), ("_at\":\"", "0123456789-T:Z"), ("_at\":", "0123456789"), ("\"at\":", "0123456789"), ("\"thread\":\"thr_", "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"), ("\"ends\":", "0123456789"), ("\"host_ref\":\"", "0123456789abcdef-")] {
+        let mut out = String::new(); let mut rest = o.as_str(); while let Some(i) = rest.find(before) { let j = i + before.len(); out += &rest[..j]; rest = &rest[j..]; let n = rest.find(|c| !fits.contains(c)).unwrap_or(rest.len()); if n > 0 { out.push('N'); rest = &rest[n..]; } } out += rest; o = out;
+    }
+    let f = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/relied-on.txt"); if std::env::var_os("EM_RECORD").is_some() { std::fs::write(&f, &o).unwrap(); }
+    let want = std::fs::read_to_string(&f).unwrap(); for (n, (x, y)) in want.lines().zip(o.lines()).enumerate() { assert_eq!(x, y, "line {} of relied-on.txt", n + 1); } assert_eq!(want.lines().count(), o.lines().count());
+}
