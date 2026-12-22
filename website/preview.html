@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- The picture that a shared link shows. See "Preview image" in README.md. -->
+<html lang="en"><meta charset="utf-8"><title>Preview image</title><link rel="stylesheet" href="public/site.css">
+<style>
+body{width:1200px;height:630px;background:#fff;padding:58px 72px 50px;display:flex;flex-direction:column;overflow:hidden}
+.name{display:flex;align-items:center;gap:16px;font-size:64px;font-weight:660;letter-spacing:-.065em}
+.name img{width:86px;margin-left:-10px}
+.name span{color:var(--accent)}
+.lead{font-size:31px;letter-spacing:-.04em;color:#4f5054;margin-top:14px;line-height:1.3}
+.flow{flex:1;display:grid;grid-template-columns:300px 1fr 132px 1fr 300px;align-items:center;margin:6px 0 0}
+.who{border:1.5px solid #dcdcda;border-radius:20px;background:#fff;box-shadow:0 12px 24px -14px #28211a33;padding:29px 0;text-align:center;font-size:29px;font-weight:620;letter-spacing:-.045em}
+.flow .hub{width:132px;box-shadow:inset 0 2px 3px #ffebc2,inset 0 -4px 6px #af240760,0 4px 0 #d73d0c,0 12px 22px #ee4d1740}
+.way{display:grid;gap:17px;padding:0 20px;text-align:center;font-size:23px;font-weight:600;letter-spacing:-.03em;color:#cb420f}
+.way svg{width:100%;height:16px;stroke:#ff5522;stroke-width:2.6}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1.5px solid var(--rule);padding-top:25px;font-size:25px;font-weight:560;letter-spacing:-.035em}
+.foot span{color:var(--muted);font-weight:500}
+</style>
+<body>
+<div class="name"><img src="public/mark.svg" alt="">Elastic Message</div>
+<div class="lead">Messages delivered. Requests remembered.</div>
+<div class="flow">
+<div class="who">Participant A</div>
+<div class="way"><div>ask<svg viewBox="0 0 150 16"><path d="M2 8h146m-8-6 8 6-8 6"/></svg></div><div><svg viewBox="0 0 150 16"><path d="M148 8H2m8-6-8 6 8 6"/></svg>reply</div></div>
+<div class="hub"><div class="symbol"></div></div>
+<div class="way"><div>ask<svg viewBox="0 0 150 16"><path d="M2 8h146m-8-6 8 6-8 6"/></svg></div><div><svg viewBox="0 0 150 16"><path d="M148 8H2m8-6-8 6 8 6"/></svg>reply</div></div>
+<div class="who">Participant B</div>
+</div>
+<div class="foot">elasticmessage.com<span>Developer preview · em/0.2</span></div>
+</body></html>

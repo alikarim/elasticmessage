@@ -29,11 +29,16 @@ function metadata(page,title,description){
 <meta property="og:type" content="website">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${name}">
-<meta property="og:description" content="${description}">`;
+<meta property="og:description" content="${description}">
+<meta property="og:image" content="${origin}/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
+<meta name="twitter:card" content="summary_large_image">`;
 }
 // Only the reviewed static files belong in the upload directory.
 const assets=['404.html','Inter-LICENSE.txt','LICENSE.txt','_headers','coverage.json','em-conform',
- 'inter.woff2','mark.svg','message.schema.json','messages.jsonl','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
+ 'inter.woff2','mark.svg','message.schema.json','messages.jsonl','preview.png','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
 function checkPublicFiles(complete){
 const expected=new Set([...assets,...pages.map(page=>(page||'index')+'.html')]);
 for(const entry of readdirSync('public',{withFileTypes:true})){
