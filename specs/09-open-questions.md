@@ -1,0 +1,64 @@
+# 09. Open questions
+
+## Answered
+
+| # | Answer | Evidence |
+|---|---|---|
+| Q1 | **Yes.** An open, idle Codex terminal picks up `codex queue`. While busy, it does so after its current work | 20 of 20, [probes](../probes/README.md) |
+| Q2 | **Yes, for short waits.** An idle Claude Code session is woken by `asyncRewake`. How long a waiter may live is still open | 10 of 10 |
+
+| Q3 | **Avoided.** Agents act through MCP tools, which the hosts run outside their command sandbox | [NATIVE.md](../probes/NATIVE.md) |
+| Q8 | **Yes.** A request outlives real compaction | 4 of 4, [STAGE3.md](../probes/STAGE3.md) |
+| Q7 | **Yes.** `turn/steer` on Codex's app-server, with the notice | same |
+
+## Still to test
+
+| # | Question | Why it matters |
+|---|---|---|
+| Q2b | What happens when a Claude Code waiter reaches its time limit (one day)? | An idle session may become unreachable until its next turn |
+| Q10 | Does a full ring of dependent questions resolve with real agents? | Agents have taken a shortcut both times |
+| Q11 | From what size of assignment does talking pay for its tokens? | It did not in a small one |
+| Q12 | Does an agent repeat an operation after compaction made it forget? | Conversation identity does not cover it: [gap N2](11-guarantees.md#not-guaranteed). If it is measured, the hosts do report compaction |
+| Q13 | Do ordinary answers disclose private facts, and do refusal codes make agents refuse more or explain elsewhere? | Only refusals are limited |
+| Q9 | Does a Codex conversation changed with `/new` keep receiving? | The adapter follows the first conversation only |
+| Q4 | Does Kiro's V3 `Stop` hook really continue on `{"decision":"block"}`? | Decides its adapter |
+| Q5 | Does a background command finishing in `agy` wake the agent? | Would give agy an idle route |
+
+## Decided
+
+| # | Decision | Answer |
+|---|---|---|
+| D1 | Build, contribute to hcom, or fork | **Build natively.** hcom is a benchmark, not a dependency (the owner, 2026-12-21) |
+| D2 | Language | Rust |
+| D5 | Who may give tasks? | Only agents the person names at launch |
+| D6 | May the broker resume an ended session? | No. The person does, with `--resume` |
+| D9 | How does the broker know who is calling? | From the operating system, not from a token |
+| D11 | May an interrupted question be given to another conversation? | Only after the person's `em retry` |
+
+## To decide
+
+| # | Decision | Proposal |
+|---|---|---|
+| D3 | License | Open |
+| D4 | Command name | `em`; check that it is free |
+| D7 | How are agents on other machines authenticated? | Not designed. Needed before any network use |
+| D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |
+| D10 | How long are messages kept? | Nothing is deleted yet. See [below](#d10-how-long-messages-are-kept) |
+| D12 | Should a `task` have a time limit? | Not now. In a circle of tasks each link waits for the person, but the person has been told |
+
+## D10: how long messages are kept
+
+**Measured.** About 0.9 KB per short message, 1.1 KB with 400 characters of text; the text and its fields are two thirds of it. A thousand messages a day make 1 MB a day. Speed does not depend on history. Deleting 6,600 messages took 52 ms on a scratch store, and the space is reused without further work.
+
+So neither disk nor speed asks for deletion. **Privacy does:** every message stays readable as plain text.
+
+**What still looks back at old messages**
+
+| Rule | Needs | If it is deleted |
+|---|---|---|
+| Same `id` twice is one message | The old message | A very late repeat becomes a new message |
+| An answer sent twice is one answer | The old request | It is refused with `not_open`; harmless |
+| `reply_to`, hops, thread | The parent | The message is refused |
+| Reminders, retry, waiting | Open requests | **Must not be deleted** |
+
+**Proposal, not built.** The unit is a whole thread. It may go when none of its requests is open or waits for the person, nothing in it is undelivered, and its last message is older than 30 days. The person can delete a thread at once. Both need the rule "messages are never deleted" to become "only whole closed threads are", so they need the owner's word first.
