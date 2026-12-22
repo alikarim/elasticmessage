@@ -45,6 +45,7 @@
 | D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |
 | D10 | How long are messages kept? | Nothing is deleted yet. See [below](#d10-how-long-messages-are-kept) |
 | D12 | Should a `task` have a time limit? | Not now. In a circle of tasks each link waits for the person, but the person has been told |
+| D13 | How long is a message good for: delivery, start of the work, outcome, storage? | A [draft](../proposals/message-lifetimes.md), before `em/1.0`. Nothing of it is in force |
 
 ## D10: how long messages are kept
 
