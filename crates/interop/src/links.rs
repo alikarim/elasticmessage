@@ -1,6 +1,6 @@
 //! Real transports. Each link moves one codec's frames between two ends over a socket or a child process.
 use crate::codec::*;
-use em_core::*;
+use em_protocol::*;
 use anyhow::{Context, Result, bail};
 use axum::{Router, body::{Body, Bytes}, extract::{Query, State, WebSocketUpgrade, ws}, http::HeaderMap, response::{IntoResponse, Response}, routing::{any, get, post}};
 use futures::{FutureExt, SinkExt, StreamExt, future::BoxFuture};

@@ -1,5 +1,5 @@
 //! The driver of tests/messages for this implementation: one message per line in, its hash or a refusal per line out.
-use em_core::*;
+use em_protocol::*;
 use std::io::{BufRead, Write};
 fn main() -> std::io::Result<()> {
     for line in std::io::stdin().lock().lines() {

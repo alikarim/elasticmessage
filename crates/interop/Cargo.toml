@@ -8,7 +8,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-em-core = { path = "../core" }
+em-protocol = { path = "../protocol" }
 anyhow = "1.0.105"
 async-nats = { version = "0.53.0", default-features = false, features = ["ring", "jetstream", "nuid", "server_2_12"] }
 async-stream = "0.3.6"

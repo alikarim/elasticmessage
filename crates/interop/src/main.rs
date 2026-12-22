@@ -1,6 +1,6 @@
 //! Conformance run: does a payload that enters as protocol A leave as protocol B with the same hash?
 mod cases; mod codec; mod links;
-use em_core::*;
+use em_protocol::*;
 use anyhow::{Result, anyhow};
 use codec::*;
 use futures::future::join_all;

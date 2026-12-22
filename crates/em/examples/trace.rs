@@ -1,6 +1,6 @@
 //! The driver of tests/behaviour for this broker: one JSON question per line in, one answer per line out.
 use em::broker::*;
-use em_core::Refusal;
+use em_protocol::Refusal;
 use serde_json::{Value, json};
 use std::{collections::HashMap, io::{BufRead, Write}};
 /// What the text says, as items. Peer text cannot start a line with our wrapper.
@@ -17,7 +17,7 @@ fn main() -> anyhow::Result<()> {
     let d = std::env::temp_dir().join(new_id("em-trace-")); std::fs::create_dir_all(&d)?; let path = d.join("em.db"); let mut b = Broker::open(&path)?;
     let (mut pids, mut ids, mut claims) = (HashMap::<String, i64>::new(), HashMap::<String, String>::new(), HashMap::<String, Vec<(i64, i64)>>::new());
     for line in std::io::stdin().lock().lines() {
-        let line = line?; let q: Value = match em_core::read(&line) { Ok(q) => q, Err(e) => { println!("{}", json!({"error": e.code})); std::io::stdout().flush()?; continue; } }; let s = |k: &str| q[k].as_str().unwrap_or("").to_string(); let at = q["at"].as_i64().unwrap_or(0); let label = s("session"); let no = |c| Err(Refusal { code: c, why: String::new() });
+        let line = line?; let q: Value = match em_protocol::read(&line) { Ok(q) => q, Err(e) => { println!("{}", json!({"error": e.code})); std::io::stdout().flush()?; continue; } }; let s = |k: &str| q[k].as_str().unwrap_or("").to_string(); let at = q["at"].as_i64().unwrap_or(0); let label = s("session"); let no = |c| Err(Refusal { code: c, why: String::new() });
         if q["op"] == "restart" { drop(b); b = Broker::open(&path)?; println!("{}", json!({"ok": null})); std::io::stdout().flush()?; continue; }
         // As the server does it: the caller is whoever the process belongs to.
         let who = pids.get(&label).map_or(Ok(Caller::Operator), |p| b.caller(&[(*p, 1)])); let who = match who { Ok(w) => w, Err(e) => { println!("{}", json!({"error": e.code})); std::io::stdout().flush()?; continue; } }; let sid = if let Caller::Agent { session, .. } = &who { Ok(session.clone()) } else { no("denied").map(|_: ()| String::new()) };

@@ -30,14 +30,14 @@ accept = "Somebody who did not write it has answered the checklist, for a named 
 [EM-MSG-001]
 rule = "A stored message has v, id, seq, thread, from, to, kind, parts, hops and created_at"
 says = ['02: | `created_at` | broker | For display only']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 negative = ["message:without-id", "message:without-thread", "message:without-from", "message:without-created-at", "message:without-v", "message:without-seq", "message:without-to", "message:without-kind", "message:without-parts", "message:without-hops"]
 break-reader = [["string(m.created_at)", "true", "whole(m.hops, 0)", "true", "whole(m.seq, 1)", "true", "THREAD.test(m.thread)", "true", "string(m.from) && ", "", "ID.test(m.id)", "true"], ["m.v === 'em/0.2'", "(m.v ?? 'em/0.2') === 'em/0.2'"], ["Array.isArray(m.to) && m.to.length > 0 && m.to.every(", "(m.to ??= ['x']).every("], ["must(NEW.includes(m.kind) || ANSWER.includes(m.kind));", "m.kind ??= 'inform';"], ["must(Array.isArray(m.parts) && m.parts.length > 0);", "m.parts ??= [];"], ["whole(m.hops, 0)", "whole(m.hops ??= 0, 0)"]]
 
 [EM-MSG-002]
 rule = "id and thread are msg_ or thr_ and 10 to 26 digits or capitals"
 says = ['02: | `id` | sender | Unique']
-code = "core/lib.rs:id_ok"
+code = "protocol/lib.rs:id_ok"
 negative = ["message:id-lower-case", "message:id-other-prefix", "message:thread-other-prefix"]
 boundary = ["message:id-9", "message:id-27", "message:thread-27", "message:id-10", "message:id-26", "message:thread-26"]
 break-reader = [["const ID = /^msg_[0-9A-Z]{10,26}$/", "const ID = /^msg_[0-9A-Z]{9,26}$/"], ["const ID = /^msg_[0-9A-Z]{10,26}$/", "const ID = /^msg_[0-9A-Z]{10,27}$/"], ["const ID = /^msg_[0-9A-Z]{10,26}$/", "const ID = /^[a-z]+_[0-9A-Za-z]{10,26}$/"], ["THREAD = /^thr_[0-9A-Z]{10,26}$/", "THREAD = /^[a-z]+_[0-9A-Z]{10,27}$/"], ["const ID = /^msg_[0-9A-Z]{10,26}$/", "const ID = /^msg_[0-9A-Z]{11,25}$/"], ["THREAD = /^thr_[0-9A-Z]{10,26}$/", "THREAD = /^thr_[0-9A-Z]{10,25}$/"]]
@@ -45,7 +45,7 @@ break-reader = [["const ID = /^msg_[0-9A-Z]{10,26}$/", "const ID = /^msg_[0-9A-Z
 [EM-MSG-003]
 rule = "An agent name is a small letter and up to 31 small letters, digits or dashes"
 says = ['02: | `to` | sender | Agent names']
-code = "core/lib.rs:name_ok"
+code = "protocol/lib.rs:name_ok"
 positive = ["message:to-three"]
 negative = ["message:name-capital", "message:name-digit-first", "message:name-empty", "message:name-newline", "message:to-bad-name"]
 boundary = ["message:name-32", "message:name-33", "message:name-1"]
@@ -54,7 +54,7 @@ break-reader = [["NAME = /^[a-z][a-z0-9-]{0,31}$/", "NAME = /^[a-z][a-z0-9-]{0,3
 [EM-MSG-004]
 rule = "to names at least one receiver, and none twice"
 says = ['12: | Malformed message, part, name']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 negative = ["message:to-none", "message:to-twice", "receiver-of-an-answer"]
 break = [["new Set(to).size !== to.length", "false"]]
 break-reader = [["m.to.length > 0 && ", ""], ["must(new Set(m.to).size === m.to.length);", ""]]
@@ -62,7 +62,7 @@ break-reader = [["m.to.length > 0 && ", ""], ["must(new Set(m.to).size === m.to.
 [EM-MSG-005]
 rule = "seq starts at 1"
 says = ['02: | `seq` | broker | Strictly increasing']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 negative = ["message:seq-text"]
 boundary = ["message:seq-0", "message:seq-1"]
 break-reader = [["whole(m.seq, 1)", "true"], ["whole(m.seq, 1)", "whole(m.seq, 2)"]]
@@ -70,7 +70,7 @@ break-reader = [["whole(m.seq, 1)", "true"], ["whole(m.seq, 1)", "whole(m.seq, 2
 [EM-MSG-006]
 rule = "kind is one of ten. An unknown kind is refused"
 says = ['02: | `kind` | sender | See below', '02: Unknown kinds are refused, because guessing']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:kind-reply", "message:kind-ask", "message:kind-task", "message:kind-accept", "message:kind-progress", "message:kind-done", "message:kind-failed", "message:kind-decline", "message:kind-cancel"]
 negative = ["message:kind-unknown-about-something", "message:kind-unknown", "message-shapes", "message:kind-capital"]
 break = [["|| !(NEW.includes(kind) || FITS[kind])", ""]]
@@ -79,14 +79,14 @@ break-reader = [["must(NEW.includes(m.kind) || ANSWER.includes(m.kind));", "", "
 [EM-MSG-007]
 rule = "A kind that answers or changes a request names it in reply_to"
 says = ['02: | `reply_to` | sender | Required']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 negative = ["message:kind-reply-about-nothing", "message:kind-accept-about-nothing", "message:reply-to-malformed", "message:kind-progress-about-nothing", "message:kind-done-about-nothing", "message:kind-failed-about-nothing", "message:kind-decline-about-nothing", "message:kind-cancel-about-nothing"]
 break-reader = [["else must(NEW.includes(m.kind));", ""], ["must(ID.test(m.reply_to))", ""]]
 
 [EM-MSG-008]
 rule = "A message has at least one part, of type text, data, file or url"
 says = ['02: | `parts` | sender | At least one', '02: | `text` | `text` | Shown', '02: | `data` | `data`, `media_type`', '02: | `file` | `path` or `blob`']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:data-null"]
 negative = ["message:no-parts", "message:part-unknown", "message:part-without-type", "message-shapes", "message:data-without-data"]
 break = [["|| parts.length === 0) bad()", ") bad()"], ["} else bad();\n  }", "}\n  }"]]
@@ -95,7 +95,7 @@ break-reader = [[" && m.parts.length > 0", ""], ["must(object(p) && Object.hasOw
 [EM-MSG-009]
 rule = "A text part is not empty"
 says = ['02: A `text` part is not empty. Text is never trimmed']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:text-space"]
 negative = ["message:text-empty", "message-shapes"]
 break = [["|| p.text === ''", ""]]
@@ -104,14 +104,14 @@ break-reader = [[" && p.text !== ''", ""], ["p.text !== ''", "p.text.trim() !== 
 [EM-MSG-010]
 rule = "Text is never trimmed, normalized or re-wrapped"
 says = ['02: Text is never trimmed']
-code = "core/lib.rs:hash"
+code = "protocol/lib.rs:hash"
 positive = ["message:text-outer-space", "message:text-line-endings", "message:text-decomposed", "message:text-composed", "message:text-emoji", "message:whole-surrogate-pair"]
 break-reader = [["known[f] = p[f];", "known[f] = f === 'text' ? p[f].trim() : p[f];"], ["known[f] = p[f];", "known[f] = f === 'text' ? p[f].normalize('NFC') : p[f];"], ["known[f] = p[f];", "known[f] = f === 'text' ? p[f].replace(/\\r\\n?/g, '\\n') : p[f];"], ["known[f] = p[f];", "known[f] = f === 'text' ? p[f].normalize('NFD').replace(/\\p{Extended_Pictographic}/gu, '') : p[f];"]]
 
 [EM-MSG-011]
 rule = "text and data together are at most 8,000 Unicode characters, data counted as canonical JSON"
 says = ['02: together are at most 8,000 Unicode characters']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 boundary = ["message:text-8000", "message:text-8001", "message:text-8000-of-4-bytes", "message:text-and-data-8000", "message:text-and-data-8001", "message:data-size-as-canonical-over", "message-shapes", "message:data-size-as-canonical"]
 break = [["CHARS = 8000", "CHARS = 8001"], ["CHARS = 8000", "CHARS = 7999"], ["[...p.text].length", "p.text.length"], ["size += [...canon(p.data)].length;", ""]]
 break-reader = [["<= 8000", "<= 8001"], ["<= 8000", "< 8000"], ["[...p.text].length", "p.text.length"], ["size = [...canon(p.data)].length;", "size = [...canon(p.data)].length + (canon(p.data).includes('e+') ? -1 : 0);"]]
@@ -119,7 +119,7 @@ break-reader = [["<= 8000", "<= 8001"], ["<= 8000", "< 8000"], ["[...p.text].len
 [EM-MSG-012]
 rule = "An integer that a double cannot hold with the same digits is refused, never rounded"
 says = ['02: An integer MUST be exact']
-code = "core/lib.rs:read"
+code = "protocol/lib.rs:read"
 positive = ["message:integer-as-text"]
 negative = ["message:integer-2p53-plus-1", "message:integer-1e20-plus-1", "message:integer-2p64-plus-1", "message-shapes", "message:integer-minus-2p53-plus-1", "message:integer-400-digits", "message:integer-inexact-in-meta"]
 boundary = ["message:integer-2p53-plus-2", "message:integer-1e20", "message:integer-2p63", "message:integer-2p53-minus-1"]
@@ -129,7 +129,7 @@ break-reader = [["must(typeof v !== 'number' || !/^-?\\d+$/.test(source) || v ==
 [EM-MSG-013]
 rule = "Half of a surrogate pair is refused"
 says = ['02: Strings are valid Unicode']
-code = "core/lib.rs:read"
+code = "protocol/lib.rs:read"
 negative = ["message:half-surrogate", "message-shapes"]
 break = [["!v.isWellFormed()", "false"]]
 break-reader = [["(!string(v) || v.isWellFormed())", "true"]]
@@ -137,7 +137,7 @@ break-reader = [["(!string(v) || v.isWellFormed())", "true"]]
 [EM-MSG-014]
 rule = "data and meta values nest at most 24 levels"
 says = ['02: values nest at most 24 levels']
-code = "core/lib.rs:check_value"
+code = "protocol/lib.rs:check_value"
 boundary = ["message:depth-24-objects", "message:depth-25-objects", "message:depth-24-arrays", "message:depth-25-arrays", "message:meta-depth-24", "message:meta-depth-25", "message-shapes"]
 break = [["depth(p.data) > 24", "depth(p.data) > 25"], ["depth(p.data) > 24", "depth(p.data) > 23"]]
 break-reader = [["depth(p.data) <= 24", "depth(p.data) <= 25"], ["depth(p.data) <= 24", "depth(p.data) < 24"], ["depth(v) <= 24", "true"], ["depth(v) <= 24", "depth(v) < 24"]]
@@ -145,7 +145,7 @@ break-reader = [["depth(p.data) <= 24", "depth(p.data) <= 25"], ["depth(p.data) 
 [EM-MSG-015]
 rule = "A url starts with http:// or https://"
 says = ['02: A `url` starts with']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:url-http", "message:url-https"]
 negative = ["message:url-file", "message:url-javascript", "message:url-without-scheme", "message-shapes"]
 break = [["if (!/^https?:\\/\\//.test(p.url)) bad();", ""]]
@@ -154,7 +154,7 @@ break-reader = [[" && /^https?:\\/\\//.test(p.url)", ""], ["^https?:", "^https:"
 [EM-MSG-016]
 rule = "A file has a path or a blob, not both and not neither; a path is not empty; lines is a number or a range"
 says = ['02: | `file` | `path` or `blob`']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:lines-range", "message:file-path", "message:lines-one"]
 negative = ["message:file-path-and-blob", "message:file-neither", "message:file-path-empty", "message:lines-open", "message:lines-three", "message-shapes", "message:lines-empty"]
 break = [["(p.path == null) === (p.blob == null)", "false"], ["|| p.path === ''", ""], [" || p.lines != null && !/^[0-9]+(-[0-9]+)?$/.test(p.lines)", ""]]
@@ -163,7 +163,7 @@ break-reader = [["must((p.path == null) !== (p.blob == null));", ""], [" && p.pa
 [EM-MSG-017]
 rule = "A blob is sha256: and 64 small hexadecimal digits"
 says = ['02: The receiver computes a `blob` reference']
-code = "core/lib.rs:blob_ok"
+code = "protocol/lib.rs:blob_ok"
 positive = ["message:file-blob"]
 negative = ["message:blob-capitals", "message:blob-short", "message:blob-other-hash", "message-shapes"]
 break = [["p.blob != null && !/^sha256:[0-9a-f]{64}$/.test(p.blob)", "false"]]
@@ -172,14 +172,14 @@ break-reader = [["/^sha256:[0-9a-f]{64}$/", "/^sha256:[0-9a-fA-F]{64}$/"], ["/^s
 [EM-MSG-018]
 rule = "The receiver computes the blob reference from the bytes it received"
 says = ['02: It does not trust the sender']
-code = "core/lib.rs:take_b64"
+code = "protocol/lib.rs:take_b64"
 positive = ["rust:a_blob_reference_is_computed_from_the_bytes"]
-break-rust = [["crates/core/src/lib.rs", "Ok(self.put(STANDARD.decode(s)?))", "self.put(STANDARD.decode(s)?); Ok(format!(\"sha256:{}\", sha(s.as_bytes())))"]]
+break-rust = [["crates/protocol/src/lib.rs", "Ok(self.put(STANDARD.decode(s)?))", "self.put(STANDARD.decode(s)?); Ok(format!(\"sha256:{}\", sha(s.as_bytes())))"]]
 
 [EM-MSG-019]
 rule = "timing is soon or turn_end, soon if missing; expires_in_s is a whole number from 1"
 says = ['02: | `timing` | sender', '02: | `expires_in_s` | sender']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:timing-turn-end"]
 negative = ["message:timing-unknown", "message-shapes", "message:expires-minus-1"]
 boundary = ["message:expires-0", "message:expires-1"]
@@ -189,7 +189,7 @@ break-reader = [["must([undefined, 'soon', 'turn_end'].includes(m.timing));", ""
 [EM-MSG-020]
 rule = "meta names are dotted and in small letters, or traceparent or tracestate; origin has protocol, source and id"
 says = ['02: | `meta` | anyone', '02: | `origin` | gateway']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 positive = ["message:meta-traceparent", "message:meta-dotted", "message:origin"]
 negative = ["message:meta-without-dot", "message:meta-capital", "message:meta-empty-segment", "message:origin-without-id"]
 break-reader = [["Object.keys(m.meta).every((k) => META.test(k)) && ", ""], ["traceparent|tracestate|", ""], ["must(object(m.origin) && ['protocol', 'source', 'id'].every((f) => string(m.origin[f])))", ""], ["|[a-z0-9_-]+(\\.[a-z0-9_-]+)+)$/", ")$/"], ["if (m.origin != null) must(", "if (m.origin != null) must(false && "]]
@@ -197,14 +197,14 @@ break-reader = [["Object.keys(m.meta).every((k) => META.test(k)) && ", ""], ["tr
 [EM-MSG-021]
 rule = "The hash is the SHA-256 of the canonical JSON (RFC 8785)"
 says = ['02: The hash of a message is the SHA-256']
-code = "core/lib.rs:hash"
+code = "protocol/lib.rs:hash"
 positive = ["message:data-keys-in-utf-16-order", "message:plain", "message:data-numbers", "message:data-media-type"]
 break-reader = [["Object.keys(v).sort()", "Object.keys(v)"], ["Object.keys(v).sort()", "Object.keys(v).sort((a, b) => a.localeCompare(b, 'en') || (a < b ? -1 : 1))"], ["canon(h)).digest", "canon(h) + '\\n').digest"], [": JSON.stringify(v);", ": typeof v === 'number' ? v.toPrecision(17) : JSON.stringify(v);"], ["data: ['data', 'media_type']", "data: ['data']"]]
 
 [EM-MSG-022]
 rule = "The hash leaves out optional fields that are null, a timing of soon and an empty meta, and nothing else that is known"
 says = ['02: with default and empty optional fields left out']
-code = "core/lib.rs:Message"
+code = "protocol/lib.rs:Message"
 positive = ["message:hash-timing-soon", "message:hash-reply-to-null", "message:hash-expires-null", "message:hash-meta-empty", "message:hash-media-type-null"]
 negative = ["message:hash-expires-1800-stays"]
 break-reader = [["if (m.timing === 'turn_end') h.timing = m.timing;", "if (m.timing) h.timing = m.timing;"], ["if (m[f] != null) h[f] = m[f];", "if (m[f] !== undefined) h[f] = m[f];"], ["if (m.meta && Object.keys(m.meta).length)", "if (m.meta)"], ["if (p[f] != null || f === 'data')", "if (p[f] !== undefined)"], ["if (m[f] != null) h[f] = m[f];", "if (m[f] != null && m[f] !== 1800) h[f] = m[f];"]]
@@ -1049,14 +1049,14 @@ break-rust = [["crates/em/src/server.rs", "if v != VERSION {", "if !v.starts_wit
 [EM-CMP-002]
 rule = "A message with another version is refused"
 says = ['15: A gateway MUST refuse']
-code = "core/lib.rs:validate"
+code = "protocol/lib.rs:validate"
 negative = ["message:version-em-0-1", "message:version-em-0-3", "message:version-em-0-20", "message:version-em-1-0", "message:version-empty", "message:version-0-2"]
 break-reader = [[" && m.v === 'em/0.2'", ""], ["m.v === 'em/0.2'", "m.v?.startsWith('em/0.')"]]
 
 [EM-CMP-003]
 rule = "Unknown fields are ignored, also in the hash"
 says = ['02: Unknown fields are ignored', '02: Fields that this version does not know']
-code = "core/lib.rs:Message"
+code = "protocol/lib.rs:Message"
 positive = ["message:unknown-field", "message:unknown-field-in-part", "message-shapes"]
 break = [["  const bad = () => refuse('invalid');\n", "  const bad = () => refuse('invalid');\n  if ('priority' in q) bad();\n"]]
 break-reader = [["  must(object(m) && m.v === 'em/0.2');", "  must(object(m) && m.v === 'em/0.2' && !('priority' in m));"], ["const h = { parts: parts.map(([p]) => p) };", "const h = { ...m, parts: m.parts };"], ["const known = { type: p.type };", "const known = { ...p };"]]
@@ -1079,9 +1079,9 @@ break-rust = [["crates/em/src/server.rs", '''m => return refuse("unknown_method"
 [EM-CMP-006]
 rule = "Each error has its number and its name"
 says = ['02: | -32602 | `invalid`', '02: | -32001', '02: | -32002', '02: | -32003', '02: | -32004', '02: | -32005', '02: | -32006', '02: | -32007', '02: | -32009', '02: | -32603']
-code = "em/server.rs:number"
+code = "protocol/lib.rs:number"
 negative = ["rust:each_error_has_its_number_and_its_name"]
-break-rust = [["crates/em/src/server.rs", '"conflict" => -32006, ', ""], ["crates/em/src/server.rs", '"not_open" => -32007', '"not_open" => -32009'], ["crates/em/src/server.rs", '"data": {"name": e.code}', '"data": {}']]
+break-rust = [["crates/protocol/src/lib.rs", '"conflict" => -32006, ', ""], ["crates/protocol/src/lib.rs", '"not_open" => -32007', '"not_open" => -32009'], ["crates/em/src/server.rs", '"data": {"name": e.code}', '"data": {}']]
 
 [EM-CMP-007]
 rule = "One JSON object per line, answered with the same id; a line ends at a line feed and nowhere else"

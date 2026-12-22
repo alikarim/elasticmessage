@@ -1,6 +1,6 @@
 //! One test per rule of specs/03 and specs/04, with time passed in.
 use em::broker::*;
-use em_core::{Kind, Part, Timing};
+use em_protocol::{Kind, Part, REASONS, Timing};
 use serde_json::Value;
 
 struct World { b: Broker, _dir: Dir }
@@ -25,7 +25,7 @@ impl World {
     fn find(&self, id: &str) -> Value { self.b.requests(&Caller::Operator, true).unwrap().as_array().unwrap().iter().find(|r| r["id"] == id).unwrap().clone() }
     fn events(&self, id: &str) -> Vec<String> { self.find(id)["history"].as_array().unwrap().iter().map(|e| e["event"].as_str().unwrap().into()).collect() }
 }
-fn code<T: std::fmt::Debug>(r: Result<T, em_core::Refusal>) -> &'static str { r.unwrap_err().code }
+fn code<T: std::fmt::Debug>(r: Result<T, em_protocol::Refusal>) -> &'static str { r.unwrap_err().code }
 /// Two agents; b is idle.
 fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let a = w.start("a", 1, &[]); let b = w.start("b", 2, &["a"]); (w, a, b) }
 

@@ -9,7 +9,7 @@ homepage.workspace = true
 description = "Elastic Message broker, command and agent adapters"
 
 [dependencies]
-em-core = { path = "../core" }
+em-protocol = { path = "../protocol" }
 anyhow = "1.0.105"
 libc = "0.2"
 serde = { version = "1.0.230", features = ["derive"] }

@@ -1,6 +1,6 @@
 //! Translation between `em` and each protocol's own message shape. Pure functions; no I/O.
 //! What a protocol has a field for goes in that field, and only the rest goes in its extension slot.
-use em_core::*;
+use em_protocol::*;
 use anyhow::{Context, Result, anyhow, bail};
 use prost::Message as _;
 use serde_json::{Map, Value, json};

@@ -1,6 +1,6 @@
 //! The broker process: a Unix socket, one JSON object per line, one thread per connection.
 use crate::{broker::*, peer};
-use em_core::{Refusal, VERSION, refuse};
+use em_protocol::{Refusal, VERSION, number, refuse};
 use serde_json::{Value, json};
 use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
@@ -40,12 +40,11 @@ fn connection(mut c: UnixStream, s: &Shared) -> std::io::Result<()> {
     let mut r = BufReader::new(c.try_clone()?); let mut line = String::new();
     while { line.clear(); r.read_line(&mut line)? > 0 } {
         let q: Value = serde_json::from_str(&line).unwrap_or_default();
-        let a = match em_core::read(&line).and_then(|_| call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone())) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
+        let a = match em_protocol::read(&line).and_then(|_| call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone())) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
         c.write_all((a.to_string() + "\n").as_bytes())?;
     }
     Ok(())
 }
-fn number(c: &str) -> i64 { match c { "unknown_recipient" => -32001, "ambiguous_recipient" => -32002, "hop_limit" => -32003, "rate_limited" => -32004, "denied" => -32005, "conflict" => -32006, "not_open" => -32007, "not_yours" => -32009, "unknown_method" => -32601, "internal" => -32603, _ => -32602 } }
 fn read<T: serde::de::DeserializeOwned>(p: Value) -> Result<T, Refusal> { serde_json::from_value(p).map_err(|e| Refusal { code: "invalid", why: e.to_string() }) }
 fn hung_up(c: &UnixStream) -> bool { let mut b = 0u8; unsafe { libc::recv(c.as_raw_fd(), (&raw mut b).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) == 0 } }
 

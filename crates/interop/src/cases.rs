@@ -1,5 +1,5 @@
 //! Test messages: hand-picked awkward ones, then seeded random ones.
-use em_core::*;
+use em_protocol::*;
 use serde_json::{Map, Value, json};
 
 pub struct Case { pub name: String, pub m: Message }

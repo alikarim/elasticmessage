@@ -1,7 +1,7 @@
 //! Whole conversations through the broker, one after another: ask, take, confirm, answer, take, confirm. Does it get slower?
 //! cargo run --release -p em --example sustained -- 20000
 use em::broker::*;
-use em_core::{Kind, Part, Timing};
+use em_protocol::{Kind, Part, Timing};
 fn main() {
     let n: i64 = std::env::args().nth(1).map_or(20_000, |x| x.parse().unwrap()); let d = std::env::var("EM_DIR").map(Into::into).unwrap_or_else(|_| std::env::temp_dir()).join(new_id("em-run-")); std::fs::create_dir_all(&d).unwrap(); let b = Broker::open(&d.join("em.db")).unwrap();
     let s: Vec<(String, Caller)> = (0..2).map(|i| { let v = b.open_session(&Caller::Operator, &Open { name: format!("a{i}"), host: "t".into(), project: "/p".into(), host_ref: None, tasks_from: vec![] }, (i + 10, 1), 0).unwrap(); let s = v["session"].as_str().unwrap().to_string(); (s.clone(), Caller::Agent { session: s, name: format!("a{i}") }) }).collect();

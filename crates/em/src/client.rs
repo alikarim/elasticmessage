@@ -1,5 +1,5 @@
 //! One call, one connection. Hooks run on every tool call, so nothing here waits longer than asked.
-use em_core::VERSION;
+use em_protocol::VERSION;
 use serde_json::{Value, json};
 use std::{io::{BufRead, BufReader, Write}, os::unix::{fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
 

@@ -1,4 +1,4 @@
-use em_core::*;
+use em_protocol::*;
 /// The sender's word for what the bytes are is not asked for, so it cannot be believed.
 #[test]
 fn a_blob_reference_is_computed_from_the_bytes() {

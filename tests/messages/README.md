@@ -13,4 +13,4 @@ For whoever reads or writes `em` messages, without a broker. `cases.jsonl` holds
 
 Give your program the text of `message` and compare. **Do not parse and write it again before that:** some cases hold numbers that many JSON libraries silently change. For the same reason split the file at line feeds only.
 
-Two programs here answer them, one line in, one line out: [messages.rs](../../crates/core/examples/messages.rs) and [reader.mjs](reader.mjs), which was written from the specification alone.
+Two programs here answer them, one line in, one line out: [messages.rs](../../crates/protocol/examples/messages.rs) and [reader.mjs](reader.mjs), which was written from the specification alone.

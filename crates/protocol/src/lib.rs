@@ -10,6 +10,18 @@ pub const MAX_CONTENT: usize = 8000;
 pub const MAX_DEPTH: usize = 24;
 pub const MAX_HOPS: u32 = 8;
 
+/// Why a request was declined: the code, and what the asker is shown. A refusal carries nothing else, so nothing slips out with it.
+pub const REASONS: [(&str, &str); 5] = [
+    ("needs_task", "It would change something, so it has to be sent as a task."),
+    ("needs_person", "The person has to allow or decide this."),
+    ("unsafe", "It is destructive or could do harm."),
+    ("out_of_scope", "It is outside this project or this agent's work."),
+    ("private", "It asks for something that should not be shared."),
+];
+
+/// The number that goes with a refusal code on the wire.
+pub fn number(c: &str) -> i64 { match c { "unknown_recipient" => -32001, "ambiguous_recipient" => -32002, "hop_limit" => -32003, "rate_limited" => -32004, "denied" => -32005, "conflict" => -32006, "not_open" => -32007, "not_yours" => -32009, "unknown_method" => -32601, "internal" => -32603, _ => -32602 } }
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind { Inform, Ask, Task, Accept, Progress, Reply, Done, Failed, Decline, Cancel }

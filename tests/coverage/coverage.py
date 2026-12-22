@@ -115,7 +115,7 @@ def failed_rust(root, tests, target):
     groups = {}
     for t in names: groups.setdefault(where[t], []).append(t)
     for (crate, file), ts in groups.items():
-        package = {"core": "em-core", "interop": "em-interop"}.get(crate, crate)
+        package = crate if crate == "em" else f"em-{crate}"
         try: p = subprocess.run(["cargo", "test", "--offline", "--locked", "-p", package, "--test", file, "--", "--exact", *ts], cwd=root, env=os.environ | {"CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=300); text = p.stdout + p.stderr
         except subprocess.TimeoutExpired: text = ""
         if "error: could not compile" in text: raise SystemExit(f"a broken rule does not compile:\n{text[-1500:]}")

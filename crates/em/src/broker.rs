@@ -1,5 +1,5 @@
 //! What the broker decides. No sockets, processes or clocks here: callers pass in who is asking and when.
-use em_core::*;
+use em_protocol::*;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -19,14 +19,6 @@ const ASK_EXPIRES: u64 = 1800;
 const BATCH: usize = 9500;
 const LIVE: &str = "('open','accepted','uncertain','escalated')";
 
-/// Why a request was declined: the code, and what the asker is shown. A refusal carries nothing else, so nothing slips out with it.
-pub const REASONS: [(&str, &str); 5] = [
-    ("needs_task", "It would change something, so it has to be sent as a task."),
-    ("needs_person", "The person has to allow or decide this."),
-    ("unsafe", "It is destructive or could do harm."),
-    ("out_of_scope", "It is outside this project or this agent's work."),
-    ("private", "It asks for something that should not be shared."),
-];
 fn reason(parts: &[Part]) -> Option<&'static str> {
     let [Part::Data { data, media_type: None }] = parts else { return None };
     let code = data.as_object().filter(|o| o.len() == 1)?.get("reason")?.as_str()?;

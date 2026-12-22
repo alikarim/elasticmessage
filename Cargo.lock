@@ -911,25 +911,12 @@ name = "em"
 version = "0.2.0"
 dependencies = [
  "anyhow",
- "em-core",
+ "em-protocol",
  "libc",
  "rusqlite",
  "serde",
  "serde_json",
  "tungstenite 0.30.0",
-]
-
-[[package]]
-name = "em-core"
-version = "0.2.0"
-dependencies = [
- "anyhow",
- "base64 0.23.1",
- "hex",
- "serde",
- "serde_json",
- "serde_json_canonicalizer",
- "sha2 0.11.3",
 ]
 
 [[package]]
@@ -942,7 +929,7 @@ dependencies = [
  "axum 0.8.9",
  "base64 0.23.1",
  "chrono",
- "em-core",
+ "em-protocol",
  "futures",
  "hex",
  "hmac 0.13.0",
@@ -966,6 +953,19 @@ dependencies = [
  "tonic",
  "tonic-prost",
  "tonic-prost-build",
+]
+
+[[package]]
+name = "em-protocol"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "hex",
+ "serde",
+ "serde_json",
+ "serde_json_canonicalizer",
+ "sha2 0.11.3",
 ]
 
 [[package]]
