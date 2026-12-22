@@ -6,18 +6,21 @@ Elastic Message is an open messaging protocol for exchanging messages, tracking 
 
 ## Architecture
 
-The protocol is the contract in the middle. Everything else is a program that speaks it, and each can be replaced.
+Client apps and adapters are independent participants. Each speaks the protocol directly to the broker, and neither goes through the other.
 
 ```
- Client apps       em (command line)  ·  Sona (IDE)  ·  yours
-                          │ start agents, show what is open, decide
- Adapters          Claude Code  ·  Codex  ·  yours
-                          │ put messages into one kind of program
- ═════════════════ Elastic Message protocol, em/0.2 ═════════════════
-                          │ messages, deliveries, requests, recovery
- Broker            Rust (reference)  ·  JavaScript (for tests)  ·  yours
-                          │
- Storage           the broker's own choice; the reference uses SQLite
+      Client apps                          Adapters
+ em · Sona · yours                Claude Code · Codex · yours
+          │                                    │
+          │ start, show, retry, close          │ deliver, confirm, report
+          ▼                                    ▼
+ ═══════════════ Elastic Message protocol, em/0.2 ═══════════════
+                             │
+                             ▼
+                          Broker
+         Rust (reference) · JavaScript (for tests) · yours
+                             │
+                          Storage
 ```
 
 | Layer | What it does | What it does not do |
@@ -27,7 +30,7 @@ The protocol is the contract in the middle. Everything else is a program that sp
 | **Adapter** | Connects one kind of program: delivers messages to it and reports whether it is working or idle | Decide who may do what |
 | **Client app** | Lets a person start agents, see open requests, and retry or close them | Change the rules |
 
-Claude Code and Codex are programs that adapters connect. They are not part of the protocol. `em run claude` is a command of the client app: it starts Claude Code with its adapter.
+Claude Code and Codex are programs that adapters connect. They are not part of the protocol. `em run claude` is a command of the client app: it starts Claude Code with its adapter. From then on the adapter talks to the broker itself.
 
 **Today** the reference broker, both adapters and the client app are built as one program, `em`. The broker speaks the protocol over a local Unix socket. Translations to [other protocols](specs/10-conformance.md), such as A2A, MCP and MQTT, exist as tested code, but the broker does not offer them yet.
 
@@ -116,7 +119,7 @@ See the [testing guide](tests/README.md) for coverage checks, broker comparisons
 <details>
 <summary>Explore the design, experiments, and roadmap</summary>
 
-- [Overview](specs/00-overview.md) · [Architecture](specs/01-architecture.md) · [Storage schema](schemas/broker.sql) · [Examples](examples/)
+- [Overview](specs/00-overview.md) · [Architecture](specs/01-architecture.md) · [Packages](specs/16-packages.md) · [Storage schema](schemas/broker.sql) · [Examples](examples/)
 - [Interoperability](specs/06-interop.md) · [Protocol comparisons](specs/protocols/README.md) · [Operator view](specs/13-view.md)
 - [Evaluation plan](specs/07-evaluation.md) · [Agent trials](probes/NATIVE.md) · [Shared coding assignment](probes/STAGE3.md)
 - [Failure simulations](probes/HARDENING.md) · [Second broker comparison](probes/SECOND-BROKER.md)

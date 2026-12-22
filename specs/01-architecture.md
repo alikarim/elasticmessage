@@ -3,14 +3,21 @@
 ## Layers
 
 ```
- Client apps       em (command line)  ·  Sona (IDE)  ·  yours
- Adapters          Claude Code  ·  Codex  ·  yours
- ═════════════════ Elastic Message protocol, em/0.2 ═════════════════
- Broker            Rust (reference)  ·  JavaScript (for tests)  ·  yours
- Storage           the broker's own choice; the reference uses SQLite
+      Client apps                          Adapters
+ em · Sona · yours                Claude Code · Codex · yours
+          │                                    │
+          │ start, show, retry, close          │ deliver, confirm, report
+          ▼                                    ▼
+ ═══════════════ Elastic Message protocol, em/0.2 ═══════════════
+                             │
+                             ▼
+                          Broker
+         Rust (reference) · JavaScript (for tests) · yours
+                             │
+                          Storage
 ```
 
-The protocol is the only thing that all of them share. An adapter belongs to one kind of host, a client app to the person. **Neither is part of the protocol:** `em run claude` is a command of our client app, and another app may start agents in its own way.
+The protocol is the only thing that all of them share. Client apps and adapters are independent participants: each speaks to the broker directly, and no message passes through the client app on its way to an adapter. An adapter belongs to one kind of host, a client app to the person. **Neither is part of the protocol:** `em run claude` is a command of our client app, and another app may start agents in its own way.
 
 | Layer | Pages |
 |---|---|
@@ -36,7 +43,7 @@ How the client app `em` runs two agents:
             └──────────────────────────────────────────┘
 ```
 
-One binary, `em`, plays every part today: client app, adapters and broker. Between them is only the protocol, so they could be separate programs.
+One binary, `em`, plays every part today: client app, adapters and broker. Between them is only the protocol, so they could be separate programs: [how they will be divided](16-packages.md).
 
 | Part | Decides | Holds |
 |---|---|---|
