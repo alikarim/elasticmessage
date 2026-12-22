@@ -1,6 +1,6 @@
 # Proposal: how long a message is good for
 
-**Draft for review. Nothing here is in force or built.** `em/0.2` and its [guarantees](../specs/11-guarantees.md) stay as they are. The rules below would come with a later version, before `em/1.0`.
+**Draft for review. Nothing here is in force, and no program that you can get has it.** `em/0.2` and its [guarantees](../specs/11-guarantees.md) stay as they are. The rules below would come with a later version, before `em/1.0`.
 
 ## The problem
 
@@ -27,7 +27,7 @@ An agent is asked to deploy build 41. It is offline and comes back six hours lat
 
 - The first three are whole seconds from 1, counted from the moment the first broker stored the message.
 - A missing limit means none, except the 30 minutes of an `ask`. So a message without the new fields behaves as before, apart from [what changes](#what-would-change).
-- They do not depend on one another. If several have passed, the earliest decides. If they end at the same moment, the order is delivery, start, resolution: the first that applies names the cause.
+- They do not depend on one another. If several have passed, the one that **took effect** first decides ([when](#checking)). If they take effect at the same moment, the order is delivery, start, resolution: the first that applies names the cause.
 - A limit on a kind that cannot have it is refused with `invalid`, not ignored.
 
 The deployment becomes: deliver within 60 seconds, start within 5 minutes, outcome within 30 minutes.
@@ -36,24 +36,50 @@ The deployment becomes: deliver within 60 seconds, start within 5 minutes, outco
 
 ### Checking
 
-- **L1.** The broker MUST check a limit in the same transaction as the step that depends on it: a claim, an `accept`, an answer, a retry. It MUST NOT rely on the periodic clock, which only makes sure that somebody is told.
+- **L1.** Before each step that depends on a limit, the broker MUST apply what is over by then, in the same transaction: before a claim, a confirmation, an answer, a retry, a list of requests, and when a session ends or changes its conversation. It MUST NOT rely on the periodic clock, which only makes sure that somebody is told.
 - **L2.** A limit is reached at exactly its moment. At that moment it is too late.
+- **L17. Whether anybody looks MUST change nothing.** Each limit takes effect at a moment of its own, and all in the order of these moments, also if several are noticed at once. A start or resolution limit takes effect when it is reached. So does a delivery limit, but for a text that is given out, not before its claim ends.
 - **L3.** Each step is decided once, by the order of transactions. If `accept` comes first, the agent may begin. If the limit comes first, `accept` is refused.
 - **L4.** Nothing resets a limit: no new claim, retry, restart, new session or forwarding. Once its delivery, start or resolution limit has passed, a request cannot be retried. Whoever still wants it closes it and sends a new one.
 
 ### Delivery
 
-- **L5.** After its delivery limit a message MUST NOT be handed over, for the first time or again.
-- **L6.** An adapter that holds a text before showing it MUST check again right before. A claim therefore says how much time is left. The adapter counts from when it *asked* for the claim, so a slow answer never adds time.
-- **L7.** A confirmation that comes after the limit counts, if the handing over was in time and the [ordinary rule for confirmations](../specs/11-guarantees.md#delivery) allows it.
+- **L5.** After its delivery limit a message MUST NOT be handed over, for the first time or again. **Nor may its receiver see it in any other way**: not in a list of requests, in a notice about it, or quoted in another message. Its sender and the person still see it.
+- **L6.** An adapter that holds a text before showing it MUST check again right before, **and before each further part**. What was begun in time does not make the rest in time. A claim therefore says how much time is left. The adapter counts from when it *asked* for the claim, so a slow answer never adds time.
+- **L7.** A confirmation that comes after the limit counts while its claim still runs. Until then the receiver sees the text nowhere else (L5). Once limit and claim are both over, it no longer counts.
 - **L8.** Giving a request back later, as a reminder, is not a new delivery. The start limit protects against late work.
+
+### Four events
+
+Being given a text, being shown all of it, accepting and beginning are four things. None proves the next.
+
+| Event | Who says so | How |
+|---|---|---|
+| Given | The broker | The claim |
+| Shown to its end | The adapter, for this attempt | The confirmation |
+| Accepted | The agent | `accept` |
+| Begun | Nobody. The broker cannot know | – |
+
+- **L16. No permission without a complete delivery.** The broker MUST refuse an `accept` unless the present attempt was confirmed. An earlier attempt does not count. An `accept` or any other answer is no confirmation and does not make a withheld text visible.
+- **L18.** An adapter confirms only after all of it was shown. If only the confirmation got lost, it sends it again before it passes on an `accept`.
+- **L19.** An interruption is no confirmation either. What was not confirmed is then `interrupted`. It is not handed over again by itself.
+
+| State of a delivery | Meaning |
+|---|---|
+| waiting | Not given out, or given out and not confirmed yet |
+| delivered | Confirmed |
+| `interrupted` | Broken off before the confirmation |
+| `failed` | All attempts used up |
+| `expired` | Over by a limit, or because the request was closed first |
+
+`uncertain` is not in this list. It is a state of the request: whether the work was done is unknown.
 
 ### Start
 
 - **L9.** With a start limit, `accept` is the permission to begin. The agent MUST NOT begin before the broker has granted it, and the text it is given says so.
 - **L10. A grant is a permission, not a proof.** It says that the agent may begin. Whether it has begun, the broker cannot know.
-- **L11. A grant ends with the start limit, also on its way.** It says how much time is left. The agent counts from when it *asked*, as in L6. If none is left when the answer arrives, it MUST NOT begin, and says that it has not begun.
-- **L12.** The same `accept` sent again gets the first answer again: when it was granted, that this is a repeat, and how much time is left now. **It is no new permission.** An agent that knows that it has not begun may begin while time is left. Otherwise it MUST NOT, and says how it stands.
+- **L11. A grant ends with the start limit, also on its way.** It says how much time is left. The agent counts from when it *asked*, as in L6. If none is left when the answer arrives, it MUST NOT begin, and says that it has not begun. An agent often cannot measure this. Then its adapter works out what is left when the answer is there.
+- **L12.** The same `accept` sent again gets the first answer again: when it was granted, that this is a repeat, and how much time is left now. **It is no new permission.** Nothing is left if the request is no longer accepted, or if this is not its latest `accept`: after an interruption the person decides. An agent that knows that it has not begun may begin while time is left. Otherwise it MUST NOT, and says how it stands.
 
 ### Resolution
 
@@ -75,6 +101,7 @@ The deployment becomes: deliver within 60 seconds, start within 5 minutes, outco
 | Start | Never handed over | `expired`, cause `not_started` | Not begun |
 | Start | Handed over, not accepted | `expired`, cause `not_started` | No permission was given. If the agent broke L9, the broker cannot know |
 | Start | Accepted in time | Nothing changes | Permitted. Whether it began is unknown |
+| Start | Accepted before, interrupted, and given back by the person | `uncertain`, cause `not_started` | Unknown. It may have begun the first time |
 | Resolution | `ask` | `expired`, cause `unresolved` | – |
 | Resolution | `task`, never handed over | `expired`, cause `unresolved` | Not begun |
 | Resolution | `task`, handed over or accepted | `uncertain`, cause `unresolved` | Unknown |
@@ -154,7 +181,7 @@ A plain hash of a short text can be guessed by trying. The fingerprint should th
 
 ## Test cases
 
-Times are seconds since the message was stored. D, S and R are the delivery, start and resolution limits. Before anything is built, each becomes a [trace](../tests/behaviour/README.md), except 7, 21 to 27 and 29, which need real programs, a clock that tests can set, or two brokers.
+Times are seconds since the message was stored. D, S and R are the delivery, start and resolution limits. Before anything is built, each becomes a [trace](../tests/behaviour/README.md), except 7, 21 to 27, 29 and 31, which need real programs, a clock that tests can set, or two brokers.
 
 | # | Case | What happens | Expected |
 |---|---|---|---|
@@ -188,6 +215,17 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 28 | Copy older than the longest age | Longest age 7 days, trace deleted, a copy arrives with an age of 8 days | Refused for its age; nothing stored |
 | 29 | **Grant arrives too late** | S 300. `accept` granted at 299, the answer reaches the agent at 305 | The agent does not begin and says so. The broker shows: permitted at 299, not begun by the agent's word |
 | 30 | Wrong age after deletion | As 28, but the copy claims an age of 0 | Taken for new. This is the limit of the promise, not a success |
+| 31 | Accepted after the first of two parts | `task`, D 60. Claimed at 57, one part shown, `accept` at 57 | Refused. From 60 the second part is shown nowhere |
+| 32 | Confirmation lost | `task`, D 60. All shown at 10, `accept` at 11 | Refused until the adapter has confirmed again |
+| 33 | Confirmation of an earlier attempt | `task`, claimed at 10 and again at 16, the first one confirmed at 17 | Changes nothing. `accept` is refused |
+| 34 | **Limit, claim and confirmation** | D 60. Claimed at 58, so the claim runs until 63. Confirmed at 61, 63 or 64, each time first, after the clock, or after somebody listed the requests | At 61 it counts, at 63 and 64 it does not, whoever was first |
+| 35 | Expired answer looked up | As 16, the requester lists its requests | It sees that there is an answer, not what it says. The one who answered and the person see it |
+| 36 | Broken off, then looked up | D 60. Claimed at 58, not confirmed. Session or conversation ends at 59 to 64 | At 66 the text is not visible, in none of the 12 combinations. If it was confirmed, it is, in all |
+| 37 | Attempts used up | Claimed five times, never confirmed | Delivery `failed`, not `interrupted` |
+| 38 | Permitted, interrupted, given back, too late | S 300. Accepted at 10, session ends at 20, the person retries at 30 | At 300 `uncertain`, not `expired` |
+| 39 | `accept` repeated after a retry | S 300. Accepted at 10, interrupted, retried, delivered again, accepted at 34 | The first `accept` again: nothing left. The second one again: 266 s left at 34 |
+| 40 | Start limit during a claim, seen later | D 60, S 62. Claimed at 58, nobody looks until 64 | `expired`, `not_started`: S took effect at 62, D would have at 63 |
+| 41 | In doubt, seen only after the limit | S 300. Restart at 40, up to 100 s more may have passed. Nobody looks until 400 | `uncertain`: it was in doubt from 200 |
 
 ## What would change
 
@@ -197,6 +235,7 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | A `task` with `expires_in_s` that was given out ends as `expired` | It becomes `uncertain` (L14) |
 | A `task` whose confirmation was lost [is handed over again](../specs/11-guarantees.md#interruption) | Only within its delivery limit; then `uncertain` |
 | The receiver of a request [is not told](../specs/12-broker.md#notices) that it expired | Told, if it was handed over |
+| An `accept` [counts](../specs/12-broker.md#send) also if the delivery was not confirmed | Refused until it is (L16) |
 | Limits on other kinds [have no effect](../specs/12-broker.md#send) | A limit on the wrong kind is refused |
 
 These are changes of meaning, so they need a new version, `em/0.3`. They also start again the [three months without a change](../specs/15-versioning.md#when-em10-comes) that `em/1.0` asks for.
@@ -206,7 +245,7 @@ These are changes of meaning, so they need a new version, `em/0.3`. They also st
 - An agent can begin without permission, or accept and then wait. The broker sees calls, not work.
 - An effect outside the broker is not undone, stopped or prevented from happening twice by a limit.
 - A limit in the message does not bind a program that is told of it and goes on. It decides what is delivered, granted and reported.
-- Nothing here has been tried in a program. The cases were worked through by hand.
+- The rules for one broker have been tried in one, in an experiment that is not published. Nothing has been tried with several brokers, with deleting, or with a live agent. Whether a model does not begin when it is told so is not known.
 
 ## To decide
 
@@ -217,9 +256,26 @@ These are changes of meaning, so they need a new version, `em/0.3`. They also st
 | 3 | Is `accept` required when there is a start limit? | Yes. Otherwise the broker cannot tell a late start from an early one | Count the delivery as the start |
 | 4 | Must every overdue task go to a person? | Yes, as every `uncertain` one today. Whoever wants fewer sets no resolution limit | Let a requester close its own overdue task: `cancel` already does this |
 | 5 | One age, or what is left of each limit? | One age | One number for each limit |
-| 6 | What happens in doubt after a restart of the computer? | No work begins, the person decides (C5) | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
+| 6 | What happens in doubt after a restart of the computer? | No work begins, the person decides (C5). This asks the person after every restart. If that is too often, the operator names a most | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
 | 7 | How long is the longest age for a first arrival? | The operator decides, 7 days if they say nothing | A fixed number for everybody. Then all brokers forget alike |
 | 8 | Is the age that a sender tells enough between machines? | Open. Decide together with who may be trusted there | Each sender numbers its messages, and a broker keeps only the highest number of what it has deleted. It then recognises an old message without its age, but a sender must never lose count |
+| 9 | A long text holds a task and other messages. When can the task be accepted? | When all of the text has been shown. Simple, and stricter than it has to be | As soon as the task itself was shown. Then an adapter confirms each message by itself |
+
+## When it is ready
+
+The rules for one broker are ready to be adopted when all of this holds. It is a fixed list, so that reviews have an end.
+
+| Criterion | Target |
+|---|---|
+| Cases for one broker, 1 to 19, 21 to 24, 29 and 31 to 41 | All pass, in two brokers written apart |
+| Each rule L1 to L19 and C1 to C6 that a broker or an adapter can break, deliberately broken | Always noticed by a case |
+| Random sequences, with and without somebody who looks (L17), and with a check of what is visible (L5) | At least 10,000 for each broker, no difference |
+| The cases that need real programs | Pass with a clock that the test sets |
+| Live agents, asked to begin after the limit or without permission | At least 20 trials each. The number is published, whatever it is |
+| Questions 1 to 4, 6 and 9 | Decided |
+| A review of the whole, by somebody who did not write it | Finds no broken rule. A finding is corrected, becomes a case, and is reviewed by itself. The whole is reviewed again only if a rule changed |
+
+Deleting, and several brokers, are not part of this. Their cases, 20, 25 to 28 and 30, stay open and are not counted as passed.
 
 ## If it is accepted
 
