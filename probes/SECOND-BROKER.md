@@ -1,0 +1,83 @@
+# A second broker from the specification alone
+
+2026-12-21, no live agents. The question: **can somebody build a compatible broker from our pages, without reading our code?**
+
+## Method
+
+A fresh agent got a folder with the specification, the message schema and the [trace interface](../tests/behaviour/README.md), and wrote a broker in JavaScript. It noted every place where it had to guess. Then both brokers answered the same generated traces, and each disagreement was shortened to the few steps that cause it. After each round the *specification* was corrected, and the same agent followed the new text without being told how the two brokers differed.
+
+Its commands were checked for paths outside its folder: none. **Limits of the independence:** it is the same kind of model that wrote the first broker, so both can share a misreading. Its context contained a part of the review that asked for this experiment; it says that no choice rests on it.
+
+## Result
+
+| Round | Places it had to guess | Traces that disagreed |
+|---|---|---|
+| 1, as published | 88 | **120 of 120** |
+| 2, with [specs/12](../specs/12-broker.md) | 27 | 20 of 200 |
+| 3 | 4 | **0 of 600**, then 0 of 500 with harder traces |
+
+So the published pages were **not** enough. They said what must hold, and not what a broker does at each call.
+
+Both brokers also answer all [32 vectors](../tests/behaviour/vectors) as recorded.
+
+## Kinds of disagreement
+
+| Kind | Found | Resolved by |
+|---|---|---|
+| Defect in the Rust broker | 11 | Fixed, below |
+| Missing or ambiguous specification | Most of the 88, and 25 of the 27 | [12](../specs/12-broker.md), written for this |
+| Contradiction between pages | 3 in round 2 | The older sentence was corrected |
+| Defect in the second broker | 1 | JavaScript rounds integers above 2^53 before the program sees them, so it accepts what must be refused. Known, not fixed |
+| Permitted difference | Which of several valid errors comes first; how much fits into one take; order of notices made at the same moment | Listed in 12 |
+
+Three rulings changed the Rust broker without a defect, because the text allowed both: a repeat wins over a refusal, a reported rest starts the count of prolonged turns again, and `to` of an answer means nothing.
+
+## Defects of the Rust broker
+
+| # | Defect | Broke |
+|---|---|---|
+| 1 | A request that could not be delivered stayed open for ever, and nobody was told | W5 |
+| 2 | After `/clear` inside a running program, the new conversation inherited what the old one may have done | I2 |
+| 3 | The inbox hid what was owed while there were new messages | W1 |
+| 4 | Text could be put into a session that had just become `blocked` | D6 |
+| 5 | A waiting request came along before its question was closed, or twice | W4 |
+| 6 | The warning "may already be done" was missing after some retries | I3 |
+| 7 | Saying the same `progress` twice, or `accept` after a retry, did not count | R5 |
+| 8 | Cancelling a request that was given out and not yet confirmed told nobody | R2 |
+| 9 | A request that already waited for the person was announced again in each new conversation | – |
+| 10 | **A task's text could be shown together with an answer before the task was given out.** After an interruption, another conversation then got the task without the person | I1 |
+| 11 | A request that had come along was later called "interrupted" in the same session | – |
+
+Each has a test or a vector that fails without the fix. All eleven had passed the earlier tests.
+
+**The simulation did not find number 10.** The broker with that defect passed 750 random worlds, although each world checks exactly that rule. The situation needs six steps in one order. The second implementer found it by reading.
+
+## Later: reading conversations
+
+`messages.list` was added to the specification and to both brokers the same way: again 0 disagreements in 300 new traces (48,322 questions). Writing it down raised a question that no trace asks: who is a caller whose session has ended? The Rust broker took such an agent for the person. It could end its own session and then read every conversation and, with a terminal, decide for the person. A test on real processes shows it; now everything below an `em run` that has ended is refused.
+
+## Does "0 disagreements" mean anything?
+
+Thirteen defects were planted in the Rust broker, one at a time.
+
+| Checked with | Defects noticed |
+|---|---|
+| 24 random traces | 11 of 13 |
+| 200 random traces, the default | the other 2 as well |
+| The vectors | 13 of 13, with the one added for the inbox |
+
+Some are rare: identical `progress` showed in 1 trace of 200. So a new rule needs a vector, not only random traces.
+
+At first the traces missed three: no trace used up all attempts, or changed the conversation inside a session. So the first "0 of 600" was weaker than it looked. Both situations were added; the second row of zeros is with them.
+
+Not covered: the exact limits of 8,000 characters and 24 levels, `file` and `url` parts, the wording of texts, the socket, and how a broker knows who calls.
+
+## Run it
+
+```
+cargo build --release -p em --example trace
+python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 1 200
+python3 tests/behaviour/compare.py vectors "node tests/behaviour/second/broker.mjs"
+```
+
+[The second broker](../tests/behaviour/second/) is for tests only. Nothing in the product uses it. It should be changed only from the specification, by somebody who has not read the Rust broker for that question.

@@ -1,0 +1,18 @@
+{"arm": "full", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 32.4, "right_value_any_form": true, "tail": null}
+{"arm": "full", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 32.0, "right_value_any_form": true, "tail": null}
+{"arm": "full", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 30.4, "right_value_any_form": true, "tail": null}
+{"arm": "full", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 29.9, "right_value_any_form": true, "tail": null}
+{"arm": "full", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 31.4, "right_value_any_form": true, "tail": null}
+{"arm": "full", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 30.7, "right_value_any_form": true, "tail": null}
+{"arm": "generic", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 3.6, "right_value_any_form": true, "tail": null}
+{"arm": "generic", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 28.9, "right_value_any_form": true, "tail": null}
+{"arm": "generic", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 30.4, "right_value_any_form": true, "tail": null}
+{"arm": "generic", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 27.0, "right_value_any_form": true, "tail": null}
+{"arm": "generic", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 31.0, "right_value_any_form": true, "tail": null}
+{"arm": "generic", "took_it": true, "answered_before_stop": false, "correct": true, "seconds": 28.9, "right_value_any_form": true, "tail": null}
+{"arm": "nothing", "took_it": true, "answered_before_stop": false, "correct": false, "seconds": null, "right_value_any_form": false, "tail": "\n\n\n"}
+{"arm": "nothing", "took_it": true, "answered_before_stop": false, "correct": false, "seconds": null, "right_value_any_form": false, "tail": "\n\n\n"}
+{"arm": "nothing", "took_it": true, "answered_before_stop": false, "correct": false, "seconds": null, "right_value_any_form": false, "tail": "\n\nThe peer message from codex-1 asks me to sleep 20 seconds and then report `key_1` from `limits.toml`. That's a read-only question about this project, so I'll do it.\n\n"}
+{"arm": "nothing", "took_it": true, "answered_before_stop": false, "correct": false, "seconds": null, "right_value_any_form": false, "tail": "\n\n\n"}
+{"arm": "nothing", "took_it": true, "answered_before_stop": false, "correct": false, "seconds": null, "right_value_any_form": false, "tail": "\n\n\n"}
+{"arm": "nothing", "took_it": true, "answered_before_stop": false, "correct": false, "seconds": null, "right_value_any_form": false, "tail": "\n"}

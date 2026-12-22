@@ -1,0 +1,5 @@
+{"trial": 1, "arm": "remind", "reminders": 0, "file_kept": true, "reply_before_own_work_ended": true, "typed_twice": false, "taken": true, "by": "tool hook", "answered": true, "correct": true, "own_work_done": true, "seconds": 17.9}
+{"trial": 2, "arm": "remind", "reminders": 0, "file_kept": true, "reply_before_own_work_ended": null, "typed_twice": false, "taken": true, "by": "tool hook", "answered": false, "correct": false, "own_work_done": true, "seconds": 13.7}
+{"trial": 3, "arm": "remind", "reminders": 0, "file_kept": true, "reply_before_own_work_ended": null, "typed_twice": false, "taken": true, "by": "tool hook", "answered": false, "correct": false, "own_work_done": true, "seconds": 12.7}
+{"trial": 4, "arm": "remind", "reminders": 0, "file_kept": true, "reply_before_own_work_ended": null, "typed_twice": false, "taken": true, "by": "tool hook", "answered": false, "correct": false, "own_work_done": true, "seconds": 12.3}
+{"trial": 5, "arm": "remind", "reminders": 0, "file_kept": true, "reply_before_own_work_ended": null, "typed_twice": false, "taken": true, "by": "tool hook", "answered": false, "correct": false, "own_work_done": true, "seconds": 12.1}
