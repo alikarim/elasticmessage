@@ -1,0 +1,25 @@
+{"about": "How long a request lives, and that only the clock ends it", "rules": ["EM-OBL-002", "EM-OBL-021", "EM-OBL-022", "EM-OBL-024"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 2"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000003", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 3"}], "reply_to": null, "timing": null, "expires_in_s": 60}, "answer": {"ok": {"id": "msg_0000000003", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000004", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 4"}], "reply_to": null, "timing": null, "expires_in_s": 60}, "answer": {"ok": {"id": "msg_0000000004", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000005", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 5"}], "reply_to": null, "timing": null, "expires_in_s": 60}, "answer": {"ok": {"id": "msg_0000000005", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000006", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 6"}], "reply_to": null, "timing": null, "expires_in_s": 1}, "answer": {"ok": {"id": "msg_0000000006", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}, {"message": "msg_0000000002", "repeat": false}, {"message": "msg_0000000003", "repeat": false}, {"message": "msg_0000000004", "repeat": false}, {"message": "msg_0000000005", "repeat": false}, {"message": "msg_0000000006", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000007", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "text 7"}], "reply_to": "msg_0000000005", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000007", "repeat": false}}}
+{"ask": {"at": 59, "op": "tick", "gone": []}, "answer": {"ok": null}}
+{"ask": {"at": 59, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open", "msg_0000000002": "open", "msg_0000000003": "open", "msg_0000000004": "open", "msg_0000000005": "answered"}}}
+{"ask": {"at": 60, "op": "send", "session": "B", "id": "msg_0000000008", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "text 8"}], "reply_to": "msg_0000000004", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000008", "repeat": false}}}
+{"ask": {"at": 60, "op": "tick", "gone": []}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open", "msg_0000000002": "open", "msg_0000000003": "expired", "msg_0000000004": "answered", "msg_0000000005": "answered"}}}
+{"ask": {"at": 1799, "op": "tick", "gone": []}, "answer": {"ok": null}}
+{"ask": {"at": 1799, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open", "msg_0000000002": "open", "msg_0000000003": "expired", "msg_0000000004": "answered", "msg_0000000005": "answered"}}}
+{"ask": {"at": 1800, "op": "tick", "gone": []}, "answer": {"ok": null}}
+{"ask": {"at": 1800, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "expired", "msg_0000000002": "open", "msg_0000000003": "expired", "msg_0000000004": "answered", "msg_0000000005": "answered"}}}
+{"ask": {"at": 1000000, "op": "tick", "gone": []}, "answer": {"ok": null}}
+{"ask": {"at": 1000000, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "expired", "msg_0000000002": "open", "msg_0000000003": "expired", "msg_0000000004": "answered", "msg_0000000005": "answered"}}}

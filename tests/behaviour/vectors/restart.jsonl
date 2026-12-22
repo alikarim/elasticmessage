@@ -1,4 +1,4 @@
-{"about": "Nothing is lost when the broker starts again", "rules": ["R6"]}
+{"about": "Nothing is lost when the broker starts again", "rules": ["EM-DLV-025", "EM-OBL-025", "EM-REC-014"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

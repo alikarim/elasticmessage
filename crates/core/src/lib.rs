@@ -71,8 +71,25 @@ pub fn refuse<T>(code: &'static str, why: impl Into<String>) -> Result<T, Refusa
 pub fn canonical(v: &Value) -> Vec<u8> { serde_json_canonicalizer::to_vec(v).expect("canonical JSON") }
 pub fn sha(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
 
+/// JSON from outside. An integer beyond 64 bits would be rounded while it is read, so the digits are compared before that.
+pub fn read(s: &str) -> Result<Value, Refusal> {
+    let (b, mut i) = (s.as_bytes(), 0);
+    while i < b.len() {
+        match b[i] {
+            b'"' => { i += 1; while i < b.len() && b[i] != b'"' { i += if b[i] == b'\\' { 2 } else { 1 }; } i += 1; }
+            b'-' | b'0'..=b'9' => {
+                let from = i; while i < b.len() && matches!(b[i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') { i += 1; }
+                let n = &s[from..i];
+                if n.len() > 15 && !n.contains(['.', 'e', 'E']) && n.parse::<f64>().is_ok_and(|x| x.is_infinite() || canonical(&Value::from(x)) != n.as_bytes()) { return refuse("invalid", format!("{n} is not exact as a double; send it as a string")); }
+            }
+            _ => i += 1,
+        }
+    }
+    serde_json::from_str(s).map_err(|e| Refusal { code: "invalid", why: e.to_string() })
+}
+
 fn check_value(v: &Value, depth: usize) -> Result<(), Refusal> {
-    if depth > MAX_DEPTH { return refuse("invalid", format!("nested deeper than {MAX_DEPTH}")); }
+    if depth > MAX_DEPTH && (v.is_array() || v.is_object()) { return refuse("invalid", format!("nested deeper than {MAX_DEPTH}")); }
     match v {
         Value::Number(n) if !n.is_f64() => {
             // An integer must survive being read as a double, as JavaScript and protobuf do.
@@ -122,7 +139,7 @@ impl Message {
                     if text.is_empty() { return bad("empty text part"); }
                     size += text.chars().count();
                 }
-                Part::Data { data, .. } => { check_value(data, 1)?; size += data.to_string().chars().count(); }
+                Part::Data { data, .. } => { check_value(data, 1)?; size += String::from_utf8_lossy(&canonical(data)).chars().count(); }
                 Part::File { path, blob, lines, .. } => {
                     if path.is_some() == blob.is_some() { return bad("a file has a path or a blob, not both"); }
                     if path.as_deref() == Some("") { return bad("empty path"); }
@@ -132,7 +149,7 @@ impl Message {
                 Part::Url { url, .. } => if !(url.starts_with("https://") || url.starts_with("http://")) { return bad("only http and https links"); },
             }
         }
-        if size > MAX_CONTENT { return refuse("too_large", format!("{size} characters; the limit is {MAX_CONTENT}. Send a file")); }
+        if size > MAX_CONTENT { return refuse("invalid", format!("too large: {size} characters; the limit is {MAX_CONTENT}. Send a file")); }
         for (k, v) in &self.meta {
             let dotted = k.contains('.') && k.split('.').all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-'));
             if !(dotted || k == "traceparent" || k == "tracestate") { return bad("meta names are lower-case and dotted"); }

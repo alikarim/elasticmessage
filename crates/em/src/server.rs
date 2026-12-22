@@ -40,7 +40,7 @@ fn connection(mut c: UnixStream, s: &Shared) -> std::io::Result<()> {
     let mut r = BufReader::new(c.try_clone()?); let mut line = String::new();
     while { line.clear(); r.read_line(&mut line)? > 0 } {
         let q: Value = serde_json::from_str(&line).unwrap_or_default();
-        let a = match call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone()) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
+        let a = match em_core::read(&line).and_then(|_| call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone())) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
         c.write_all((a.to_string() + "\n").as_bytes())?;
     }
     Ok(())

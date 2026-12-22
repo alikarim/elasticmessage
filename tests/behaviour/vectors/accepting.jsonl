@@ -1,0 +1,22 @@
+{"about": "An accept again is a repeat, another one is refused; after a retry it counts again", "rules": ["EM-OBL-010", "EM-OBL-037", "EM-REC-001"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "on it"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "accepted"}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000003", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "on it"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": true}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000004", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "really"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "not_open"}}
+{"ask": {"at": 0, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B2", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "uncertain"}}}
+{"ask": {"at": 0, "op": "retry", "id": "msg_0000000001"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}
+{"ask": {"at": 0, "op": "take", "session": "B2", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": true, "check_first": true}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B2", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B2", "id": "msg_0000000005", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "on it"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000005", "repeat": false}}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "accepted"}}}

@@ -1,4 +1,4 @@
-{"about": "A request waits for the agent's own question and comes along with the answer", "rules": ["W3", "W4"]}
+{"about": "A request waits for the agent's own question and comes along with the answer", "rules": ["EM-DLV-022", "EM-OBL-027", "EM-OBL-030", "EM-OBL-033"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

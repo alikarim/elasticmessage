@@ -1,4 +1,4 @@
-{"about": "A request that cannot be delivered goes to the person", "rules": ["D4", "W5"]}
+{"about": "A request that cannot be delivered goes to the person", "rules": ["EM-DLV-008", "EM-DLV-009", "EM-DLV-026"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

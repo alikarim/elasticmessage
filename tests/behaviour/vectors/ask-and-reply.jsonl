@@ -1,4 +1,4 @@
-{"about": "A question is delivered once, answered, and closed", "rules": ["R1", "R4", "D3"]}
+{"about": "A question is delivered once, answered, and closed", "rules": ["EM-DLV-016", "EM-OBL-002", "EM-OBL-006", "EM-REC-008"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

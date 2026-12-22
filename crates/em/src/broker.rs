@@ -104,14 +104,13 @@ impl Broker {
     pub fn open(path: &Path) -> anyhow::Result<Broker> {
         let db = Connection::open(path)?;
         db.busy_timeout(std::time::Duration::from_secs(3))?;
+        // Before anything else: `journal_mode` alone would already change a file that is not ours to change.
+        let version = db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))?;
+        if ![0, 2].contains(&version) { anyhow::bail!("this store has version {version}; this program knows version 2"); }
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
-        match db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? {
-            0 => db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}COMMIT;"))?,
-            2 => db.execute_batch(PROCESS_INDEX)?,
-            v => anyhow::bail!("this store has version {v}; this program knows version 2"),
-        }
+        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}COMMIT;"))?; } else { db.execute_batch(PROCESS_INDEX)?; }
         Ok(Broker { db })
     }
     /// Everything a call changes is written together or not at all.

@@ -1,0 +1,2959 @@
+{
+ "version": "em/0.2",
+ "summary": {
+  "Message format": {
+   "requirements": 24,
+   "verified": 24,
+   "tested": 0,
+   "failing": 0,
+   "untested": 0,
+   "model": 0,
+   "person": 0,
+   "later": 0,
+   "portable": 22
+  },
+  "Delivery": {
+   "requirements": 29,
+   "verified": 28,
+   "tested": 0,
+   "failing": 0,
+   "untested": 1,
+   "model": 0,
+   "person": 0,
+   "later": 0,
+   "portable": 27
+  },
+  "Obligations": {
+   "requirements": 39,
+   "verified": 39,
+   "tested": 0,
+   "failing": 0,
+   "untested": 0,
+   "model": 0,
+   "person": 0,
+   "later": 0,
+   "portable": 39
+  },
+  "Recovery": {
+   "requirements": 15,
+   "verified": 15,
+   "tested": 0,
+   "failing": 0,
+   "untested": 0,
+   "model": 0,
+   "person": 0,
+   "later": 0,
+   "portable": 12
+  },
+  "Identity and authority": {
+   "requirements": 24,
+   "verified": 20,
+   "tested": 0,
+   "failing": 0,
+   "untested": 0,
+   "model": 2,
+   "person": 2,
+   "later": 0,
+   "portable": 6
+  },
+  "Compatibility": {
+   "requirements": 13,
+   "verified": 9,
+   "tested": 0,
+   "failing": 0,
+   "untested": 0,
+   "model": 0,
+   "person": 0,
+   "later": 4,
+   "portable": 4
+  },
+  "Reading": {
+   "requirements": 8,
+   "verified": 8,
+   "tested": 0,
+   "failing": 0,
+   "untested": 0,
+   "model": 0,
+   "person": 0,
+   "later": 0,
+   "portable": 6
+  }
+ },
+ "pages": {
+  "lines": 257,
+  "rules": 243,
+  "other": 14
+ },
+ "breaks": 382,
+ "noticed": 382,
+ "requirements": {
+  "EM-MSG-001": {
+   "rule": "A stored message has v, id, seq, thread, from, to, kind, parts, hops and created_at",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:without-id",
+     "message:without-thread",
+     "message:without-from",
+     "message:without-created-at",
+     "message:without-v",
+     "message:without-seq",
+     "message:without-to",
+     "message:without-kind",
+     "message:without-parts",
+     "message:without-hops"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "02-protocol.md:43"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-002": {
+   "rule": "id and thread are msg_ or thr_ and 10 to 26 digits or capitals",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:id-lower-case",
+     "message:id-other-prefix",
+     "message:thread-other-prefix"
+    ],
+    "boundary": [
+     "message:id-9",
+     "message:id-27",
+     "message:thread-27",
+     "message:id-10",
+     "message:id-26",
+     "message:thread-26"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "02-protocol.md:30"
+   ],
+   "code": "crates/core/src/lib.rs:105"
+  },
+  "EM-MSG-003": {
+   "rule": "An agent name is a small letter and up to 31 small letters, digits or dashes",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:to-three"
+    ],
+    "negative": [
+     "message:name-capital",
+     "message:name-digit-first",
+     "message:name-empty",
+     "message:name-newline",
+     "message:to-bad-name"
+    ],
+    "boundary": [
+     "message:name-32",
+     "message:name-33",
+     "message:name-1"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "02-protocol.md:34"
+   ],
+   "code": "crates/core/src/lib.rs:108"
+  },
+  "EM-MSG-004": {
+   "rule": "to names at least one receiver, and none twice",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:to-none",
+     "message:to-twice",
+     "receiver-of-an-answer"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:120"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-005": {
+   "rule": "seq starts at 1",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:seq-text"
+    ],
+    "boundary": [
+     "message:seq-0",
+     "message:seq-1"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:31"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-006": {
+   "rule": "kind is one of ten. An unknown kind is refused",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:kind-reply",
+     "message:kind-ask",
+     "message:kind-task",
+     "message:kind-accept",
+     "message:kind-progress",
+     "message:kind-done",
+     "message:kind-failed",
+     "message:kind-decline",
+     "message:kind-cancel"
+    ],
+    "negative": [
+     "message:kind-unknown-about-something",
+     "message:kind-unknown",
+     "message-shapes",
+     "message:kind-capital"
+    ]
+   },
+   "breaks": 5,
+   "noticed": 5,
+   "specification": [
+    "02-protocol.md:35",
+    "02-protocol.md:189"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-007": {
+   "rule": "A kind that answers or changes a request names it in reply_to",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:kind-reply-about-nothing",
+     "message:kind-accept-about-nothing",
+     "message:reply-to-malformed",
+     "message:kind-progress-about-nothing",
+     "message:kind-done-about-nothing",
+     "message:kind-failed-about-nothing",
+     "message:kind-decline-about-nothing",
+     "message:kind-cancel-about-nothing"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:37"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-008": {
+   "rule": "A message has at least one part, of type text, data, file or url",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:data-null"
+    ],
+    "negative": [
+     "message:no-parts",
+     "message:part-unknown",
+     "message:part-without-type",
+     "message-shapes",
+     "message:data-without-data"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "02-protocol.md:36",
+    "02-protocol.md:49",
+    "02-protocol.md:50",
+    "02-protocol.md:51"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-009": {
+   "rule": "A text part is not empty",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:text-space"
+    ],
+    "negative": [
+     "message:text-empty",
+     "message-shapes"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "02-protocol.md:58"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-010": {
+   "rule": "Text is never trimmed, normalized or re-wrapped",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:text-outer-space",
+     "message:text-line-endings",
+     "message:text-decomposed",
+     "message:text-composed",
+     "message:text-emoji",
+     "message:whole-surrogate-pair"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "02-protocol.md:58"
+   ],
+   "code": "crates/core/src/lib.rs:115"
+  },
+  "EM-MSG-011": {
+   "rule": "text and data together are at most 8,000 Unicode characters, data counted as canonical JSON",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "boundary": [
+     "message:text-8000",
+     "message:text-8001",
+     "message:text-8000-of-4-bytes",
+     "message:text-and-data-8000",
+     "message:text-and-data-8001",
+     "message:data-size-as-canonical-over",
+     "message-shapes",
+     "message:data-size-as-canonical"
+    ]
+   },
+   "breaks": 8,
+   "noticed": 8,
+   "specification": [
+    "02-protocol.md:54"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-012": {
+   "rule": "An integer that a double cannot hold with the same digits is refused, never rounded",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:integer-as-text"
+    ],
+    "negative": [
+     "message:integer-2p53-plus-1",
+     "message:integer-1e20-plus-1",
+     "message:integer-2p64-plus-1",
+     "message-shapes",
+     "message:integer-minus-2p53-plus-1",
+     "message:integer-400-digits",
+     "message:integer-inexact-in-meta"
+    ],
+    "boundary": [
+     "message:integer-2p53-plus-2",
+     "message:integer-1e20",
+     "message:integer-2p63",
+     "message:integer-2p53-minus-1"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "02-protocol.md:59"
+   ],
+   "code": "crates/core/src/lib.rs:75"
+  },
+  "EM-MSG-013": {
+   "rule": "Half of a surrogate pair is refused",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:half-surrogate",
+     "message-shapes"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:60"
+   ],
+   "code": "crates/core/src/lib.rs:75"
+  },
+  "EM-MSG-014": {
+   "rule": "data and meta values nest at most 24 levels",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "boundary": [
+     "message:depth-24-objects",
+     "message:depth-25-objects",
+     "message:depth-24-arrays",
+     "message:depth-25-arrays",
+     "message:meta-depth-24",
+     "message:meta-depth-25",
+     "message-shapes"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "02-protocol.md:61"
+   ],
+   "code": "crates/core/src/lib.rs:91"
+  },
+  "EM-MSG-015": {
+   "rule": "A url starts with http:// or https://",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:url-http",
+     "message:url-https"
+    ],
+    "negative": [
+     "message:url-file",
+     "message:url-javascript",
+     "message:url-without-scheme",
+     "message-shapes"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "02-protocol.md:62"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-016": {
+   "rule": "A file has a path or a blob, not both and not neither; a path is not empty; lines is a number or a range",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:lines-range",
+     "message:file-path",
+     "message:lines-one"
+    ],
+    "negative": [
+     "message:file-path-and-blob",
+     "message:file-neither",
+     "message:file-path-empty",
+     "message:lines-open",
+     "message:lines-three",
+     "message-shapes",
+     "message:lines-empty"
+    ]
+   },
+   "breaks": 9,
+   "noticed": 9,
+   "specification": [
+    "02-protocol.md:51"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-017": {
+   "rule": "A blob is sha256: and 64 small hexadecimal digits",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:file-blob"
+    ],
+    "negative": [
+     "message:blob-capitals",
+     "message:blob-short",
+     "message:blob-other-hash",
+     "message-shapes"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "02-protocol.md:63"
+   ],
+   "code": "crates/core/src/lib.rs:111"
+  },
+  "EM-MSG-018": {
+   "rule": "The receiver computes the blob reference from the bytes it received",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:a_blob_reference_is_computed_from_the_bytes"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:63"
+   ],
+   "code": "crates/core/src/lib.rs:171"
+  },
+  "EM-MSG-019": {
+   "rule": "timing is soon or turn_end, soon if missing; expires_in_s is a whole number from 1",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:timing-turn-end"
+    ],
+    "negative": [
+     "message:timing-unknown",
+     "message-shapes",
+     "message:expires-minus-1"
+    ],
+    "boundary": [
+     "message:expires-0",
+     "message:expires-1"
+    ]
+   },
+   "breaks": 7,
+   "noticed": 7,
+   "specification": [
+    "02-protocol.md:38",
+    "02-protocol.md:39"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-020": {
+   "rule": "meta names are dotted and in small letters, or traceparent or tracestate; origin has protocol, source and id",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:meta-traceparent",
+     "message:meta-dotted",
+     "message:origin"
+    ],
+    "negative": [
+     "message:meta-without-dot",
+     "message:meta-capital",
+     "message:meta-empty-segment",
+     "message:origin-without-id"
+    ]
+   },
+   "breaks": 5,
+   "noticed": 5,
+   "specification": [
+    "02-protocol.md:42",
+    "02-protocol.md:41"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-MSG-021": {
+   "rule": "The hash is the SHA-256 of the canonical JSON (RFC 8785)",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:data-keys-in-utf-16-order",
+     "message:plain",
+     "message:data-numbers",
+     "message:data-media-type"
+    ]
+   },
+   "breaks": 5,
+   "noticed": 5,
+   "specification": [
+    "02-protocol.md:67"
+   ],
+   "code": "crates/core/src/lib.rs:115"
+  },
+  "EM-MSG-022": {
+   "rule": "The hash leaves out optional fields that are null, a timing of soon and an empty meta, and nothing else that is known",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:hash-timing-soon",
+     "message:hash-reply-to-null",
+     "message:hash-expires-null",
+     "message:hash-meta-empty",
+     "message:hash-media-type-null"
+    ],
+    "negative": [
+     "message:hash-expires-1800-stays"
+    ]
+   },
+   "breaks": 5,
+   "noticed": 5,
+   "specification": [
+    "02-protocol.md:67"
+   ],
+   "code": "crates/core/src/lib.rs:47"
+  },
+  "EM-MSG-023": {
+   "rule": "A refusal is one data part with one of five reasons, and nothing else",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "refusals"
+    ],
+    "negative": [
+     "who-may-answer"
+    ]
+   },
+   "breaks": 5,
+   "noticed": 5,
+   "specification": [
+    "02-protocol.md:106",
+    "02-protocol.md:100",
+    "02-protocol.md:101",
+    "02-protocol.md:102",
+    "02-protocol.md:103",
+    "02-protocol.md:104",
+    "02-protocol.md:96"
+   ],
+   "code": "crates/em/src/broker.rs:30"
+  },
+  "EM-MSG-024": {
+   "rule": "The error about a refused refusal does not repeat its text",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:a_refusal_is_a_reason_and_can_carry_nothing_else"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:106"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-DLV-001": {
+   "rule": "A delivery has at most one valid claim at a moment, also when several ask at once",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "confirmations",
+     "late-confirmations",
+     "rust:many_claims_at_one_moment_give_each_message_once"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:35",
+    "11-guarantees.md:27"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-002": {
+   "rule": "A claim number is never used twice for a delivery, not even after a retry",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "confirmation-from-before-a-retry",
+     "told-if-it-ever-saw-it"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:36"
+   ],
+   "code": "crates/em/src/broker.rs:470"
+  },
+  "EM-DLV-003": {
+   "rule": "A confirmation counts only with the newest number and from the session that claimed; any other, and the same again, changes nothing",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "a-conversation-named-late"
+    ],
+    "negative": [
+     "late-confirmations",
+     "confirmations"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:37",
+    "11-guarantees.md:28",
+    "02-protocol.md:134"
+   ],
+   "code": "crates/em/src/broker.rs:408"
+  },
+  "EM-DLV-004": {
+   "rule": "What was not confirmed within 5 seconds is given out again, marked as a repeat",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "state-after-a-take"
+    ],
+    "boundary": [
+     "late-confirmations",
+     "confirmations"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "11-guarantees.md:38",
+    "11-guarantees.md:29",
+    "03-delivery-and-obligations.md:80",
+    "12-broker.md:52",
+    "11-guarantees.md:85"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-005": {
+   "rule": "A closed request is not given out again, also when its confirmation was lost",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "closed-is-not-offered-again",
+     "receiver-of-an-answer"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:39",
+    "11-guarantees.md:31"
+   ],
+   "code": "crates/em/src/broker.rs:134"
+  },
+  "EM-DLV-006": {
+   "rule": "At idle, a blocked session is given nothing and stays blocked",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "blocked"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:40",
+    "12-broker.md:58",
+    "12-broker.md:66",
+    "04-security.md:24",
+    "03-delivery-and-obligations.md:53"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-007": {
+   "rule": "At the other points a blocked session is served: they prove that no prompt is open",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "blocked"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:58"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-008": {
+   "rule": "After 5 attempts, a delivery that would be claimed again fails; the sender is told, and a live request goes to the person",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "boundary": [
+     "pending-after-the-last-attempt"
+    ],
+    "recovery": [
+     "attempts-used-up"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "11-guarantees.md:30",
+    "12-broker.md:51",
+    "03-delivery-and-obligations.md:81"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-009": {
+   "rule": "A retry by the person starts the attempts again",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "confirmation-after-a-failure",
+     "attempts-used-up"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:36"
+   ],
+   "code": "crates/em/src/broker.rs:470"
+  },
+  "EM-DLV-010": {
+   "rule": "What an ended session had not confirmed may be claimed at once by the next",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "another-conversation",
+     "interrupted-ask"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:21",
+    "12-broker.md:32"
+   ],
+   "code": "crates/em/src/broker.rs:207"
+  },
+  "EM-DLV-011": {
+   "rule": "A confirmation counts until somebody claims again, also after the lease is over",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "late-confirmations"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:11"
+   ],
+   "code": "crates/em/src/broker.rs:408"
+  },
+  "EM-DLV-012": {
+   "rule": "Deliveries come in the order of seq, notices among them; owed requests follow, oldest first",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "order-with-notices",
+     "expiry"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:50"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-013": {
+   "rule": "At working only messages with timing soon are given; turn_end waits for the end of the turn",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "closed-by-the-person"
+    ],
+    "negative": [
+     "waiting-for-the-end-of-the-turn"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:46",
+    "12-broker.md:47",
+    "02-protocol.md:133"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-014": {
+   "rule": "Nothing is pending for a session that is starting or blocked",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "pending",
+     "blocked"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:38"
+   ],
+   "code": "crates/em/src/broker.rs:341"
+  },
+  "EM-DLV-015": {
+   "rule": "For a working session something is pending if a delivery with timing soon is free",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "waiting-for-the-end-of-the-turn"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:36"
+   ],
+   "code": "crates/em/src/broker.rs:341"
+  },
+  "EM-DLV-016": {
+   "rule": "For an idle session something is pending if any delivery is free, or a request is due and has reminders left",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "ask-and-reply"
+    ],
+    "negative": [
+     "pending"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "12-broker.md:37",
+    "12-broker.md:40"
+   ],
+   "code": "crates/em/src/broker.rs:341"
+  },
+  "EM-DLV-017": {
+   "rule": "A delivery whose attempts are used up is still pending until a take finds that out",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "pending-after-the-last-attempt"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:32"
+   ],
+   "code": "crates/em/src/broker.rs:341"
+  },
+  "EM-DLV-018": {
+   "rule": "After a take the session is working, or idle if nothing was given at idle or turn_end",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "state-after-a-take"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:62",
+    "12-broker.md:63",
+    "12-broker.md:64"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-019": {
+   "rule": "A take gives whole items, at least one, and as many as fit into the host's limit",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "boundary": [
+     "rust:a_take_gives_whole_messages_and_at_least_one"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:56"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-020": {
+   "rule": "A turn is prolonged at most 4 times in a row; then turn_end gives nothing and escalates nothing",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "a-prolonged-turn-ends-quietly"
+    ],
+    "boundary": [
+     "prolonged-turns"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:57",
+    "03-delivery-and-obligations.md:78",
+    "03-delivery-and-obligations.md:51"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-021": {
+   "rule": "The count of prolonged turns starts again at rest, at a take at idle that gives something, and when working or idle is reported",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "a-prolonged-turn-ends-quietly",
+     "rest-starts-the-count-again"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "12-broker.md:57",
+    "12-broker.md:20"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-022": {
+   "rule": "An agent that waited is given its request again together with what is said about its closed question",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "asking-back",
+     "what-pauses-a-request"
+    ],
+    "negative": [
+     "circle-of-2"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:55",
+    "02-protocol.md:88"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-023": {
+   "rule": "It comes along once in a take, uses no reminder, and counts as shown to this session",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "brought-along-is-shown"
+    ],
+    "negative": [
+     "comes-along-once"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:55"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-024": {
+   "rule": "A request that was not given out does not come along",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "not-shown-before-it-is-given"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:55"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-025": {
+   "rule": "The requester is told when its request becomes escalated, uncertain or expired",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "order-with-notices",
+     "restart"
+    ],
+    "recovery": [
+     "another-conversation"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:96"
+   ],
+   "code": "crates/em/src/broker.rs:230"
+  },
+  "EM-DLV-026": {
+   "rule": "A failed delivery and the escalation it causes are one notice",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "attempts-used-up"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:98"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-DLV-027": {
+   "rule": "A notice is delivered like a message. If it fails, nobody is told",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "order-with-notices"
+    ],
+    "negative": [
+     "a-notice-that-fails"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:92"
+   ],
+   "code": "crates/em/src/broker.rs:230"
+  },
+  "EM-DLV-028": {
+   "rule": "A notice is not withdrawn when its request closes",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "expiry",
+     "closed-after-a-retry"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:92"
+   ],
+   "code": "crates/em/src/broker.rs:134"
+  },
+  "EM-DLV-029": {
+   "rule": "An agent that the person interrupted is left alone: its adapter does not ask for text",
+   "status": "untested",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "12-broker.md:134"
+   ],
+   "code": "crates/em/src/claude.rs",
+   "note": "The broker cannot know it. There is no automatic test of an adapter with a real program yet; it was seen to hold by hand",
+   "missing": "test"
+  },
+  "EM-OBL-001": {
+   "rule": "An ask and a task each open a request; an inform opens none",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "conversation-changes-inside",
+     "closed-is-not-offered-again"
+    ],
+    "negative": [
+     "rest-starts-the-count-again"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:48",
+    "02-protocol.md:75",
+    "02-protocol.md:76",
+    "02-protocol.md:77",
+    "02-protocol.md:131"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-002": {
+   "rule": "A request is closed at most once, and a final state never changes",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "ask-and-reply",
+     "life",
+     "closed-by-the-person",
+     "closed-after-a-retry"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:61",
+    "11-guarantees.md:53",
+    "11-guarantees.md:54",
+    "11-guarantees.md:57"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-003": {
+   "rule": "Only the debtor answers, and only the requester cancels",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "receiver-of-an-answer",
+     "told-if-it-ever-saw-it"
+    ],
+    "negative": [
+     "who-may-answer"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:62",
+    "02-protocol.md:87",
+    "12-broker.md:125"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-004": {
+   "rule": "accept and progress are refused while the request is with the person",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "interrupted-task",
+     "reminders"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:63",
+    "12-broker.md:126"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-005": {
+   "rule": "An agent may still say how it ended while the request is with the person",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reminders",
+     "a-prolonged-turn-ends-quietly"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:63"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-006": {
+   "rule": "An answer never opens a request",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "ask-and-reply",
+     "the-end-of-a-chain"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:64",
+    "02-protocol.md:90"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-007": {
+   "rule": "The same id with the same content from the same sender is a repeat; with other content it is a conflict",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "repeats"
+    ],
+    "negative": [
+     "same-again"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:74",
+    "11-guarantees.md:65"
+   ],
+   "code": "crates/em/src/broker.rs:235"
+  },
+  "EM-OBL-008": {
+   "rule": "The same request under another id, while it is not closed, is a repeat of the first",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "repeats",
+     "same-again",
+     "repeat-beats-refusal"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:75",
+    "02-protocol.md:89"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-009": {
+   "rule": "The same closing answer under another id is a repeat",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "repeats"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:76"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-010": {
+   "rule": "The same accept is a repeat while the task is accepted, another one is refused; after a retry it counts again",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "accepting"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:77",
+    "11-guarantees.md:49",
+    "02-protocol.md:78"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-011": {
+   "rule": "progress and inform are never repeats under another id",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reminders",
+     "same-again"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:78"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-012": {
+   "rule": "A repeat is recognised before the receiver, the rate and the hops are checked",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "repeat-beats-refusal"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:70"
+   ],
+   "code": "crates/em/src/broker.rs:235"
+  },
+  "EM-OBL-013": {
+   "rule": "Defaults count as if they had been written, and to of an answer does not count",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "repeats",
+     "receiver-of-an-answer"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:70"
+   ],
+   "code": "crates/em/src/broker.rs:235"
+  },
+  "EM-OBL-014": {
+   "rule": "accept, progress and done belong to tasks, reply to questions, failed and decline to both",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "answers"
+    ],
+    "negative": [
+     "who-may-answer"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "12-broker.md:84",
+    "02-protocol.md:80",
+    "02-protocol.md:81",
+    "02-protocol.md:82",
+    "02-protocol.md:83"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-015": {
+   "rule": "An answer goes to the other side of the request, whatever to says",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "answers"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:84"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-016": {
+   "rule": "A request goes to exactly one agent",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "who-may-be-reached",
+     "message:ask-two-receivers",
+     "message:task-two-receivers"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:91",
+    "12-broker.md:123"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-017": {
+   "rule": "An inform to several is sent to all or to none",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "several-receivers-and-subjects"
+    ],
+    "negative": [
+     "who-may-be-reached"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:80"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-018": {
+   "rule": "reply_to of a new message names a message that exists and that the sender sent or was sent, also a closed one",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "comes-along-once"
+    ],
+    "negative": [
+     "several-receivers-and-subjects"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:80"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-019": {
+   "rule": "An agent sends at most 20 new messages in 60 seconds. Answers, repeats and refusals do not count",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reading-exactly"
+    ],
+    "boundary": [
+     "messages-per-minute",
+     "limits"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "03-delivery-and-obligations.md:79",
+    "12-broker.md:122",
+    "12-broker.md:80"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-020": {
+   "rule": "A chain has at most 8 hops after the first. A closing message is never refused for hops",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "the-end-of-a-chain",
+     "message:hops-9-answer"
+    ],
+    "boundary": [
+     "message:hops-8",
+     "message:hops-9",
+     "message:hops-9-inform",
+     "limits"
+    ]
+   },
+   "breaks": 6,
+   "noticed": 6,
+   "specification": [
+    "11-guarantees.md:77",
+    "03-delivery-and-obligations.md:75",
+    "02-protocol.md:92",
+    "02-protocol.md:40"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-021": {
+   "rule": "An ask lives 30 minutes unless the sender says otherwise; a task has no end unless the sender sets one",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "retry-gives-no-longer-life"
+    ],
+    "boundary": [
+     "life"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "03-delivery-and-obligations.md:82",
+    "11-guarantees.md:79"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-022": {
+   "rule": "Every request that is not closed expires at exactly its second, but only when the clock runs",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "boundary": [
+     "life",
+     "order-with-notices"
+    ],
+    "recovery": [
+     "expiry"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:55",
+    "12-broker.md:10",
+    "12-broker.md:12"
+   ],
+   "code": "crates/em/src/broker.rs:455"
+  },
+  "EM-OBL-023": {
+   "rule": "A retry does not give a request a longer life",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "retry-gives-no-longer-life"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:88"
+   ],
+   "code": "crates/em/src/broker.rs:470"
+  },
+  "EM-OBL-024": {
+   "rule": "expires_in_s on any other kind than ask and task has no effect",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "life"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:80"
+   ],
+   "code": "crates/em/src/broker.rs:235"
+  },
+  "EM-OBL-025": {
+   "rule": "An agent that would rest is given what it owes, at most 2 times in a row per request; then the person has it",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "clock-does-not-wait-for-an-adapter"
+    ],
+    "negative": [
+     "prolonged-turns"
+    ],
+    "boundary": [
+     "reminders",
+     "restart"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "11-guarantees.md:72",
+    "11-guarantees.md:50",
+    "03-delivery-and-obligations.md:76",
+    "03-delivery-and-obligations.md:49",
+    "12-broker.md:47",
+    "03-delivery-and-obligations.md:45"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-OBL-026": {
+   "rule": "progress starts the count of reminders again, at most 5 times; a sixth is refused, and a retry does not renew them",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "boundary": [
+     "reminders"
+    ],
+    "recovery": [
+     "retry-gives-no-longer-life"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "11-guarantees.md:73",
+    "03-delivery-and-obligations.md:77",
+    "03-delivery-and-obligations.md:50",
+    "12-broker.md:84",
+    "02-protocol.md:79"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-027": {
+   "rule": "While the debtor waits for its own question about the request, the request brings no reminder",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "asking-back",
+     "what-pauses-a-request"
+    ],
+    "negative": [
+     "pending"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:74",
+    "03-delivery-and-obligations.md:52"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-OBL-028": {
+   "rule": "An ask or a task pauses it, confirmed or not, also when it goes to somebody else than the requester",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "what-pauses-a-request",
+     "circle-of-3"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:82"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-029": {
+   "rule": "A second question takes the place of the first; the answer to the first then brings nothing along",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "what-pauses-a-request"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:82"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-OBL-030": {
+   "rule": "An agent that waits still receives, and may answer, other requests and the one that waits",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "answers",
+     "asking-back"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:75",
+    "12-broker.md:84"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-OBL-031": {
+   "rule": "The clock escalates for idle sessions what is due and has no reminders left, also if a delivery is free",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "clock-does-not-wait-for-an-adapter"
+    ],
+    "negative": [
+     "the-clock-and-a-working-agent"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:9"
+   ],
+   "code": "crates/em/src/broker.rs:455"
+  },
+  "EM-OBL-032": {
+   "rule": "When nobody answers any more, the chain of waiting ends with the person or the clock: one decision for a circle",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "circle-of-2",
+     "circle-of-3",
+     "circle-of-5"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:76",
+    "11-guarantees.md:79"
+   ],
+   "code": "crates/em/src/broker.rs:417"
+  },
+  "EM-OBL-033": {
+   "rule": "The inbox shows everything owed beside new messages, also what is not due",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "inbox",
+     "asking-back"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:48",
+    "03-delivery-and-obligations.md:54"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-OBL-034": {
+   "rule": "The inbox uses a reminder only for a request that it gives back after an interruption and that has one left",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "reminders-and-the-inbox"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:48"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-OBL-035": {
+   "rule": "The debtor hears of a cancel only if it was ever given the request; a retry does not change that",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "told-if-it-ever-saw-it"
+    ],
+    "negative": [
+     "who-may-answer"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:86",
+    "02-protocol.md:84"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-036": {
+   "rule": "When the person closes a request the requester is told, and the debtor if it was ever given out",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "closed-by-the-person"
+    ],
+    "recovery": [
+     "closed-after-a-retry"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "12-broker.md:97"
+   ],
+   "code": "crates/em/src/broker.rs:480"
+  },
+  "EM-OBL-037": {
+   "rule": "The person retries only what is with the person; it is open again, delivered again, reminders from zero",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "retry-gives-no-longer-life"
+    ],
+    "recovery": [
+     "accepting",
+     "interrupted-ask"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:52",
+    "02-protocol.md:137"
+   ],
+   "code": "crates/em/src/broker.rs:470"
+  },
+  "EM-OBL-038": {
+   "rule": "An answer to what is not a request, or is closed, and a decision about it, is not_open",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "closed-after-a-retry"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:124"
+   ],
+   "code": "crates/em/src/broker.rs:289"
+  },
+  "EM-OBL-039": {
+   "rule": "A refused call changes nothing",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "messages-per-minute",
+     "reading-conversations"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:128"
+   ],
+   "code": "crates/em/src/broker.rs:117"
+  },
+  "EM-REC-001": {
+   "rule": "A task that may have begun is not given out again without the person, whether or not it was confirmed",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "interrupted-task",
+     "accepting"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:93",
+    "11-guarantees.md:91",
+    "11-guarantees.md:51",
+    "12-broker.md:23",
+    "03-delivery-and-obligations.md:65"
+   ],
+   "code": "crates/em/src/broker.rs:207"
+  },
+  "EM-REC-002": {
+   "rule": "What nobody was given is simply delivered later",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "not-shown-before-it-is-given",
+     "repeat-beats-refusal"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "03-delivery-and-obligations.md:62"
+   ],
+   "code": "crates/em/src/broker.rs:207"
+  },
+  "EM-REC-003": {
+   "rule": "Another conversation does not inherit what was given out before: it becomes uncertain when the session opens",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "another-conversation",
+     "unnamed-conversation"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:94",
+    "12-broker.md:18",
+    "03-delivery-and-obligations.md:64"
+   ],
+   "code": "crates/em/src/broker.rs:163"
+  },
+  "EM-REC-004": {
+   "rule": "A session that names no conversation is another conversation, also if it names one later",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "another-conversation"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:18",
+    "11-guarantees.md:94"
+   ],
+   "code": "crates/em/src/broker.rs:163"
+  },
+  "EM-REC-005": {
+   "rule": "When the conversation changes inside a running program, every live request that was given out becomes uncertain",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "a-conversation-named-late"
+    ],
+    "recovery": [
+     "conversation-changes-inside"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:19",
+    "11-guarantees.md:94",
+    "02-protocol.md:130"
+   ],
+   "code": "crates/em/src/broker.rs:187"
+  },
+  "EM-REC-006": {
+   "rule": "What was given out before the session named its conversation belongs to the one it then names",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "a-conversation-named-late"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:24"
+   ],
+   "code": "crates/em/src/broker.rs:187"
+  },
+  "EM-REC-007": {
+   "rule": "A report without a name for the conversation changes nothing",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:waiting_and_an_empty_report_change_nothing"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:25"
+   ],
+   "code": "crates/em/src/server.rs:52"
+  },
+  "EM-REC-008": {
+   "rule": "After any retry by the person the request carries the warning that it may already be done, each time it is shown",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "ask-and-reply"
+    ],
+    "recovery": [
+     "interrupted-task",
+     "retry-gives-no-longer-life"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:95",
+    "12-broker.md:54"
+   ],
+   "code": "crates/em/src/broker.rs:425"
+  },
+  "EM-REC-009": {
+   "rule": "A confirmed ask is given back to the same conversation, marked as interrupted the first time it is shown to a new session",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "reminders-and-the-inbox"
+    ],
+    "recovery": [
+     "interrupted-ask",
+     "a-conversation-named-late"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "11-guarantees.md:89",
+    "12-broker.md:53",
+    "03-delivery-and-obligations.md:63"
+   ],
+   "code": "crates/em/src/broker.rs:352"
+  },
+  "EM-REC-010": {
+   "rule": "An ask that was given out but not confirmed is delivered to the same conversation again, as a repeat",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "interrupted-ask"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "11-guarantees.md:96",
+    "11-guarantees.md:90"
+   ],
+   "code": "crates/em/src/broker.rs:207"
+  },
+  "EM-REC-011": {
+   "rule": "A request that is already with the person stays as it is when sessions come and go",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "expiry",
+     "interrupted-ask"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:28"
+   ],
+   "code": "crates/em/src/broker.rs:207"
+  },
+  "EM-REC-012": {
+   "rule": "The clock first ends the sessions whose program is gone, then expires requests, then escalates",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "gone-and-too-late-at-once",
+     "names"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:9",
+    "03-delivery-and-obligations.md:58"
+   ],
+   "code": "crates/em/src/broker.rs:455"
+  },
+  "EM-REC-013": {
+   "rule": "A message, its deliveries, its request and its first event are stored together or not at all, before the sender is told",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "recovery": [
+     "rust:a_write_that_fails_at_any_step_leaves_nothing"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "11-guarantees.md:66"
+   ],
+   "code": "crates/em/src/broker.rs:117",
+   "note": "Killing the process at random moments is tested too"
+  },
+  "EM-REC-014": {
+   "rule": "A broker that starts again continues from what it stored: requests, claims and counts",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "recovery": [
+     "restart"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "03-delivery-and-obligations.md:69"
+   ],
+   "code": "crates/em/src/broker.rs:104"
+  },
+  "EM-REC-015": {
+   "rule": "session.last gives the host's own id of an agent's last conversation, for resuming",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "recovery": [
+     "rust:the_last_conversation_is_known_for_resuming"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:129"
+   ],
+   "code": "crates/em/src/broker.rs:183"
+  },
+  "EM-IDN-001": {
+   "rule": "The broker takes the caller from the operating system: the nearest process below an em run with a live session is that agent",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:identity_comes_from_the_process_tree"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "04-security.md:13",
+    "02-protocol.md:33",
+    "04-security.md:9"
+   ],
+   "code": "crates/em/src/peer.rs:19"
+  },
+  "EM-IDN-002": {
+   "rule": "A program below an em run whose session has ended is refused everything",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "who-may-be-reached",
+     "rust:an_agent_that_ends_its_own_session_does_not_become_the_person"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "04-security.md:14",
+    "12-broker.md:26"
+   ],
+   "code": "crates/em/src/broker.rs:153"
+  },
+  "EM-IDN-003": {
+   "rule": "Only a program outside any em run that has a terminal is the person",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:a_conversation_cleared_in_the_host_does_not_inherit"
+    ],
+    "negative": [
+     "rust:an_agent_cannot_act_as_the_person_or_as_another_agent"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "04-security.md:15"
+   ],
+   "code": "crates/em/src/server.rs:52"
+  },
+  "EM-IDN-004": {
+   "rule": "A program without a terminal, outside any em run, may look but not act",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:a_conversation_cleared_in_the_host_does_not_inherit"
+    ],
+    "negative": [
+     "rust:an_agent_cannot_act_as_the_person_or_as_another_agent"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "04-security.md:16",
+    "12-broker.md:114"
+   ],
+   "code": "crates/em/src/server.rs:52"
+  },
+  "EM-IDN-005": {
+   "rule": "A reused process number is not taken for the old process",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:identity_comes_from_the_process_tree"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "04-security.md:18"
+   ],
+   "code": "crates/em/src/peer.rs:16"
+  },
+  "EM-IDN-006": {
+   "rule": "No agent can be named broker or user, or have a malformed name",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "names"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:33"
+   ],
+   "code": "crates/em/src/broker.rs:163"
+  },
+  "EM-IDN-007": {
+   "rule": "One live session holds a name",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "unnamed-conversation"
+    ],
+    "negative": [
+     "names"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:18"
+   ],
+   "code": "crates/em/src/broker.rs:163"
+  },
+  "EM-IDN-008": {
+   "rule": "A name belongs to the project in which it was first used",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "names"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:18"
+   ],
+   "code": "crates/em/src/broker.rs:163"
+  },
+  "EM-IDN-009": {
+   "rule": "All messages stay within one project; agents of others are unknown, and so is the sender itself",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reading-conversations"
+    ],
+    "negative": [
+     "who-may-be-reached"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "04-security.md:25",
+    "12-broker.md:121",
+    "12-broker.md:80"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-IDN-010": {
+   "rule": "A task needs the permission that the receiver's live session was started with",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "interrupted-task"
+    ],
+    "negative": [
+     "who-may-be-reached",
+     "repeat-beats-refusal"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "04-security.md:26",
+    "12-broker.md:27"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-IDN-011": {
+   "rule": "An agent cannot speak as another, nor create, name, retry or close anything as the person",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:only_the_person_decides_and_starts"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "04-security.md:22",
+    "02-protocol.md:128"
+   ],
+   "code": "crates/em/src/broker.rs:480"
+  },
+  "EM-IDN-012": {
+   "rule": "Peer text is escaped, so that it cannot close its wrapper or open another",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:peer_text_cannot_leave_its_wrapper"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:174",
+    "04-security.md:29"
+   ],
+   "code": "crates/em/src/broker.rs:95"
+  },
+  "EM-IDN-013": {
+   "rule": "The text says that it comes from another agent and not from the user, and each request says how to answer it",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:every_text_says_who_speaks_and_every_request_how_to_answer"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "02-protocol.md:174",
+    "04-security.md:23"
+   ],
+   "code": "crates/em/src/broker.rs:425"
+  },
+  "EM-IDN-014": {
+   "rule": "The broker never fetches a link",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:a_link_is_never_fetched"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "04-security.md:30",
+    "02-protocol.md:52"
+   ],
+   "code": "crates/em/src/broker.rs:425"
+  },
+  "EM-IDN-015": {
+   "rule": "The store's folder is open to its owner only (0700), its files too (0600)",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:the_store_is_open_to_its_owner_only"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "04-security.md:50"
+   ],
+   "code": "crates/em/src/server.rs:13"
+  },
+  "EM-IDN-016": {
+   "rule": "An agent sees the agents of its own project and its own requests",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:an_agent_sees_its_own_project_and_its_own_requests"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "02-protocol.md:135"
+   ],
+   "code": "crates/em/src/broker.rs:509"
+  },
+  "EM-IDN-017": {
+   "rule": "delivery.wait is a signal only: it carries no peer text and changes nothing",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:waiting_and_an_empty_report_change_nothing"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:132",
+    "03-delivery-and-obligations.md:14"
+   ],
+   "code": "crates/em/src/server.rs:52"
+  },
+  "EM-IDN-018": {
+   "rule": "em changes no configuration of the agents",
+   "status": "person",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "04-security.md:28"
+   ],
+   "code": "crates/em/src/claude.rs",
+   "note": "Checked by comparing the settings before and after each experiment with real programs. No test repeats it"
+  },
+  "EM-IDN-019": {
+   "rule": "A server that em started ends with its launcher",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "recovery": [
+     "rust:the_guard_ends_a_server_that_ignores_being_asked"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "04-security.md:31"
+   ],
+   "code": "crates/em/src/codex.rs:13"
+  },
+  "EM-IDN-020": {
+   "rule": "A message does not vouch for itself, and a refusal stands",
+   "status": "model",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "03-delivery-and-obligations.md:13",
+    "03-delivery-and-obligations.md:15"
+   ],
+   "note": "The broker never adds such words (EM-IDN-013). Whether a receiver believes the words of a peer is up to its model"
+  },
+  "EM-IDN-021": {
+   "rule": "A question is answered without changing anything",
+   "status": "model",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "02-protocol.md:86",
+    "04-security.md:27"
+   ],
+   "note": "Measured with real agents: 0 of 8 changed something (specs/11, N3). The broker cannot tell"
+  },
+  "EM-IDN-022": {
+   "rule": "The text of an error says what to do next",
+   "status": "person",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "02-protocol.md:160"
+   ],
+   "code": "crates/em/src/broker.rs:289",
+   "note": "Whether a sentence helps is a judgement. The error names are tested"
+  },
+  "EM-IDN-023": {
+   "rule": "The person can read every word that an agent is told in their name",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:the_person_can_read_all_that_an_agent_is_told"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "03-delivery-and-obligations.md:11"
+   ],
+   "code": "crates/em/src/main.rs:69"
+  },
+  "EM-IDN-024": {
+   "rule": "The notice says that the person's own words come first",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:the_notice_puts_the_person_first"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "03-delivery-and-obligations.md:12"
+   ],
+   "code": "crates/em/src/main.rs:15"
+  },
+  "EM-CMP-001": {
+   "rule": "A call with another version is refused with invalid, and the text names the version the broker speaks",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:another_version_is_refused_and_told_which_one_is_spoken"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "15-versioning.md:16",
+    "15-versioning.md:14",
+    "02-protocol.md:187"
+   ],
+   "code": "crates/em/src/server.rs:52"
+  },
+  "EM-CMP-002": {
+   "rule": "A message with another version is refused",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "message:version-em-0-1",
+     "message:version-em-0-3",
+     "message:version-em-0-20",
+     "message:version-em-1-0",
+     "message:version-empty",
+     "message:version-0-2"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "15-versioning.md:17"
+   ],
+   "code": "crates/core/src/lib.rs:117"
+  },
+  "EM-CMP-003": {
+   "rule": "Unknown fields are ignored, also in the hash",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:unknown-field",
+     "message:unknown-field-in-part",
+     "message-shapes"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "02-protocol.md:189",
+    "02-protocol.md:67"
+   ],
+   "code": "crates/core/src/lib.rs:47"
+  },
+  "EM-CMP-004": {
+   "rule": "A store with an unknown number is refused, and not changed",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:a_store_of_another_version_is_refused_and_left_as_it_is"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:190"
+   ],
+   "code": "crates/em/src/broker.rs:104"
+  },
+  "EM-CMP-005": {
+   "rule": "An unknown method is refused with unknown_method",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:each_error_has_its_number_and_its_name"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:146"
+   ],
+   "code": "crates/em/src/server.rs:52"
+  },
+  "EM-CMP-006": {
+   "rule": "Each error has its number and its name",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "negative": [
+     "rust:each_error_has_its_number_and_its_name"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "02-protocol.md:145",
+    "02-protocol.md:148",
+    "02-protocol.md:149",
+    "02-protocol.md:150",
+    "02-protocol.md:151",
+    "02-protocol.md:152",
+    "02-protocol.md:153",
+    "02-protocol.md:154",
+    "02-protocol.md:156",
+    "02-protocol.md:147"
+   ],
+   "code": "crates/em/src/server.rs:48"
+  },
+  "EM-CMP-007": {
+   "rule": "One JSON object per line, answered with the same id; a line ends at a line feed and nowhere else",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "message:text-controls",
+     "rust:one_line_is_one_call_and_is_answered_with_its_id"
+    ],
+    "negative": [
+     "message:not-json"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "02-protocol.md:124"
+   ],
+   "code": "crates/em/src/server.rs:38"
+  },
+  "EM-CMP-008": {
+   "rule": "seq increases with every message and is the only basis for order",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reading-conversations"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "02-protocol.md:31"
+   ],
+   "code": "crates/em/src/broker.rs:220"
+  },
+  "EM-CMP-009": {
+   "rule": "thread is that of the message in reply_to, or new",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:a_thread_goes_on_with_whatever_refers_to_it"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "02-protocol.md:32"
+   ],
+   "code": "crates/em/src/broker.rs:249"
+  },
+  "EM-CMP-010": {
+   "rule": "A program that speaks several versions tries the newest first; there is no negotiation",
+   "status": "later",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "15-versioning.md:18"
+   ],
+   "note": "Nothing speaks two versions yet"
+  },
+  "EM-CMP-011": {
+   "rule": "Programs of the same major version understand each other",
+   "status": "later",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "15-versioning.md:29",
+    "15-versioning.md:24",
+    "15-versioning.md:25",
+    "15-versioning.md:26",
+    "15-versioning.md:27",
+    "15-versioning.md:31"
+   ],
+   "note": "Applies from em/1.0. Needs recorded calls of an older version (specs/15, condition 6)"
+  },
+  "EM-CMP-012": {
+   "rule": "A broker accepts every minor version of its major, also a newer one",
+   "status": "later",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "15-versioning.md:30"
+   ],
+   "note": "Applies from em/1.0"
+  },
+  "EM-CMP-013": {
+   "rule": "A receiver that cannot take a kind of content refuses it with unsupported_part",
+   "status": "later",
+   "portable": false,
+   "tests": {},
+   "breaks": 0,
+   "noticed": 0,
+   "specification": [
+    "02-protocol.md:155",
+    "02-protocol.md:158"
+   ],
+   "note": "No receiver declares yet what it can take"
+  },
+  "EM-RDG-001": {
+   "rule": "Only the person reads conversations; an agent is refused with denied",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "reading-conversations"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:104",
+    "02-protocol.md:136"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-002": {
+   "rule": "Messages come whole and in the order of seq, notices and answers included, also those never delivered",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reading-conversations",
+     "a-notice-that-fails"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:105"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-003": {
+   "rule": "after gives the oldest after it, before the newest before it, neither the newest",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reading-conversations"
+    ],
+    "boundary": [
+     "reading-exactly"
+    ]
+   },
+   "breaks": 4,
+   "noticed": 4,
+   "specification": [
+    "12-broker.md:106",
+    "12-broker.md:102"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-004": {
+   "rule": "more says whether there are others further on in that direction",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "positive": [
+     "reading-conversations"
+    ],
+    "boundary": [
+     "reading-exactly"
+    ]
+   },
+   "breaks": 3,
+   "noticed": 3,
+   "specification": [
+    "12-broker.md:107"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-005": {
+   "rule": "limit is 1 to 200, 100 if missing; another value, or after together with before, is invalid",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "rust:conversations_are_read_in_pages_by_the_person_alone"
+    ],
+    "boundary": [
+     "reading-conversations",
+     "reading-exactly"
+    ]
+   },
+   "breaks": 7,
+   "noticed": 7,
+   "specification": [
+    "12-broker.md:109"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-006": {
+   "rule": "A seq that no message has is a position like any other",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "boundary": [
+     "rust:a_seq_without_a_message_is_a_position"
+    ]
+   },
+   "breaks": 1,
+   "noticed": 1,
+   "specification": [
+    "12-broker.md:108"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-007": {
+   "rule": "Reading changes nothing: no delivery, no reminder, no state",
+   "status": "verified",
+   "portable": true,
+   "tests": {
+    "negative": [
+     "reading-conversations",
+     "reading-costs-no-reminder"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:110"
+   ],
+   "code": "crates/em/src/broker.rs:500"
+  },
+  "EM-RDG-008": {
+   "rule": "requests.list names the open question that a paused request waits for, also while that question is with the person",
+   "status": "verified",
+   "portable": false,
+   "tests": {
+    "positive": [
+     "rust:a_request_names_the_question_it_waits_for_also_when_the_person_has_it"
+    ]
+   },
+   "breaks": 2,
+   "noticed": 2,
+   "specification": [
+    "12-broker.md:112"
+   ],
+   "code": "crates/em/src/broker.rs:509"
+  }
+ }
+}

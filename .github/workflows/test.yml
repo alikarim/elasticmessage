@@ -19,6 +19,15 @@ jobs:
       - run: python3 tests/behaviour/compare.py vectors target/release/examples/trace
       - run: python3 tests/behaviour/compare.py vectors "node tests/behaviour/second/broker.mjs"
       - run: python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 0 100
+  coverage:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fetch --locked
+      - run: python3 tests/coverage/coverage.py
+      # The report in the repository has to be what the tests say.
+      - run: git diff --exit-code -- tests/coverage
   website:
     runs-on: ubuntu-latest
     steps:

@@ -6,7 +6,7 @@ Elastic Message belongs to no editor, model or vendor. Anybody may build a broke
 
 | You build | It must | Read | Test |
 |---|---|---|---|
-| **A reader or writer of messages**: a log viewer, a gateway | Read and write the [message](02-protocol.md#message), and get the same [hash](02-protocol.md#hash) | [Protocol](02-protocol.md), [schema](../schemas/message.schema.json) | [Examples](../examples/), and the hashes |
+| **A reader or writer of messages**: a log viewer, a gateway | Read and write the [message](02-protocol.md#message), and get the same [hash](02-protocol.md#hash) | [Protocol](02-protocol.md), [schema](../schemas/message.schema.json) | [Messages with their answers](../tests/messages/README.md) |
 | **An adapter**: lets one more agent program take part | Put text into the agent without the model asking for it, confirm it, and report the state | [Delivery](03-delivery-and-obligations.md), [adapters](adapters/README.md), [security](04-security.md) | By hand with the real program. There is no automatic test yet |
 | **A broker** | Keep every [guarantee](11-guarantees.md), and do at each call what [the broker page](12-broker.md) says | All of the above, and these two | [Behaviour traces](../tests/behaviour/README.md) |
 
@@ -25,13 +25,14 @@ b → broker   message.send   kind reply, reply_to msg_1, text "Yes, it returns 
 
 The same as stored messages: [ask-and-reply.jsonl](../examples/ask-and-reply.jsonl).
 
-## Five rules that are easy to miss
+## Six rules that are easy to miss
 
 1. **Delivered is not answered.** Confirming a delivery never closes a request.
 2. **An answer opens nothing.** Otherwise two agents thank each other without end.
 3. **An interrupted task is not repeated.** It becomes `uncertain`, and a person decides.
 4. **The sender's name comes from the broker,** never from what the client says about itself.
-5. **A message from an agent is not a word from the person.** It approves nothing, and its text cannot leave its [wrapper](02-protocol.md#text-the-model-sees).
+5. **Lines and numbers are exact.** A line ends at a line feed only, though some libraries also split at U+2028. An integer that your language cannot hold exactly is refused, not rounded.
+6. **A message from an agent is not a word from the person.** It approves nothing, and its text cannot leave its [wrapper](02-protocol.md#text-the-model-sees).
 
 ## What is fixed, and what is yours
 
@@ -44,9 +45,17 @@ The same as stored messages: [ask-and-reply.jsonl](../examples/ask-and-reply.jso
 
 More of the second kind: [left to each broker](12-broker.md#left-to-each-broker).
 
-## Test a broker
+## Test what you built
 
-Write a small [driver](../tests/behaviour/README.md): it reads a call per line and prints your broker's answer. Then, with Python 3:
+Every requirement has an identifier, such as `EM-DLV-004`. [The coverage report](../tests/coverage/REPORT.md) lists them with their tests and says which are not tested. The tests name the requirements that your program does not keep.
+
+**A reader of messages** gets a message per line and prints its hash or that it refuses it:
+
+```
+python3 tests/behaviour/compare.py messages "your reader"
+```
+
+**A broker:** write a small [driver](../tests/behaviour/README.md): it reads a call per line and prints your broker's answer. Then, with Python 3:
 
 ```
 python3 tests/behaviour/compare.py vectors "your driver"
@@ -63,9 +72,9 @@ python3 tests/behaviour/compare.py random target/release/examples/trace "your dr
 
 ## Say what you support
 
-> Implements `em/0.2` as a broker. Passes the behaviour vectors of 2026-12-21.
+> Implements `em/0.2` as a broker. Passes the traces and the messages of 2026-12-21.
 
-Name the [version](15-versioning.md), what you built, and what you tested. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them.
+Name the [version](15-versioning.md), what you built, and what you tested. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.
 
 ## Not ready yet
 

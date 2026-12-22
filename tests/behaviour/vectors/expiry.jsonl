@@ -1,4 +1,4 @@
-{"about": "A request ends when its time is over, wherever it is", "rules": ["R1"]}
+{"about": "A request ends when its time is over, wherever it is", "rules": ["EM-DLV-012", "EM-DLV-028", "EM-OBL-022", "EM-REC-011"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

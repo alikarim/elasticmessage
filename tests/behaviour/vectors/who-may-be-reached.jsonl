@@ -1,4 +1,4 @@
-{"about": "Projects and permission", "rules": ["04"]}
+{"about": "Projects and permission", "rules": ["EM-OBL-016", "EM-OBL-017", "EM-IDN-002", "EM-IDN-009", "EM-IDN-010"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "c-b"}, "answer": {"ok": null}}

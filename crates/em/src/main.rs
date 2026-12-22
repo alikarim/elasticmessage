@@ -1,5 +1,5 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
-use em::{claude, client::Client, codex, mcp, server};
+use em::{claude, client::{self, Client}, codex, mcp, server};
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
@@ -74,7 +74,7 @@ fn connected(c: &Client, name: &str, host: &str, tasks: &[String], notice: &str)
     println!("  {}", if tasks.is_empty() { "Other agents may ask and tell, not give tasks.".into() } else { format!("{} may give tasks; others may only ask and tell.", tasks.join(" and ")) });
     let file = c.home.join("run").join(format!("{name}.txt"));
     // Without the file the text itself is shown: the person can always see what the agent is told.
-    if std::fs::create_dir_all(c.home.join("run")).and_then(|_| std::fs::write(&file, format!("{notice}\n"))).is_err() { println!("  {name} is told: {notice}\n"); return; }
+    if client::private_dir(&c.home.join("run")).and_then(|_| client::private_file(&file, false)).and_then(|mut f| std::io::Write::write_all(&mut f, format!("{notice}\n").as_bytes())).is_err() { println!("  {name} is told: {notice}\n"); return; }
     let path = file.display().to_string();
     let link: String = path.bytes().map(|b| if b.is_ascii_alphanumeric() || b"/-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
     if std::io::stdout().is_terminal() { println!("  Instructions: \x1b]8;;file://{link}\x1b\\{path}\x1b]8;;\x1b\\\n"); } else { println!("  Instructions: {path}\n"); }
@@ -83,7 +83,7 @@ fn host_process(c: &Client, host: &str, reference: Option<&str>, resume: bool, n
     use std::os::unix::process::CommandExt;
     let (_server, mut k) = if host == "claude" { (None, claude::command(c, reference.unwrap(), resume, notice, args)?) } else {
         let (s, k) = codex::start(c, reference.filter(|_| resume), notice, args)?; let (c, p) = (c.clone(), s.path());
-        std::thread::spawn(move || { let r = codex::attend(&c, &p); if let Err(e) = r { let _ = std::fs::write(c.home.join("run/adapter.log"), e.to_string()); } });
+        std::thread::spawn(move || { let r = codex::attend(&c, &p); if let Err(e) = r { let _ = client::private_file(&c.home.join("run/adapter.log"), false).and_then(|mut f| std::io::Write::write_all(&mut f, e.to_string().as_bytes())); } });
         (Some(s), k)
     };
     unsafe { k.pre_exec(|| { libc::signal(libc::SIGINT, libc::SIG_DFL); Ok(()) }); }

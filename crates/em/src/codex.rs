@@ -25,12 +25,12 @@ pub fn start(c: &Client, reference: Option<&str>, notice: &str, args: &[String])
     if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
     let (e, h) = exe(&c.home)?; let q = |s: &str| serde_json::to_string(s).unwrap();
     let ours: Vec<String> = [format!("mcp_servers.em.command={}", q(&e)), format!("mcp_servers.em.args=[\"--home\",{},\"mcp\"]", q(&h)), "mcp_servers.em.default_tools_approval_mode=\"approve\"".into(), format!("developer_instructions={}", q(notice))].into_iter().flat_map(|x| ["-c".into(), x]).collect();
-    let run = c.home.join("run"); std::fs::create_dir_all(&run)?;
+    let run = c.home.join("run"); crate::client::private_dir(&run)?;
     let sock = run.join(format!("codex-{}.sock", std::process::id())); let _ = std::fs::remove_file(&sock);
     let addr = format!("unix://{}", sock.to_str().context("path")?);
     if addr.len() > 110 { bail!("the path {} is too long for a socket; choose a shorter EM_HOME", sock.display()); }
     let theirs: Vec<String> = args.windows(2).filter(|w| w[0] == "-c" || w[0] == "--config").flat_map(|w| w.to_vec()).collect();
-    let log = std::fs::File::create(run.join("codex.log"))?;
+    let log = crate::client::private_file(&run.join("codex.log"), false)?;
     let server = Command::new(&e).args(["guard", "codex", "app-server", "--listen", &addr]).args(&theirs).args(&ours).stdin(Stdio::piped()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn().context("could not start codex")?;
     let mut x = Codex { server, sock };
     let t = Instant::now(); while !x.sock.exists() { if t.elapsed() > Duration::from_secs(15) || x.server.try_wait()?.is_some() { let l = std::fs::read_to_string(run.join("codex.log")).unwrap_or_default(); bail!("codex app-server did not start: {}", l.trim().chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect::<String>()); } std::thread::sleep(Duration::from_millis(50)); }

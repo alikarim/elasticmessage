@@ -1,4 +1,4 @@
-{"about": "The same again creates nothing", "rules": ["R5"]}
+{"about": "The same again creates nothing", "rules": ["EM-OBL-007", "EM-OBL-008", "EM-OBL-009", "EM-OBL-013"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

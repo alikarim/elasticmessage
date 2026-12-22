@@ -21,6 +21,7 @@ Then tell one of them, for example: *ask `b` whether the parser accepts empty in
 ## Test
 
 ```
+python3 tests/coverage/coverage.py  # every requirement: its tests pass, and fail without the rule
 cargo test                       # broker rules, real processes and kills, 13 protocols
 tests/brokers.sh up              # NATS, RabbitMQ and Kafka in Docker
 EM_BROKERS=1 cargo run -p em-conform     # all 16 protocols
@@ -53,6 +54,7 @@ cargo run --release -p em --example load -- 1000 1000000           # speed again
 | [specs/13-view.md](specs/13-view.md) | What does a person see? |
 | [specs/14-implementing.md](specs/14-implementing.md) | How do I build my own? |
 | [specs/15-versioning.md](specs/15-versioning.md) | Which versions understand each other? |
+| [tests/coverage/REPORT.md](tests/coverage/REPORT.md) | Which requirements are verified by a test, and which are not? |
 | [specs/protocols/](specs/protocols/README.md) | What do 20 known protocols do, and how do they translate? |
 | [specs/adapters/](specs/adapters/README.md) | How is each agent reached? |
 

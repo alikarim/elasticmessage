@@ -16,7 +16,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="current">Versions</a><a href="traces.html" class="">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Versions and compatibility</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="current">Versions</a><a href="coverage.html" class="">Conformance coverage</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Versions and compatibility</h1>
 <p><strong>Four things have their own number.</strong> Only the first concerns other implementations.</p>
 <table>
 <thead>
@@ -42,19 +42,19 @@
 <td><a href="protocol.html#evolution">Evolution</a>. Of no concern to others</td>
 </tr>
 <tr>
-<td>The behaviour vectors</td>
+<td>The traces and messages</td>
 <td>Their date</td>
-<td>A new vector shows a rule that already held. It is not a new version</td>
+<td>A new one shows a rule that already held. It is not a new version</td>
 </tr>
 </tbody></table>
-<h2 id="today-em-0-x">Today: <code>em/0.x</code></h2>
+<h2 id="today-em0x">Today: <code>em/0.x</code></h2>
 <p><strong>Two programs understand each other only if their versions are equal.</strong> <code>em/0.2</code> and <code>em/0.3</code> may differ in meaning, and guessing whether something opens a request is unsafe.</p>
 <ul>
 <li>A broker MUST refuse a call with another version with <code>invalid</code>, and its text MUST name the version it speaks. Nothing is stored.</li>
 <li>A gateway MUST refuse a message with another version.</li>
 <li>There is no negotiation. A program that speaks several versions tries the newest first.</li>
 </ul>
-<h2 id="from-em-1-0">From <code>em/1.0</code></h2>
+<h2 id="from-em10">From <code>em/1.0</code></h2>
 <table>
 <thead>
 <tr>
@@ -89,7 +89,7 @@
 <li>A broker MUST accept every minor version of its major, also a newer one.</li>
 <li>A field is marked as deprecated for at least one minor version before a major version removes it.</li>
 </ul>
-<h3>When <code>em/1.0</code> comes</h3>
+<h3 id="when-em10-comes">When <code>em/1.0</code> comes</h3>
 <p>All of these hold. &quot;Today&quot; is 2026-12-21.</p>
 <table>
 <thead>
@@ -122,7 +122,7 @@
 <td>4</td>
 <td><strong>The conformance suite covers every rule</strong></td>
 <td>A list with each MUST and MUST NOT of <a href="protocol.html">the protocol</a>, <a href="guarantees.html">the guarantees</a> and <a href="broker.html">the broker page</a>, and the test that fails without it. A rule that no trace can show names another way to check it</td>
-<td>No such list. Known not to be covered by traces: exact sizes, <code>file</code> and <code>url</code> parts, the socket, who is calling, adapters</td>
+<td><a href="coverage.html">The list</a> exists and is measured. Open: the rules listed there as not verified, and an automatic test of an adapter</td>
 </tr>
 <tr>
 <td>5</td>
@@ -147,7 +147,7 @@
 <h2 id="how-the-protocol-changes">How the protocol changes</h2>
 <ol>
 <li>An issue describes the problem, with an exchange that goes wrong today.</li>
-<li>The pages change first, then the vectors, then our broker. A rule counts only when a test fails without it.</li>
+<li>The pages change first, then <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/coverage/README.md">the list of requirements</a> and the tests, then our broker. A rule counts only when a test fails without it.</li>
 <li>The change is listed below.</li>
 </ol>
 <p>Correcting a page so that it says what the vectors already demand is not a new version.</p>

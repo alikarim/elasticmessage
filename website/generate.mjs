@@ -12,9 +12,17 @@ const docs=[
  ['broker','Broker behavior','specs/12-broker.md'],
  ['security','Security','specs/04-security.md'],
  ['versions','Versions','specs/15-versioning.md'],
- ['traces','Conformance traces','tests/behaviour/README.md']
+ ['coverage','Conformance coverage','tests/coverage/REPORT.md'],
+ ['traces','Conformance traces','tests/behaviour/README.md'],
+ ['messages','Message cases','tests/messages/README.md']
 ];
-const home=readFileSync('public/index.html','utf8');
+// The figures on the first page come from the last measurement too.
+const coverage=JSON.parse(readFileSync('../tests/coverage/report.json','utf8'));
+const rows=Object.entries(coverage.summary).map(([area,v])=>[area,v.requirements-v.later,v.verified]);
+rows.push(['All',...[1,2].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
+const table='<table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Verified</th><th>Coverage</th></tr></thead><tbody>'+rows.map(([area,n,ok])=>`<tr><td>${area}</td><td>${n}</td><td>${ok}</td><td>${Math.floor(100*ok/n)} %</td></tr>`).join('')+'</tbody></table><p class="small">Verified: the tests pass, and one of them fails when the rule is taken out of an implementation. <a href="coverage.html">Every requirement and its tests →</a></p>';
+const home=readFileSync('public/index.html','utf8').replace(/<!--coverage-->[^]*<!--\/coverage-->/,()=>'<!--coverage-->'+table+'<!--/coverage-->');
+writeFileSync('public/index.html',home);
 const start=home.slice(0,home.indexOf('<main')).replace('<script defer src="site.js"></script>','').replaceAll('href="#','href="index.html#');
 const end=home.slice(home.indexOf('<footer')).replace('href="#top"','href="index.html"');
 for(const [page,title,file] of docs){
@@ -25,7 +33,7 @@ for(const [page,title,file] of docs){
   const loc=relative(resolve('..'),resolve('..',dirname(file),path));
   return '['+(docs.find(d=>d[2]===loc)?.[1]??readFileSync('../'+loc,'utf8').match(/^# (?:\d+\. )?(.*)/)[1])+']('+path;
  }))
- .replace(/<h2>(.*?)<\/h2>/g,(_,s)=>'<h2 id="'+s.replace(/<[^>]+>/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'')+'">'+s+'</h2>')
+ .replace(/<h([23])>(.*?)<\/h\1>/g,(_,n,s)=>'<h'+n+' id="'+s.replace(/<[^>]+>/g,'').replace(/&[^;]+;/g,'').toLowerCase().replace(/[^\w\- ]/g,'').replaceAll(' ','-')+'">'+s+'</h'+n+'>') // the same names as on GitHub
  .replace(/href="(?!https?:|#)([^"]+)"/g,(_,url)=>{
  const [path,hash]=url.split('#');
  const loc=relative(resolve('..'),resolve('..',dirname(file),path));
@@ -37,6 +45,8 @@ for(const [page,title,file] of docs){
 }
 copyFileSync('../schemas/message.schema.json','public/message.schema.json');
 copyFileSync('../LICENSE','public/LICENSE.txt');
+copyFileSync('../tests/coverage/report.json','public/coverage.json');
+copyFileSync('../tests/messages/cases.jsonl','public/messages.jsonl');
 const folder='../tests/behaviour/vectors';
 const files=readdirSync(folder).filter(f=>f.endsWith('.jsonl')).sort();
 writeFileSync('public/vectors.zip',execFileSync('zip',['-Xq','-',...files],{cwd:folder,maxBuffer:8000000}));

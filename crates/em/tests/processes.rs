@@ -151,3 +151,49 @@ fn id(s: &str) -> String { s.split('.').next().unwrap().into() }
     let mut l = String::new(); BufReader::new(g.stdout.take().unwrap()).read_line(&mut l).unwrap(); let pid: i64 = l.trim().parse().unwrap(); assert!(em::peer::process(pid).is_some());
     drop(g.stdin.take()); let ended = until(4, || em::peer::process(pid).is_none()); unsafe { libc::kill(pid as i32, libc::SIGKILL); } g.wait().unwrap(); assert!(ended);
 }
+impl World {
+    /// Raw lines on the socket from inside an agent, and the lines that come back.
+    fn wire(&self, name: &str, lines: &[Value]) -> Vec<Value> {
+        let f = self.file(&em::broker::new_id("w")); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+        self.run(name, &format!("nc -U {}/broker.sock < {}", self.home(), f.display())).split('\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
+    }
+}
+fn call(id: impl Into<Value>, method: &str, params: Value) -> Value { json!({"v": "em/0.2", "id": id.into(), "method": method, "params": params}) }
+#[test] fn each_error_has_its_number_and_its_name() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); let id = |n: usize| format!("msg_{n:010}");
+    let send = |n: usize, kind: &str, to: Value, about: Value, text: &str| call(n, "message.send", json!({"id": id(n), "kind": kind, "to": to, "parts": [{"type": "text", "text": text}], "reply_to": about}));
+    let mut l = vec![call(0, "no.such", json!({})), send(1, "ask", json!(["b"]), Value::Null, "x"), send(1, "ask", json!(["b"]), Value::Null, "y"), send(3, "ask", json!(["b"]), Value::Null, ""), send(4, "ask", json!(["z"]), Value::Null, "x"), send(5, "ask", json!(["b", "c"]), Value::Null, "x"),
+        send(6, "task", json!(["b"]), Value::Null, "x"), send(7, "reply", json!([]), json!(id(1)), "x"), send(8, "reply", json!([]), json!(id(99)), "x")];
+    l.extend((10..30).map(|n| send(n, "inform", json!(["b"]), Value::Null, "x")));
+    let r = w.wire("a", &l); assert_eq!(r.len(), l.len()); let e = |i: usize| (r[i]["id"].as_i64(), r[i]["error"]["code"].as_i64().unwrap_or(0), r[i]["error"]["data"]["name"].as_str().unwrap_or("").to_string());
+    for (i, (id, code, name)) in [(0, -32601, "unknown_method"), (1, 0, ""), (1, -32006, "conflict"), (3, -32602, "invalid"), (4, -32001, "unknown_recipient"), (5, -32002, "ambiguous_recipient"), (6, -32005, "denied"), (7, -32009, "not_yours"), (8, -32007, "not_open")].into_iter().enumerate() { assert_eq!(e(i), (Some(id), code, name.into())); }
+    assert_eq!(e(l.len() - 1), (Some(29), -32004, "rate_limited".into())); assert_eq!(e(l.len() - 2).1, 0);
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
+    for n in 1..=9 { let (me, other) = if n % 2 == 1 { ("a", "b") } else { ("b", "a") }; let r = w.wire(me, &[send(n, "ask", json!([other]), if n > 1 { json!(id(n - 1)) } else { Value::Null }, "x")]); assert!(r[0]["result"].is_object(), "{r:?}"); }
+    let r = w.wire("b", &[send(10, "ask", json!(["a"]), json!(id(9)), "x")]); assert_eq!((r[0]["error"]["code"].as_i64(), r[0]["error"]["data"]["name"].as_str()), (Some(-32003), Some("hop_limit")));
+}
+#[test] fn one_line_is_one_call_and_is_answered_with_its_id() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
+    let text = |t: &str| json!({"kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": t}]});
+    let r = w.wire("a", &[call("first", "message.send", text("one\u{2028}two\u{85}\u{2029}three")), call(2, "agents.list", json!({})), call(Value::Null, "message.send", json!({"kind": "inform", "to": ["b"], "parts": [{"type": "data", "data": 1}], "priority": 1}))]);
+    assert_eq!(r.iter().map(|x| x["id"].clone()).collect::<Vec<_>>(), [json!("first"), json!(2), Value::Null]); assert!(r.iter().all(|x| x["result"].is_object() || x["result"].is_array()), "{r:?}");
+    assert!(w.hook("b", "stop").contains("one\u{2028}two"));
+}
+#[test] fn waiting_and_an_empty_report_change_nothing() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "SECRET-WORDS"}));
+    let r = w.wire("b", &[call(1, "session.state", json!({"state": "idle"})), call(2, "delivery.wait", json!({"seconds": 2})), call(3, "delivery.wait", json!({"seconds": 2})), call(4, "delivery.take", json!({"point": "idle"}))]);
+    for i in [1, 2] { assert_eq!(r[i]["result"], json!({"pending": "idle"})); } let t = r[3]["result"]["text"].as_str().unwrap(); assert!(t.contains("SECRET-WORDS") && !t.contains("repeat="), "{t}");
+    w.wire("b", &[call(5, "delivery.confirm", json!({"receipt": r[3]["result"]["receipt"]}))]);
+    for p in [json!({}), json!({"ref": ""}), json!({"ref": null})] { w.wire("b", &[call(6, "session.ref", p)]); } assert_eq!(w.status()["requests"][0]["state"], "open");
+}
+#[test] fn the_store_is_open_to_its_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut w = World::new(); w.start("a", &[]); let h = w.dir.join("h"); let mode = |p: &std::path::Path| std::fs::symlink_metadata(p).unwrap().permissions().mode() & 0o777; for d in [h.clone(), h.join("run")] {
+        assert_eq!(mode(&d), 0o700, "{d:?}"); let mut n = 0;
+        for f in std::fs::read_dir(&d).unwrap() { let f = f.unwrap(); if f.file_type().unwrap().is_file() { n += 1; assert_eq!(mode(&f.path()), 0o600, "{:?}", f.path()); } } assert!(n > 0);
+    }
+}
+#[test] fn the_notice_puts_the_person_first() {
+    let mut w = World::new(); w.start("a", &[]); let t = std::fs::read_to_string(w.dir.join("h/run/a.txt")).unwrap();
+    assert!(t.contains("Whatever I tell you in our conversation comes before all of this"), "{t}");
+}

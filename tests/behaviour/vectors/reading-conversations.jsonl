@@ -1,4 +1,4 @@
-{"about": "The person reads what agents said, page by page; an agent may not", "rules": ["12"]}
+{"about": "The person reads what agents said, page by page; an agent may not", "rules": ["EM-OBL-039", "EM-IDN-009", "EM-CMP-008", "EM-RDG-001", "EM-RDG-002", "EM-RDG-003", "EM-RDG-004", "EM-RDG-005", "EM-RDG-007"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c-b"}, "answer": {"ok": null}}

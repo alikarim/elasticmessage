@@ -1,4 +1,4 @@
-{"about": "Both sides hear of it, the debtor only if it was given the request", "rules": ["R1", "R2"]}
+{"about": "Both sides hear of it, the debtor only if it was given the request", "rules": ["EM-DLV-013", "EM-OBL-002", "EM-OBL-036"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

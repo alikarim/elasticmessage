@@ -1,4 +1,4 @@
-{"about": "Two reminders, then the person; progress starts the count again, five times", "rules": ["W1", "W2", "R3"]}
+{"about": "Two reminders, then the person; progress starts the count again, five times", "rules": ["EM-OBL-004", "EM-OBL-005", "EM-OBL-011", "EM-OBL-025", "EM-OBL-026"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

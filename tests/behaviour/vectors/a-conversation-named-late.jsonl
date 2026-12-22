@@ -1,0 +1,18 @@
+{"about": "What was given before the name belongs to the conversation that is then named", "rules": ["EM-DLV-003", "EM-REC-005", "EM-REC-006", "EM-REC-009"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "C", "agent": "c", "project": "/p", "tasks_from": ["a", "b"], "conversation": null}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "C", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["c"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "C", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "C", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "conversation", "session": "C", "conversation": "late"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}
+{"ask": {"at": 0, "op": "tick", "gone": ["C"]}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "C2", "agent": "c", "project": "/p", "tasks_from": ["a", "b"], "conversation": "late"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "C2", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}
+{"ask": {"at": 0, "op": "take", "session": "C2", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": true}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "C2", "claim": "k2"}, "answer": {"ok": null}}

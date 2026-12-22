@@ -100,6 +100,14 @@ h1{letter-spacing:-.068em;word-spacing:.045em}
 .reader pre{display:block;overflow:auto;white-space:pre}
 .reader table{display:block;overflow:auto;border-collapse:collapse}
 .reader td,.reader th{min-width:110px;overflow-wrap:break-word;line-height:1.5;padding:12px;border:1px solid #ddd;text-align:left;vertical-align:top}
+.figures{border-collapse:collapse;width:100%;max-width:640px;margin:36px 0 12px}
+.figures td,.figures th{padding:10px 0 10px 8px;border-bottom:1px solid #e5e5e5;text-align:left;font-size:15px}
+.figures td:not(:first-child),.figures th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.figures td:first-child,.figures th:first-child{padding-left:0}
+@media(max-width:600px){.figures td,.figures th{font-size:13px}}
+.figures tr:last-child td{font-weight:640}
+.small{font-size:14px}
+.small a{color:#be390b}
 .reader h1{font-size:42px;letter-spacing:-.05em;margin-top:0}
 .reader h2{font-size:29px;letter-spacing:-.045em;margin:44px 0 18px;scroll-margin-top:32px}
 .reader p,.reader li{line-height:1.7;margin:12px 0;color:#383838}

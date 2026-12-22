@@ -1,4 +1,4 @@
-{"about": "A debtor that saw a request before a retry hears that it was cancelled", "rules": ["R2"]}
+{"about": "A debtor that saw a request before a retry hears that it was cancelled", "rules": ["EM-DLV-002", "EM-OBL-003", "EM-OBL-035"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

@@ -1,4 +1,4 @@
-{"about": "Nothing is put into a session that waits for permission", "rules": ["D6"]}
+{"about": "Nothing is put into a session that waits for permission", "rules": ["EM-DLV-006", "EM-DLV-007", "EM-DLV-014"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

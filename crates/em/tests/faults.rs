@@ -55,8 +55,10 @@ impl Ring {
 }
 #[test] fn many_claims_at_one_moment_give_each_message_once() {
     let r = Ring::new(2); let path = r._d.0.join("em.db"); let sid = r.s[1].0.clone(); for i in 0..15 { r.b.send(&r.s[0].1, draft(Kind::Inform, "a1", &format!("{i} {}", "x".repeat(3000)), None), 0).unwrap(); }
-    let all: Vec<(i64, i64)> = std::thread::scope(|t| { let h: Vec<_> = (0..8).map(|_| t.spawn(|| { let b = Broker::open(&path).unwrap(); let mut got = vec![]; while let Some(x) = b.take(&sid, Point::Inbox, 1).unwrap() { got.extend(x.receipt.clone()); b.confirm(&sid, &x.receipt, 1).unwrap(); b.confirm(&sid, &x.receipt, 1).unwrap(); } got })).collect(); h.into_iter().flat_map(|h| h.join().unwrap()).collect() });
-    assert_eq!((all.len(), all.iter().collect::<HashSet<_>>().len()), (15, 15));
+    let all_here = std::sync::Barrier::new(8);
+    let all: Vec<(i64, i64)> = std::thread::scope(|t| { let h: Vec<_> = (0..8).map(|_| t.spawn(|| { let b = Broker::open(&path).unwrap(); let mut got = vec![]; all_here.wait(); while let Some(x) = b.take(&sid, Point::Inbox, 1).unwrap() { got.extend(x.receipt.clone()); } // Nobody has confirmed yet, so every claim is open while the others ask.
+        all_here.wait(); for _ in 0..2 { b.confirm(&sid, &got, 1).unwrap(); } got })).collect(); h.into_iter().flat_map(|h| h.join().unwrap()).collect() });
+    assert_eq!((all.len(), all.iter().map(|x| x.0).collect::<HashSet<_>>().len()), (15, 15)); assert!(r.b.take(&sid, Point::Inbox, 9).unwrap().is_none(), "all are confirmed");
 }
 /// Not a test by itself: the process that the next test kills. It says what was acknowledged.
 #[test] fn writer() {
@@ -78,4 +80,14 @@ impl Ring {
     for q in &done { assert_eq!(c.query_row("SELECT o.state FROM obligations o JOIN messages m ON m.seq=o.message_seq WHERE m.id=?", [q], |r| r.get::<_, String>(0)).unwrap(), "answered"); }
     assert_eq!(n("SELECT COUNT(*) FROM messages m WHERE kind='task' AND (NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.message_seq=m.seq) OR NOT EXISTS(SELECT 1 FROM obligations o WHERE o.message_seq=m.seq) OR (SELECT COUNT(*) FROM obligation_events e WHERE e.message_seq=m.seq AND e.event='opened')<>1)"), 0);
     assert_eq!(n("SELECT COUNT(*) FROM messages m WHERE kind='done' AND NOT EXISTS(SELECT 1 FROM obligations o WHERE o.closed_by=m.seq AND o.state='answered')"), 0, "an answer without its closure"); drop(b);
+}
+/// The store fails at each step of one write in turn, so that this does not depend on when a kill happens to arrive.
+#[test] fn a_write_that_fails_at_any_step_leaves_nothing() {
+    let r = Ring::new(2); let c = rusqlite::Connection::open(r._d.0.join("em.db")).unwrap(); let n = |t: &str| c.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap();
+    let tables = ["messages", "deliveries", "obligations", "obligation_events"]; let all = || tables.map(n);
+    for t in tables {
+        c.execute_batch(&format!("CREATE TRIGGER fail BEFORE INSERT ON {t} BEGIN SELECT RAISE(ABORT, 'the disk is full'); END")).unwrap(); let before = all();
+        assert!(r.ask(Kind::Task, 0, None).is_err(), "{t}: the sender must not be told that it is stored"); assert_eq!(all(), before, "something remained after a failure at {t}"); c.execute_batch("DROP TRIGGER fail").unwrap();
+    }
+    r.ask(Kind::Task, 0, None).unwrap(); assert_eq!(all(), [1; 4], "and afterwards it works again");
 }

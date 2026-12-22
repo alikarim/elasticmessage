@@ -1,4 +1,4 @@
-{"about": "An ask returns to the same conversation, and to no other", "rules": ["I2", "I4"]}
+{"about": "An ask returns to the same conversation, and to no other", "rules": ["EM-DLV-010", "EM-OBL-037", "EM-REC-009", "EM-REC-010", "EM-REC-011"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

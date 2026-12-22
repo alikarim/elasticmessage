@@ -1,0 +1,54 @@
+{"about": "After four prolonged turns nothing is given and nothing escalated; what starts the count again", "rules": ["EM-DLV-020", "EM-DLV-021", "EM-OBL-005"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k3"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 2"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k4"}, "answer": {"ok": [{"message": "msg_0000000002", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k4"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k5"}, "answer": {"ok": []}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k5"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k6"}, "answer": {"ok": []}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k6"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated"}}}
+{"ask": {"at": 60, "op": "send", "session": "B", "id": "msg_0000000003", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "text 3"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000003", "repeat": false}}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000010", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 10"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000010", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k7"}, "answer": {"ok": [{"message": "msg_0000000010", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k7"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000011", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 11"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000011", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k8"}, "answer": {"ok": [{"message": "msg_0000000011", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k8"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000012", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 12"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000012", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k9"}, "answer": {"ok": [{"message": "msg_0000000012", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k9"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000013", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 13"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000013", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k10"}, "answer": {"ok": [{"message": "msg_0000000013", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k10"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000014", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 14"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000014", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "idle", "claim": "k11"}, "answer": {"ok": [{"message": "msg_0000000014", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k11"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000015", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 15"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000015", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k12"}, "answer": {"ok": [{"message": "msg_0000000015", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k12"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000016", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 16"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000016", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k13"}, "answer": {"ok": [{"message": "msg_0000000016", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k13"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000017", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 17"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000017", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k14"}, "answer": {"ok": [{"message": "msg_0000000017", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k14"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000018", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 18"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000018", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k15"}, "answer": {"ok": [{"message": "msg_0000000018", "repeat": false}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k15"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "state", "session": "B", "state": "blocked"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "send", "session": "A", "id": "msg_0000000019", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 19"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000019", "repeat": false}}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k16"}, "answer": {"ok": []}}
+{"ask": {"at": 60, "op": "confirm", "session": "B", "claim": "k16"}, "answer": {"ok": null}}

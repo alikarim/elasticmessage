@@ -1,0 +1,15 @@
+{"about": "Who may start under which name", "rules": ["EM-REC-012", "EM-IDN-006", "EM-IDN-007", "EM-IDN-008"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "X", "agent": "broker", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-broker"}, "answer": {"error": "invalid"}}
+{"ask": {"at": 0, "op": "open", "session": "X", "agent": "user", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-user"}, "answer": {"error": "invalid"}}
+{"ask": {"at": 0, "op": "open", "session": "X", "agent": "Claude", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-Claude"}, "answer": {"error": "invalid"}}
+{"ask": {"at": 0, "op": "open", "session": "X", "agent": "", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-"}, "answer": {"error": "invalid"}}
+{"ask": {"at": 0, "op": "open", "session": "X", "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "answer": {"error": "invalid"}}
+{"ask": {"at": 0, "op": "open", "session": "L", "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "L", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "A2", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"error": "denied"}}
+{"ask": {"at": 0, "op": "tick", "gone": ["A"]}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "A3", "agent": "a", "project": "/q", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"error": "denied"}}
+{"ask": {"at": 0, "op": "open", "session": "A4", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A4", "state": "idle"}, "answer": {"ok": null}}

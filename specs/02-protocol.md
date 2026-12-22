@@ -51,19 +51,20 @@ The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implemen
 | `file` | `path` or `blob`, `media_type`, `lines` | Shown as a reference; the agent opens it with its own tools and permissions |
 | `url` | `url`, `media_type` | Shown as a reference. The broker never fetches it |
 
-`text` and `data` (as compact JSON) together are at most 8,000 Unicode characters, which leaves room for our wrapper under Claude Code's 10,000-character cap on hook text. `em` stores longer content as a `blob` (`sha256:…`, kept in `$EM_HOME/blobs`) and sends a reference.
+`text` and `data` (as canonical JSON, see [Hash](#hash)) together are at most 8,000 Unicode characters, which leaves room for our wrapper under Claude Code's 10,000-character cap on hook text. `em` stores longer content as a `blob` (`sha256:…`, kept in `$EM_HOME/blobs`) and sends a reference.
 
 Rules that keep content identical across protocols:
 
 - A `text` part is not empty. Text is never trimmed, normalized or re-wrapped.
-- An integer MUST be exact when read as a double, because JavaScript and protobuf read it that way. Larger ones, such as 64-bit identifiers, are sent as strings.
-- `data` and `meta` values nest at most 24 levels. Protobuf libraries stop at a depth of about 100 messages, and each JSON level can use three.
+- An integer MUST be exact when read as a double, because JavaScript and protobuf read it that way: canonical JSON writes it with the same digits. Any other is refused, never rounded. Larger ones, such as 64-bit identifiers, are sent as strings.
+- Strings are valid Unicode. Half of a surrogate pair is refused, because canonical JSON does not allow it.
+- `data` and `meta` values nest at most 24 levels: that many objects and arrays inside one another. The value inside the last one is no level. Protobuf libraries stop at a depth of about 100 messages, and each JSON level can use three.
 - A `url` starts with `http://` or `https://`. Other schemes are refused.
 - The receiver computes a `blob` reference from the bytes it received. It does not trust the sender's.
 
 ## Hash
 
-The hash of a message is the SHA-256 of its canonical JSON (RFC 8785), with default and empty optional fields left out. Two messages are the same if their hashes are equal. Any implementation can recompute it; [hashes.mjs](../tests/verify/hashes.mjs) does so in a few lines.
+The hash of a message is the SHA-256 of its canonical JSON (RFC 8785), with default and empty optional fields left out: any optional field that is `null`, a `timing` of `soon`, and a `meta` without entries. `expires_in_s` is written whenever the message has one, also 1,800. Fields that this version does not know are left out too. Two messages are the same if their hashes are equal. Any implementation can recompute it; [hashes.mjs](../tests/verify/hashes.mjs) does so in a few lines.
 
 A matching hash shows that the content did not change. It does not show who sent it. That needs a signature.
 
@@ -120,7 +121,7 @@ Fragments let people watch. They are separate from messages:
 
 ## Methods
 
-One JSON object per line over the Unix socket: `{"v","id","method","params"}` in, `{"id","result"}` or `{"id","error"}` out.
+One JSON object per line over the Unix socket: `{"v","id","method","params"}` in, `{"id","result"}` or `{"id","error"}` out. A line ends at a line feed (`\n`) and nowhere else: some libraries also split at U+2028, which a text may contain.
 
 | Method | Called by | Purpose |
 |---|---|---|

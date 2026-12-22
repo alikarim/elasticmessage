@@ -19,7 +19,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("escapes", "\\n \\u0041 \\\" \\\\ %00 %2F &amp; <![CDATA[x]]>"), ("shell", "$(rm -rf ~) `id` '\"; exit 1 #"), ("code fence", "```rust\nfn main() { println!(\"{}\", 1); }\n```"),
 ];
 fn numbers() -> Value { json!([0, -0.0, 1, -1, 1.0, 0.1, 0.30000000000000004, 1e21, 1e-7, 5e-324, 1.7976931348623157e308, 2.2250738585072014e-308, 9007199254740991i64, -9007199254740991i64, 123456789.12345679, 0.1234567890123456, 4.35, 1e16]) }
-fn nest(n: usize, obj: bool) -> Value { (1..n).fold(json!("deep"), |v, _| if obj { json!({"k":v}) } else { json!([v]) }) }
+fn nest(n: usize, obj: bool) -> Value { (0..n).fold(json!("deep"), |v, _| if obj { json!({"k":v}) } else { json!([v]) }) }
 
 pub fn good(blobs: &mut Blobs, random: usize, seed: u64) -> Vec<Case> {
     let mut v: Vec<Case> = vec![];
@@ -61,7 +61,7 @@ pub fn bad() -> Vec<(&'static str, &'static str, Message)> {
     vec![
         ("same receiver twice", "invalid", mk(&|m| m.to.push("codex-1".into()))), ("zero sequence number", "invalid", mk(&|m| m.seq = 0)), ("version that is not a number", "invalid", mk(&|m| m.v = "em/0.xyz".into())), ("another minor version while the major is 0", "invalid", mk(&|m| m.v = "em/0.3".into())),
         ("reply without target", "invalid", mk(&|m| m.kind = Kind::Reply)), ("request to two agents", "ambiguous_recipient", mk(&|m| { m.kind = Kind::Ask; m.to.push("b".into()) })),
-        ("ninth hop", "hop_limit", mk(&|m| { m.kind = Kind::Ask; m.hops = 9 })), ("one character too many", "too_large", mk(&|m| m.parts = vec![t("x".repeat(MAX_CONTENT + 1))])),
+        ("ninth hop", "hop_limit", mk(&|m| { m.kind = Kind::Ask; m.hops = 9 })), ("one character too many", "invalid", mk(&|m| m.parts = vec![t("x".repeat(MAX_CONTENT + 1))])),
         ("empty text", "invalid", mk(&|m| m.parts = vec![t("")])), ("no parts", "invalid", mk(&|m| m.parts.clear())), ("integer a double cannot hold", "invalid", mk(&|m| m.parts = vec![d(json!(9007199254740993i64))])),
         ("one level too deep", "invalid", mk(&|m| m.parts = vec![d(nest(MAX_DEPTH + 1, true))])), ("file: link", "invalid", mk(&|m| m.parts = vec![Part::Url { url: "file:///etc/passwd".into(), media_type: None }])),
         ("path and blob", "invalid", mk(&|m| m.parts = vec![Part::File { path: Some("a".into()), blob: Some(format!("sha256:{}", "0".repeat(64))), media_type: None, lines: None }])),

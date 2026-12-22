@@ -1,4 +1,4 @@
-{"about": "A task that may have begun waits for the person", "rules": ["I1", "I3", "R3"]}
+{"about": "A task that may have begun waits for the person", "rules": ["EM-OBL-004", "EM-REC-001", "EM-REC-008", "EM-IDN-010"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

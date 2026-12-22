@@ -1,7 +1,14 @@
 //! One call, one connection. Hooks run on every tool call, so nothing here waits longer than asked.
 use em_core::VERSION;
 use serde_json::{Value, json};
-use std::{io::{BufRead, BufReader, Write}, os::unix::{net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
+use std::{io::{BufRead, BufReader, Write}, os::unix::{fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
+
+/// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others.
+pub fn private_dir(p: &Path) -> std::io::Result<()> { std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)?; std::fs::set_permissions(p, PermissionsExt::from_mode(0o700)) }
+pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
+    let f = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).mode(0o600).open(p)?;
+    f.set_permissions(PermissionsExt::from_mode(0o600))?; Ok(f)
+}
 
 #[derive(Clone)]
 pub struct Client { pub home: PathBuf }
@@ -32,8 +39,8 @@ impl Client {
     pub fn ensure(&self) -> anyhow::Result<()> {
         let up = || UnixStream::connect(self.home.join("broker.sock")).is_ok();
         if up() { return Ok(()); }
-        std::fs::create_dir_all(&self.home)?;
-        let log = std::fs::OpenOptions::new().create(true).append(true).open(self.home.join("broker.log"))?;
+        private_dir(&self.home)?;
+        let log = private_file(&self.home.join("broker.log"), true)?;
         let mut c = Command::new(std::env::current_exe()?);
         c.arg("--home").arg(&self.home).arg("broker").stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
         unsafe { c.pre_exec(|| { libc::setsid(); Ok(()) }); }

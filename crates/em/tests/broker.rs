@@ -156,8 +156,9 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     assert!(w.hand(&a.0, Point::Idle, 111).unwrap().contains("did not answer in time"));
 }
 #[test] fn identity_comes_from_the_process_tree() {
-    let (w, a, _) = pair();
+    let (w, a, b) = pair();
     assert_eq!(w.b.caller(&[(900, 1), (77, 5), (1, 10), (0, 0)]).unwrap(), a.1, "a process below a's launcher is a");
+    assert_eq!(w.b.caller(&[(900, 1), (2, 20), (1, 10)]).unwrap(), b.1, "b was started inside a: the nearest counts");
     assert_eq!(w.b.caller(&[(900, 1), (1, 11)]).unwrap(), Caller::Operator, "a reused pid is not a");
     let o = Open { name: "z".into(), host: "t".into(), project: "/p".into(), host_ref: None, tasks_from: vec![] };
     assert_eq!(code(w.b.open_session(&a.1, &o, (9, 9), 0)), "denied", "an agent cannot create identities");
@@ -340,4 +341,61 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     for x in [&a, &b] { assert_eq!(code(w.b.messages(x, &Page::default())), "denied"); }
     w.hand(&sb, Point::Idle, 9); let back = w.b.send(&b, draft(Kind::Ask, "a", "which?", Some(&ids[0])), 9).unwrap().id;
     assert_eq!(w.find(&ids[0])["waits_for"], back.as_str()); w.hand(&sa, Point::Idle, 9); w.b.send(&a, draft(Kind::Reply, "", "this", Some(&back)), 9).unwrap(); assert!(w.find(&ids[0])["waits_for"].is_null());
+}
+#[test] fn a_take_gives_whole_messages_and_at_least_one() {
+    let (w, a, b) = pair(); let send = |c: &str, n: usize| w.b.send(&a.1, draft(Kind::Inform, "b", &c.repeat(n), None), 0).unwrap().id;
+    for (c, n) in [("x", 8000), ("y", 4000), ("z", 4000), ("v", 4000)] { send(c, n); }
+    let given = || { let t = w.hand(&b.0, Point::Inbox, 0).unwrap(); assert!(t.chars().count() <= 10_000, "more than the host takes"); ["x", "y", "z", "v"].iter().filter(|c| t.contains(&c.repeat(4000))).copied().collect::<String>() };
+    assert_eq!([given(), given(), given()], ["x", "yz", "v"]); assert!(w.hand(&b.0, Point::Inbox, 0).is_none());
+}
+#[test] fn every_text_says_who_speaks_and_every_request_how_to_answer() {
+    let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x?", None), 0).unwrap().id; let t = w.b.send(&a.1, draft(Kind::Task, "b", "do it", None), 0).unwrap().id; w.b.send(&a.1, draft(Kind::Inform, "b", "fyi", None), 0).unwrap();
+    let first = w.hand(&b.0, Point::Idle, 0).unwrap(); assert_eq!(first.matches("from another agent, not from the user").count(), 3);
+    for text in [first, w.hand(&b.0, Point::TurnEnd, 0).unwrap()] { for id in [&q, &t] { assert!(text.contains(&format!("Use the em tool `answer` with id {id}")) || text.contains(&format!("use the em tool `answer` with id {id}")), "{text}"); } }
+}
+#[test] fn a_link_is_never_fetched() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); l.set_nonblocking(true).unwrap(); let (w, a, b) = pair();
+    let mut d = draft(Kind::Ask, "b", "", None); d.parts = vec![Part::Url { url: format!("http://{}", l.local_addr().unwrap()), media_type: None }]; w.b.send(&a.1, d, 0).unwrap();
+    assert!(w.hand(&b.0, Point::Idle, 0).unwrap().contains("link: http://127.0.0.1")); w.hand(&b.0, Point::TurnEnd, 0); w.b.messages(&Caller::Operator, &Page::default()).unwrap();
+    assert_eq!(l.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock, "somebody followed the link");
+}
+#[test] fn a_thread_goes_on_with_whatever_refers_to_it() {
+    let (w, a, b) = pair(); let send = |c: &Caller, k, to: &str, about: Option<&str>| w.b.send(c, draft(k, to, "x", about), 0).unwrap().id;
+    let q = send(&a.1, Kind::Ask, "b", None); let back = send(&b.1, Kind::Ask, "a", Some(&q)); let r = send(&a.1, Kind::Reply, "", Some(&back)); let other = send(&a.1, Kind::Inform, "b", None);
+    let v = w.b.messages(&Caller::Operator, &Page::default()).unwrap(); let field = |id: &str, f: &str| v["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap()[f].to_string();
+    for id in [&back, &r] { assert_eq!(field(id, "thread"), field(&q, "thread")); } assert_ne!(field(&other, "thread"), field(&q, "thread")); assert_eq!(field(&back, "from"), "\"b\"");
+}
+#[test] fn a_seq_without_a_message_is_a_position() {
+    let (w, a, _) = pair(); for i in 0..3 { w.b.send(&a.1, draft(Kind::Inform, "b", &i.to_string(), None), 0).unwrap(); }
+    let read = |after, before| w.b.messages(&Caller::Operator, &Page { after, before, limit: None }).unwrap()["messages"].as_array().unwrap().len();
+    assert_eq!([read(Some(0), None), read(Some(99), None), read(None, Some(99)), read(None, Some(0))], [3, 0, 3, 0]);
+}
+#[test] fn a_request_names_the_question_it_waits_for_also_when_the_person_has_it() {
+    let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x?", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0); let back = w.b.send(&b.1, draft(Kind::Ask, "a", "which?", Some(&q)), 0).unwrap().id;
+    w.hand(&a.0, Point::Idle, 0); for _ in 0..3 { w.hand(&a.0, Point::TurnEnd, 0); } assert_eq!(w.state(&back), "escalated"); assert_eq!(w.find(&q)["waits_for"], back.as_str());
+    w.b.close(&Caller::Operator, &back, 1).unwrap(); assert!(w.find(&q)["waits_for"].is_null());
+}
+#[test] fn the_last_conversation_is_known_for_resuming() {
+    let (w, a, _) = pair(); assert_eq!(w.b.last_ref("a", "test").unwrap().unwrap(), "conversation-of-a"); w.b.set_ref(&a.0, "second", 0).unwrap(); w.b.end_session(&a.0, 0).unwrap();
+    let o = Open { name: "a".into(), host: "test".into(), project: "/p".into(), host_ref: None, tasks_from: vec![] }; w.b.open_session(&Caller::Operator, &o, (50, 1), 1).unwrap();
+    assert_eq!(w.b.last_ref("a", "test").unwrap().unwrap(), "second", "a session that names none does not hide the last one"); assert_eq!([w.b.last_ref("a", "other").unwrap(), w.b.last_ref("nobody", "test").unwrap()], [None, None]);
+}
+#[test] fn an_agent_sees_its_own_project_and_its_own_requests() {
+    let (w, a, b) = pair(); let c = w.start("c", 60, &[]);
+    let o = Open { name: "d".into(), host: "test".into(), project: "/other".into(), host_ref: None, tasks_from: vec![] }; w.b.open_session(&Caller::Operator, &o, (61, 1), 0).unwrap();
+    let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x?", None), 0).unwrap().id; let sees = |x: &Caller| w.b.requests(x, true).unwrap().to_string().contains(&q);
+    assert_eq!([sees(&a.1), sees(&b.1), sees(&c.1), sees(&Caller::Operator)], [true, true, false, true]);
+    let names = |x: &Caller| w.b.agents(x).unwrap().as_array().unwrap().iter().map(|v| v["name"].as_str().unwrap().to_string()).collect::<String>(); assert_eq!([names(&a.1), names(&Caller::Operator)], ["abc", "abcd"]);
+    assert!(!w.b.agents(&a.1).unwrap().to_string().contains("pid")); assert!(w.b.agents(&Caller::Operator).unwrap().to_string().contains("pid"));
+}
+#[test] fn a_store_of_another_version_is_refused_and_left_as_it_is() {
+    let d = std::env::temp_dir().join(new_id("em-test-")); std::fs::create_dir_all(&d).unwrap(); let _d = Dir(d.clone()); let p = d.join("em.db");
+    { let c = rusqlite::Connection::open(&p).unwrap(); c.execute_batch("CREATE TABLE later(x); PRAGMA user_version=3;").unwrap(); } let before = std::fs::read(&p).unwrap();
+    let e = Broker::open(&p).err().expect("refused").to_string(); assert!(e.contains("version 3"), "{e}"); assert!(before == std::fs::read(&p).unwrap(), "the file was changed");
+}
+#[test] fn only_the_person_decides_and_starts() {
+    let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "do it", None), 0); let q = q.unwrap().id; w.hand(&b.0, Point::Idle, 0); w.b.end_session(&b.0, 0).unwrap(); assert_eq!(w.state(&q), "uncertain");
+    let o = Open { name: "z".into(), host: "t".into(), project: "/p".into(), host_ref: None, tasks_from: vec![] };
+    assert_eq!([code(w.b.retry(&a.1, &q, 1)), code(w.b.close(&a.1, &q, 1)), code(w.b.open_session(&a.1, &o, (9, 9), 1))], ["denied"; 3]); assert_eq!(w.state(&q), "uncertain");
+    w.b.retry(&Caller::Operator, &q, 1).unwrap(); assert_eq!(w.state(&q), "open");
 }

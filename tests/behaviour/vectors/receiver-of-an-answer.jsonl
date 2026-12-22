@@ -1,4 +1,4 @@
-{"about": "`to` of an answer means nothing; a receiver named twice is malformed", "rules": ["R5"]}
+{"about": "`to` of an answer means nothing; a receiver named twice is malformed", "rules": ["EM-MSG-004", "EM-DLV-005", "EM-OBL-003", "EM-OBL-013"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

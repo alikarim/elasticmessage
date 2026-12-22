@@ -16,7 +16,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="current">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="traces.html" class="">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Protocol (<code>em/0.2</code>)</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="current">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="">Conformance coverage</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Protocol (<code>em/0.2</code>)</h1>
 <p>The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implements it for <code>text</code> messages between local agents. Parts marked <em>later</em> are specified but not built.</p>
 <h2 id="message">Message</h2>
 <pre><code class="language-json">{
@@ -147,17 +147,18 @@
 <td>Shown as a reference. The broker never fetches it</td>
 </tr>
 </tbody></table>
-<p><code>text</code> and <code>data</code> (as compact JSON) together are at most 8,000 Unicode characters, which leaves room for our wrapper under Claude Code&#39;s 10,000-character cap on hook text. <code>em</code> stores longer content as a <code>blob</code> (<code>sha256:…</code>, kept in <code>$EM_HOME/blobs</code>) and sends a reference.</p>
+<p><code>text</code> and <code>data</code> (as canonical JSON, see <a href="#hash">Hash</a>) together are at most 8,000 Unicode characters, which leaves room for our wrapper under Claude Code&#39;s 10,000-character cap on hook text. <code>em</code> stores longer content as a <code>blob</code> (<code>sha256:…</code>, kept in <code>$EM_HOME/blobs</code>) and sends a reference.</p>
 <p>Rules that keep content identical across protocols:</p>
 <ul>
 <li>A <code>text</code> part is not empty. Text is never trimmed, normalized or re-wrapped.</li>
-<li>An integer MUST be exact when read as a double, because JavaScript and protobuf read it that way. Larger ones, such as 64-bit identifiers, are sent as strings.</li>
-<li><code>data</code> and <code>meta</code> values nest at most 24 levels. Protobuf libraries stop at a depth of about 100 messages, and each JSON level can use three.</li>
+<li>An integer MUST be exact when read as a double, because JavaScript and protobuf read it that way: canonical JSON writes it with the same digits. Any other is refused, never rounded. Larger ones, such as 64-bit identifiers, are sent as strings.</li>
+<li>Strings are valid Unicode. Half of a surrogate pair is refused, because canonical JSON does not allow it.</li>
+<li><code>data</code> and <code>meta</code> values nest at most 24 levels: that many objects and arrays inside one another. The value inside the last one is no level. Protobuf libraries stop at a depth of about 100 messages, and each JSON level can use three.</li>
 <li>A <code>url</code> starts with <code>http://</code> or <code>https://</code>. Other schemes are refused.</li>
 <li>The receiver computes a <code>blob</code> reference from the bytes it received. It does not trust the sender&#39;s.</li>
 </ul>
 <h2 id="hash">Hash</h2>
-<p>The hash of a message is the SHA-256 of its canonical JSON (RFC 8785), with default and empty optional fields left out. Two messages are the same if their hashes are equal. Any implementation can recompute it; <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/verify/hashes.mjs">hashes.mjs</a> does so in a few lines.</p>
+<p>The hash of a message is the SHA-256 of its canonical JSON (RFC 8785), with default and empty optional fields left out: any optional field that is <code>null</code>, a <code>timing</code> of <code>soon</code>, and a <code>meta</code> without entries. <code>expires_in_s</code> is written whenever the message has one, also 1,800. Fields that this version does not know are left out too. Two messages are the same if their hashes are equal. Any implementation can recompute it; <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/verify/hashes.mjs">hashes.mjs</a> does so in a few lines.</p>
 <p>A matching hash shows that the content did not change. It does not show who sent it. That needs a signature.</p>
 <h2 id="kinds">Kinds</h2>
 <table>
@@ -281,7 +282,7 @@
 <li>The stream ends with <code>final: true</code> and the <code>id</code> of the stored message, which is the authority.</li>
 </ul>
 <h2 id="methods">Methods</h2>
-<p>One JSON object per line over the Unix socket: <code>{&quot;v&quot;,&quot;id&quot;,&quot;method&quot;,&quot;params&quot;}</code> in, <code>{&quot;id&quot;,&quot;result&quot;}</code> or <code>{&quot;id&quot;,&quot;error&quot;}</code> out.</p>
+<p>One JSON object per line over the Unix socket: <code>{&quot;v&quot;,&quot;id&quot;,&quot;method&quot;,&quot;params&quot;}</code> in, <code>{&quot;id&quot;,&quot;result&quot;}</code> or <code>{&quot;id&quot;,&quot;error&quot;}</code> out. A line ends at a line feed (<code>\n</code>) and nowhere else: some libraries also split at U+2028, which a text may contain.</p>
 <table>
 <thead>
 <tr>

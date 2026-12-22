@@ -75,7 +75,7 @@ async fn main() -> Result<()> {
     let (mut n, mut f) = (0, vec![]);
     for c in &cases[..cases.len() - random] { mutate(&c.m.value(), &mut |v| {
         let code = serde_json::from_value::<Message>(v.clone()).map_err(|e| e.to_string()).and_then(|m| m.validate().map_err(|e| e.to_string()));
-        if code.as_ref().is_err_and(|e| e.starts_with("too_large") || e.contains("not exact") || e.contains("nested")) { return; }
+        if code.as_ref().is_err_and(|e| e.contains("too large") || e.contains("not exact") || e.contains("nested")) { return; }
         n += 1;
         if code.is_ok() != schema.is_valid(v) { f.push(format!("{}: code says {code:?}, schema says {:?}", c.name, schema.validate(v).map_err(|e| e.to_string().chars().take(120).collect::<String>()))); }
     }); }

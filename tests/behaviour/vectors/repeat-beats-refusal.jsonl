@@ -1,4 +1,4 @@
-{"about": "The same request again is a repeat, also while the receiver is away", "rules": ["R5"]}
+{"about": "The same request again is a repeat, also while the receiver is away", "rules": ["EM-OBL-008", "EM-OBL-012", "EM-REC-002", "EM-IDN-010"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

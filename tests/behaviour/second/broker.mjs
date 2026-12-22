@@ -1,8 +1,6 @@
 // An em/0.2 broker written from the specification alone, in memory, with the driver of
 // tests/behaviour/README.md. It follows specs/12 call by call. D, R, W, I are rules of specs/11;
 // (N..) are entries of NOTES3.md.
-import { createInterface } from 'node:readline';
-
 const LEASE = 5, ATTEMPTS = 5, HOPS = 8, REMINDERS = 2, PROGRESS = 5, PROLONG = 4, RATE = 20, ASK_LIFE = 1800, CHARS = 8000;
 const REASONS = ['needs_task', 'needs_person', 'unsafe', 'out_of_scope', 'private'];
 const NEW = ['inform', 'ask', 'task'], REQUEST = ['ask', 'task'];
@@ -118,13 +116,14 @@ function checkShape(q) {                                                     // 
     if (!REASONS.includes(reason) || !same(parts, [{ type: 'data', data: { reason } }])) bad();
   }
   let size = 0;
+  if (q.inexact) bad();
   for (const p of parts) {
     if (p?.type === 'text') {
       if (typeof p.text !== 'string' || p.text === '') bad();
       size += [...p.text].length;
     } else if (p?.type === 'data') {
       if (p.data === undefined || depth(p.data) > 24) bad();
-      size += [...JSON.stringify(p.data)].length;
+      size += [...canon(p.data)].length;
     } else if (p?.type === 'file') {
       if ((p.path == null) === (p.blob == null) || p.path === '') bad();
       if (p.blob != null && !/^sha256:[0-9a-f]{64}$/.test(p.blob) || p.lines != null && !/^[0-9]+(-[0-9]+)?$/.test(p.lines)) bad();
@@ -312,9 +311,22 @@ const ops = {
   restart() { db = JSON.parse(JSON.stringify(db)); },
 };
 
-for await (const line of createInterface({ input: process.stdin })) {
+// A line ends at a line feed and nowhere else. Node's readline also ends one at U+2028, which a text may contain.
+async function* lines(input) {
+  let rest = '';
+  for await (const chunk of input.setEncoding('utf8')) { const all = (rest + chunk).split('\n'); rest = all.pop(); yield* all; }
+  if (rest) yield rest;
+}
+
+for await (const line of lines(process.stdin)) {
   if (!line.trim()) continue;
-  const q = JSON.parse(line);
+  // 02 Parts: an integer that a double cannot hold is refused, and so is half of a surrogate pair. Only the text shows the first.
+  let inexact = false;
+  const q = JSON.parse(line, (key, v, { source } = {}) => {
+    if (typeof v === 'number' && /^-?\d+$/.test(source) && String(v) !== source && v !== 0 || typeof v === 'string' && !v.isWellFormed() || !key.isWellFormed()) inexact = true;
+    return v;
+  });
+  q.inexact = inexact;
   let answer;
   try { answer = { ok: ops[q.op](q, q.at) ?? null }; }
   catch (e) { if (!e?.refused) throw e; answer = { error: e.refused }; }

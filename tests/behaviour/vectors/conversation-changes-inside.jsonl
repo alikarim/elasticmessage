@@ -1,4 +1,4 @@
-{"about": "A cleared conversation does not inherit", "rules": ["I2"]}
+{"about": "A cleared conversation does not inherit", "rules": ["EM-OBL-001", "EM-REC-005"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

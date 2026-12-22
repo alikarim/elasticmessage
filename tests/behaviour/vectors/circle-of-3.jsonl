@@ -1,4 +1,4 @@
-{"about": "3 agents that wait for each other: one decision at a time, then the clock", "rules": ["W3", "W5", "W6"]}
+{"about": "3 agents that wait for each other: one decision at a time, then the clock", "rules": ["EM-OBL-028", "EM-OBL-032"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}

@@ -7,7 +7,7 @@
 | The protocol | `em/0.2` | On every message and every call |
 | Our program | `0.2.0`, in `Cargo.toml` | Changes with every release. The first two numbers are those of the protocol it speaks |
 | Our database | `user_version` | [Evolution](02-protocol.md#evolution). Of no concern to others |
-| The behaviour vectors | Their date | A new vector shows a rule that already held. It is not a new version |
+| The traces and messages | Their date | A new one shows a rule that already held. It is not a new version |
 
 ## Today: `em/0.x`
 
@@ -39,7 +39,7 @@ All of these hold. "Today" is 2026-12-21.
 | 1 | Two brokers, developed independently | Both pass the whole suite of 4 | Partly: the second was [written from the pages alone](../probes/SECOND-BROKER.md), by the same kind of model as the first |
 | 2 | Two adapters, developed independently | Each works with a broker its author did not write | No: both are ours |
 | 3 | Long sessions are measured | The [evaluation](07-evaluation.md), with enough runs for its bars | No |
-| 4 | **The conformance suite covers every rule** | A list with each MUST and MUST NOT of [the protocol](02-protocol.md), [the guarantees](11-guarantees.md) and [the broker page](12-broker.md), and the test that fails without it. A rule that no trace can show names another way to check it | No such list. Known not to be covered by traces: exact sizes, `file` and `url` parts, the socket, who is calling, adapters |
+| 4 | **The conformance suite covers every rule** | A list with each MUST and MUST NOT of [the protocol](02-protocol.md), [the guarantees](11-guarantees.md) and [the broker page](12-broker.md), and the test that fails without it. A rule that no trace can show names another way to check it | [The list](../tests/coverage/REPORT.md) exists and is measured. Open: the rules listed there as not verified, and an automatic test of an adapter |
 | 5 | **The security boundaries are written down and tested** | For each boundary: who enforces it (broker, system, host or model), the test, and what it does not stop. Somebody who did not write it has reviewed it | Partly: [Security](04-security.md) and [guarantees](11-guarantees.md#three-levels-of-trust), without an outside review |
 | 6 | **Older programs keep working, tested** | Recorded calls and messages of an older minor version run against the newer broker, and newer ones against the older. The records stay in the repository and are not edited | Not needed while `0.x` refuses other versions. The suite must exist before `1.0`, or its first minor version is untested |
 | 7 | Three months without a change of meaning | The list of changes below | Starts with the last such change |
@@ -49,7 +49,7 @@ All of these hold. "Today" is 2026-12-21.
 ## How the protocol changes
 
 1. An issue describes the problem, with an exchange that goes wrong today.
-2. The pages change first, then the vectors, then our broker. A rule counts only when a test fails without it.
+2. The pages change first, then [the list of requirements](../tests/coverage/README.md) and the tests, then our broker. A rule counts only when a test fails without it.
 3. The change is listed below.
 
 Correcting a page so that it says what the vectors already demand is not a new version.

@@ -1,0 +1,13 @@
+{"about": "The clock first ends sessions, then expires requests", "rules": ["EM-REC-012"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": 60}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "expired"}}}
+{"ask": {"at": 60, "op": "take", "session": "A", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"notice": "msg_0000000001"}, {"notice": "msg_0000000001"}]}}
+{"ask": {"at": 60, "op": "confirm", "session": "A", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 60, "op": "agents"}, "answer": {"ok": {"a": "working", "b": "gone"}}}

@@ -4,6 +4,10 @@ A way to put the same questions to any broker, and to compare the answers. It ne
 
 A **driver** is a program around a broker. It reads one JSON object per line and writes one JSON object per line, in the same order, flushing after each. It starts with an empty store and ends at the end of the input. This page says only how to ask. **What the right answer is, the specification says.**
 
+## Vectors
+
+`vectors/` holds one trace per file. The first line says what it is about and which [requirements](../coverage/requirements.toml) it tests; each other line is a question and its answer. `python3 compare.py vectors DRIVER` asks your broker and names the requirements that it does not keep.
+
 ## Every line
 
 `at` is the time in whole seconds. It never goes back. The broker has no other time. `tick` is one run of [its clock](../../specs/12-broker.md#time); without a `tick`, the clock has not run.
