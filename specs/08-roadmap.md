@@ -5,7 +5,7 @@ Each stage ends with a measurement. If a stage misses its bar, the cause becomes
 | Stage | Build | State |
 |---|---|---|
 | **0. Probe** | Throwaway scripts | Done: [probes](../probes/README.md) |
-| **1. Benchmark** | Nothing | Done: [hcom](../probes/HCOM.md), as a yardstick |
+| **1. Delivery routes** | Nothing | Done: [ROUTES.md](../probes/ROUTES.md) |
 | **2. Native core** | Broker, tools, Claude Code and Codex adapters, obligations, recovery | Built; first measurements in [NATIVE.md](../probes/NATIVE.md) |
 | **3. Measure properly** | Nothing | First part done: [STAGE3.md](../probes/STAGE3.md). Then [hardening without a model](../probes/HARDENING.md) and a [second broker from the specification](../probes/SECOND-BROKER.md). Prepared: the [long benchmark](../probes/long/README.md), privacy, compaction. Left after them: larger models, enough trials for the bars of [07](07-evaluation.md) |
 | **4. More agents** | `agy`, Kiro, Linux | Not started |

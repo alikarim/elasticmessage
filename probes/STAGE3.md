@@ -89,5 +89,5 @@ About **2.7 times the input and 1.6 times the output**. The comparison favours t
 ## Not done
 
 - **Long sessions**, and how the store grows.
-- **Larger Claude models.** The person's weekly quota stood at 76%, so the runs were kept few and on the smallest model.
+- **Larger Claude models.** The runs were kept few and on the smallest model.
 - A bigger assignment, where talking could pay for itself.

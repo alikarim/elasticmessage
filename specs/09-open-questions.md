@@ -28,12 +28,12 @@
 
 | # | Decision | Answer |
 |---|---|---|
-| D1 | Build, contribute to hcom, or fork | **Build natively.** hcom is a benchmark, not a dependency (the owner, 2026-12-21) |
+| D1 | Build on an existing messaging tool, or natively | **Natively.** A request has to come back after an interruption, authority must not rest on a name that a message carries, and a protocol must not depend on one program |
 | D2 | Language | Rust |
 | D5 | Who may give tasks? | Only agents the person names at launch |
 | D6 | May the broker resume an ended session? | No. The person does, with `--resume` |
 | D9 | How does the broker know who is calling? | From the operating system, not from a token |
-| D3 | License | Apache-2.0, for the protocol and everything of ours here (the owner, 2026-12-21) |
+| D3 | License | Apache-2.0, for the protocol and everything of ours here: anyone may implement it, and it includes a patent grant |
 | D11 | May an interrupted question be given to another conversation? | Only after the person's `em retry` |
 
 ## To decide
@@ -61,4 +61,4 @@ So neither disk nor speed asks for deletion. **Privacy does:** every message sta
 | `reply_to`, hops, thread | The parent | The message is refused |
 | Reminders, retry, waiting | Open requests | **Must not be deleted** |
 
-**Proposal, not built.** The unit is a whole thread. It may go when none of its requests is open or waits for the person, nothing in it is undelivered, and its last message is older than 30 days. The person can delete a thread at once. Both need the rule "messages are never deleted" to become "only whole closed threads are", so they need the owner's word first.
+**Proposal, not built.** The unit is a whole thread. It may go when none of its requests is open or waits for the person, nothing in it is undelivered, and its last message is older than 30 days. The person can delete a thread at once. Both need the rule "messages are never deleted" to become "only whole closed threads are", so the specification has to change first.

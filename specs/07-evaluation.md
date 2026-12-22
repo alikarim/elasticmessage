@@ -10,7 +10,7 @@ The question is not only "does it work" but **which of the two problems remains:
 | B. Push | Delivery routes, no end-of-turn rule | Effect of delivery |
 | C. Push + obligations | The full design | Effect of the end-of-turn rule |
 | D. Handed over | A person pastes the message at the right moment | The ceiling: the agent has everything it needs |
-| E. hcom | An existing tool, unmodified | How we compare. A benchmark only: nothing of it is used |
+| E. Existing tool | An existing messaging tool, unmodified | How we compare. A benchmark only: nothing of it is used |
 
 Reading the result:
 

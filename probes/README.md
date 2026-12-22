@@ -2,7 +2,7 @@
 
 > The measurements of Elastic Message itself are in [NATIVE.md](NATIVE.md).
 >
-> A later, controlled run is in [HCOM.md](HCOM.md). It refines lesson 3: the delivery route matters as well as the notice. It also replaces these scripts' typing with launch arguments.
+> A later, controlled run is in [ROUTES.md](ROUTES.md). It refines lesson 3: the delivery route matters as well as the notice. It also replaces these scripts' typing with launch arguments.
 
 Live runs against real, interactive sessions on 2026-12-21: Claude Code 2.1.354 (Haiku 5.5) and Codex 0.178.0 (its configured model, low effort), macOS. A script starts each agent in a pseudo-terminal. Another agent's question arrives while nobody types. The answer is a random number in a file, so it cannot be guessed.
 
