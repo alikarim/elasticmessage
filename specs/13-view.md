@@ -1,6 +1,6 @@
 # 13. The view
 
-What a person sees of their agents. **It answers one question first: does anything need me?** The first program that shows it is **Sona**, a desktop application of its own, built on Code - OSS. Elastic Message does not depend on it: another program can show the same, and `em status` does so in a terminal.
+What a person sees of their agents. **It answers one question first: does anything need me?** Any client app can show it.
 
 ## What it shows
 
@@ -41,7 +41,7 @@ It uses only `agents.list`, `requests.list` and `messages.list`. It does not rea
 
 Today "the person" means "has a terminal" ([04](04-security.md#who-is-calling)). A click proves less: an agent that controls the screen or a browser can click too. Buttons for retry and close need an answer to that first.
 
-**A terminal inside an editor has the same gap:** an extension can open one and type into it, and the broker takes that for the person. Commands of the editor type too, so hiding a terminal does not help. Therefore Sona runs only its built-in extensions until the person allows others one by one, and still has no buttons for retry and close.
+**A terminal inside an editor has the same gap:** an extension can open one and type into it, and the broker takes that for the person. Commands of the editor type too, so hiding a terminal does not help. Therefore an editor that shows this view should run no foreign extension that the person has not allowed, and have no buttons for retry and close.
 
 ## Starting agents
 

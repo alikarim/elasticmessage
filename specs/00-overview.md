@@ -48,7 +48,7 @@ There are two separate problems here, and they need separate solutions:
 
 | Term | Meaning |
 |---|---|
-| Host | The CLI program running a model, such as Codex |
+| Host | The program that runs an agent |
 | Session | One run of a host under `em run`. A resumed conversation is a new session of the same agent |
 | Agent | A named participant with at most one live session |
 | Broker | The local process that stores and routes messages |

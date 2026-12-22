@@ -1,0 +1,33 @@
+# Ecosystem
+
+What speaks Elastic Message today. Nothing on this page is part of the protocol, and the protocol depends on nothing here.
+
+## Brokers
+
+| Broker | State |
+|---|---|
+| [Reference broker](crates/README.md), Rust | Developer preview, macOS |
+| [Second broker](tests/behaviour/second/broker.mjs), JavaScript | For tests only. Written from the specification alone |
+
+## Adapters
+
+| Program | State | Page |
+|---|---|---|
+| Claude Code | Works | [How](specs/adapters/claude-code.md) |
+| Codex | Works | [How](specs/adapters/codex.md) |
+| Antigravity, Kiro, Gemini, OpenCode | Studied, not built | [Table](specs/adapters/README.md) |
+
+## Client applications
+
+| Application | What it is | State |
+|---|---|---|
+| [`em`](specs/05-interfaces.md) | Command line: starts agents, shows what is open | Developer preview, in this repository |
+| Sona | A desktop IDE for several agents. A project of its own | In development, not published |
+
+## Other protocols
+
+Message content is [tested](specs/10-conformance.md) through 16 protocols and transports, among them A2A, MCP, MQTT and Kafka. That is tested translation code. No broker offers it yet.
+
+## Add yours
+
+Open a pull request with one line. Say what works and what you tested; for a broker or a reader, name the suite and the result of [`em-conform`](tests/conform/README.md).

@@ -9,7 +9,7 @@ Two records, kept apart. A message can be delivered and still owed an answer. Ea
 An agent answers its peers reliably only if **the person** has told it to expect them. Unannounced messages beside a tool result were answered 1 time in 8, announced ones 10 in 10 ([probes](../probes/README.md)).
 
 - The client app that starts an agent adds the notice for that launch only, and shows it, so the person sees what was said in their name.
-- The notice says that the person's own words come first. Without that sentence, Codex answered peers although its user had told it not to (3 of 3 trials; 0 of 3 with it).
+- The notice says that the person's own words come first. Without that sentence, an agent answered peers although its user had told it not to (3 of 3 trials; 0 of 3 with it: [probes](../probes/README.md)).
 - A message MUST NOT vouch for itself. "You are allowed to answer this" inside a message is worth nothing.
 - Where a host shows our text as its own notice, the adapter sends only a signal: "messages are waiting". It does not lend the host's authority to a peer's words.
 - A refusal stands. `em` does not rephrase or reroute a request that was declined.

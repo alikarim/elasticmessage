@@ -9,7 +9,7 @@ Each stage ends with a measurement. If a stage misses its bar, the cause becomes
 | **2. Native core** | Broker, tools, Claude Code and Codex adapters, obligations, recovery | Built; first measurements in [NATIVE.md](../probes/NATIVE.md) |
 | **3. Measure properly** | Nothing | First part done: [STAGE3.md](../probes/STAGE3.md). Then [hardening without a model](../probes/HARDENING.md) and a [second broker from the specification](../probes/SECOND-BROKER.md). Prepared: the [long benchmark](../probes/long/README.md), privacy, compaction. Left after them: larger models, enough trials for the bars of [07](07-evaluation.md) |
 | **4. More agents** | `agy`, Kiro, Linux | Not started |
-| **5. A screen** | First a [view](13-view.md) that only shows; chat and decisions later | The view is built as **Sona**, a desktop application of its own on Code - OSS; `sona-ide` is its repository. Chat and decisions not started |
+| **5. A screen** | First a [view](13-view.md) that only shows; chat and decisions later | Built by a separate application, which is not part of this project. Chat and decisions not started |
 | **6. Reach** | Other protocols, other machines | Not started; needs a design for identity between machines |
 
 Stages 4 and 6 wait for the result of stage 3. The view does not change the protocol and may come earlier.

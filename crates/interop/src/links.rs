@@ -368,7 +368,7 @@ pub async fn plain_http_in() -> Result<(String, Mutex<Rx<(Message, Blobs)>>)> {
 }
 fn ingest(n: u64, ctype: &str, body: &[u8]) -> (Message, Blobs) {
     let mut b = Blobs::default();
-    let make = |p: Part| Message { v: VERSION.into(), id: format!("msg_HTTP{n:010}"), seq: n, thread: format!("thr_HTTP{n:010}"), from: "http-gateway".into(), to: vec!["codex-1".into()], kind: Kind::Inform, parts: vec![p],
+    let make = |p: Part| Message { v: VERSION.into(), id: format!("msg_HTTP{n:010}"), seq: n, thread: format!("thr_HTTP{n:010}"), from: "http-gateway".into(), to: vec!["agent-2".into()], kind: Kind::Inform, parts: vec![p],
         reply_to: None, timing: Timing::Soon, expires_in_s: None, hops: 0, origin: Some(Origin { protocol: "http".into(), source: "http://127.0.0.1/in".into(), id: n.to_string() }), meta: Default::default(), created_at: "2026-12-21T12:00:00Z".into() };
     let typed = match ctype {
         "text/plain; charset=utf-8" => std::str::from_utf8(body).ok().map(|t| Part::Text { text: t.into() }),

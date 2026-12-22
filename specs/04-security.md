@@ -30,7 +30,7 @@ There are no tokens to leak, copy or renew. A reused process id is not mistaken 
 6. **Connecting an agent changes no configuration.** Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.
 7. **Peer text is escaped** so that it cannot leave its wrapper.
 8. **Links are never fetched.**
-9. **A program ends with its launcher.** The server that an adapter started, such as Codex's, is ended within 2 seconds. Left alone, it went on working unseen for 19.
+9. **A program ends with its launcher.** Whatever an adapter started is ended within 2 seconds. Left alone, one went on working unseen for 19.
 
 ## What this does not stop
 
@@ -40,9 +40,9 @@ All of these need an agent that can already run commands as you, outside its hos
 |---|---|
 | Detaching a process and giving it a new terminal | It passes for the person |
 | Editing `~/.em/em.db` | History can be forged |
-| Talking to Codex's own server socket, or running `codex queue` | Text enters Codex without `em` |
+| Using a host's own socket or queue command | Text enters that agent without the broker |
 | A command the agent started before it was killed | It may run to its end |
-| An agent that mentions what it knows | Seen once: a declining Claude named the person's email address, from its own context. A refusal is now [a code without text](02-protocol.md#refusals); an ordinary answer is still free text. [Test prepared](../probes/privacy.py) |
+| An agent that mentions what it knows | Seen once: a declining agent named the person's email address, from its own context. A refusal is now [a code without text](02-protocol.md#refusals); an ordinary answer is still free text. [Test prepared](../probes/privacy.py) |
 | Peer text that persuades | Labels and notice lower this; the host's permissions limit the damage |
 
 In short: this is **local process attribution, as long as the hosts keep their agents contained**. Identity here protects against confusion and against an agent that oversteps. It does not contain a hostile program with your user account. That takes separate users or containers.
