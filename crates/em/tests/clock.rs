@@ -25,7 +25,9 @@ impl Timed {
     /// The broker has done all that is due and waits. Only then may time pass.
     fn settled(&self) { let own = self.file.with_extension(self.w.broker().to_string()); assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.awake * 1000).to_string())), "the broker does not follow the clock"); }
     /// The computer restarts: what has passed begins again. The time of day goes on by `off`, or back.
-    fn restart(&mut self, off: i64) { self.replace(|t| { t.wall += off; t.passed = 0; t.awake = 0; t.boot += 1; }); }
+    fn restart(&mut self, off: i64) { self.restart_late(off, 0); }
+    /// The same, and the next broker starts only so many seconds after the computer.
+    fn restart_late(&mut self, off: i64, up: i64) { self.replace(|t| { t.wall += off + up; t.passed = up; t.awake = up; t.boot += 1; }); }
     /// Only the broker stops, for so many seconds. Meanwhile somebody sets the clock by `set`.
     fn without_broker(&mut self, s: i64, set: i64) { self.replace(|t| { t.wall += s + set; t.passed += s; t.awake += s; }); }
     /// The old broker is halted before the time moves and ended after it: a client may start the next one at once.
@@ -113,4 +115,29 @@ impl Timed {
 /// How long the computer was off cannot be known while its clock is behind. What passed before is not given again.
 #[test] fn a_restart_of_the_computer_after_the_clock_went_back_keeps_what_was_counted() {
     let mut t = Timed::new(); let q = t.send("ask", "x", Some(100)); t.jump(-3600); t.pass(70); t.restart(10); assert_eq!(t.state(&q), "open"); t.pass(29); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// Setting the clock is not time that passes, forward as little as back.
+#[test] fn a_clock_set_forward_ends_nothing_early() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.pass(1); t.jump(3600); t.pass(3); assert!(t.take().is_null()); t.pass(1); assert!(!t.take().is_null());
+    t.pass(54); assert_eq!(t.state(&q), "open"); t.without_broker(0, 3600); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// The clock is behind and cannot say how long the computer was off. How long it has been on is certain.
+#[test] fn time_since_the_restart_counts_before_the_broker_runs() {
+    let mut t = Timed::new(); let (short, long) = (t.send("ask", "x", Some(120)), t.send("ask", "y", Some(180))); t.jump(-3600); t.pass(1); t.restart_late(10, 120); assert_eq!(t.state(&short), "expired"); assert_eq!(t.state(&long), "open"); t.pass(58); assert_eq!(t.state(&long), "open"); t.pass(1); assert_eq!(t.state(&long), "expired");
+}
+/// With a right clock the time off counts, and what has passed since the restart is part of it, not added to it.
+#[test] fn time_since_the_restart_is_not_counted_twice() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(200)); t.restart_late(10, 120); assert_eq!(t.state(&q), "open"); t.pass(69); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// People read the time of day, also after it was set, and the order stays.
+#[test] fn what_people_read_shows_the_time_of_day() {
+    let mut t = Timed::new(); let mut days = vec![]; let mut ids = vec![]; for set in [0, 7200, -3600, -86400] { t.jump(set); ids.push(t.send("ask", &format!("{set}"), None)); days.push(t.wall); }
+    let all = t.w.status(); for (id, day) in ids.iter().zip(&days) { assert_eq!(all["requests"].as_array().unwrap().iter().find(|r| r["id"] == id.as_str()).unwrap()["history"][0]["at"], *day); }
+    // Only the person may read conversations, and this test is no agent.
+    let text = { use std::io::{BufRead, BufReader, Write}; let mut c = std::os::unix::net::UnixStream::connect(t.w.file("h/broker.sock")).unwrap(); writeln!(c, "{}", json!({"v": "em/0.2", "id": 1, "method": "messages.list", "params": {}})).unwrap(); let mut l = String::new(); BufReader::new(c).read_line(&mut l).unwrap(); serde_json::from_str::<Value>(&l).unwrap()["result"].clone() }; let shown: Vec<_> = text["messages"].as_array().unwrap().iter().filter_map(|m| Some((m["id"].as_str()?.to_string(), m["created_at"].as_str()?.to_string()))).filter(|m| ids.contains(&m.0)).collect();
+    let day = |t: i64| { let o = std::process::Command::new("date").args(["-u", "-r", &t.to_string(), "+%Y-%m-%dT%H:%M:%SZ"]).output().unwrap(); String::from_utf8(o.stdout).unwrap().trim().to_string() }; assert_eq!(shown.len(), 4, "{text}"); for (id, at) in &shown { assert_eq!(*at, day(days[ids.iter().position(|x| x == id).unwrap()])); }
+}
+/// The program that reads for the agent counts the same way: what it keeps is still its own, whatever the clock says.
+#[test] fn what_is_kept_stays_readable_when_the_clock_is_set() {
+    for set in [3600, -3600] { let mut t = Timed::new(); t.send("ask", &"1😀".repeat(4000), None); assert!(t.w.hook("b", "tool").contains("`inbox`")); t.jump(set); let got = t.w.tool("b", "inbox", json!({})); assert!(got.contains("1😀1😀"), "{set}: {got}"); }
 }

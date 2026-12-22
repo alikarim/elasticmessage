@@ -56,12 +56,13 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 
 The app tells the SDK which command starts a broker, and tells the adapters which commands their hosts call back. That is why one executable can hold all parts although none of them knows it.
 
-**A computer's clock that is set back does not lengthen a lease, a limit or the life of a request, as long as the computer does not restart.** The broker counts the time that has passed, also asleep, and keeps a checkpoint of it, so this holds when the broker itself stops and starts. What remains:
+**Setting the computer's clock changes no lease, no limit and no life of a request.** The broker counts the time that has passed, also asleep, and keeps a checkpoint of it, so this holds when the broker stops and starts. People read the time of day: `created_at` and the history of a request show what the clock said, so they can jump. Their order is that of the store.
 
-- After a restart of the computer the time of day has to say how long it was off. If the clock was behind, or was set back meanwhile, what is open can live longer: by at most the time off and a minute.
-- A store from before this has no checkpoint. If the clock is behind when the broker first opens it, the broker goes on from the latest moment in the store.
-- A clock set forward makes things end early. The broker cannot tell a correction from time that it missed.
-- Until the clock has caught up, new messages carry the broker's time, which is ahead. After a clock that was far ahead by mistake, this can last long.
+**A restart of the computer leaves a doubt.** What has passed since the restart counts. How long the computer was off, only the time of day can say:
+
+- If the clock was behind the broker's time, or was set back while the computer was off, time off can be missed. What is open then lives longer, by at most the time off and a minute.
+- If the clock was set forward while the computer was off, that looks like time off, and things end early.
+- A store without a checkpoint, from before this, begins with the time of day or its latest moment, whichever is later.
 
 **The time can be set in a test build only.** With the feature `test-clock` the time of day and the time that has passed come from a file, each on its own. [The tests](em/tests/clock.rs) play sleep, a restart and a clock that was set back with the real programs. The ordinary program has no such setting; a test looks for it. With the feature, Cargo refuses a profile made from `release` and any optimisation that the profile or `RUSTFLAGS` asks for. This guards against a mistake, not against intent: it does not see what a wrapper around the compiler or a file of arguments adds, a build without optimisation can have the feature, and whoever changes the source can do anything. **Do not hand out a program built with it.**
 

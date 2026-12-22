@@ -8,30 +8,35 @@ struct State { b: Broker, time: Time, waiters: HashMap<String, u64>, connections
 type Shared = Arc<(Mutex<State>, Condvar)>;
 impl State {
     fn now(&mut self) -> i64 {
-        let t = self.time.step(em_clock::wall(), em_clock::elapsed());
+        let t = self.time.step(em_clock::wall(), em_clock::elapsed()); self.b.show(self.time.wall.as_secs() as i64 - t);
         if let Some(c) = self.time.due() { match self.b.keep(&c) { Ok(()) => self.time.kept = Some(c), Err(e) => eprintln!("the time could not be kept: {e}") } }
         t
     }
 }
-/// The broker's time. It follows the time of day forward and never goes back: when the computer's clock is set back, it goes
-/// on by the time that has passed, asleep or not. Otherwise every lease, limit and life would last longer by that much.
-struct Time { last: Duration, seen: Duration, boot: String, kept: Option<Checkpoint> }
+fn ms(d: Duration) -> i64 { d.as_millis() as i64 }
+fn of(x: i64) -> Duration { Duration::from_millis(x.max(0) as u64) }
+/// The broker's time. It begins as the time of day and then only counts what passes, asleep or not, whatever is done to the
+/// computer's clock. Leases, limits and lives depend on it; what people read shows the time of day.
+struct Time { last: Duration, seen: Duration, wall: Duration, boot: String, kept: Option<Checkpoint> }
 impl Time {
-    /// In the same start of the computer, a checkpoint and the time that has passed since give the broker's time exactly,
-    /// whatever was done to the clock meanwhile. After another start nobody knows how long the computer was off. Then the
-    /// time of day counts, but nothing before the checkpoint or the latest moment in the store. If the clock was behind,
-    /// or was set back meanwhile, time off can be missed; time that did not pass is not counted.
-    fn new(latest: i64, kept: Option<Checkpoint>, boot: String, elapsed: Duration) -> Time {
-        let ms = |x: i64| Duration::from_millis(x.max(0) as u64);
-        let known = kept.as_ref().map_or(Duration::ZERO, |c| ms(c.broker) + if !boot.is_empty() && c.boot == boot { elapsed.saturating_sub(ms(c.elapsed)) } else { Duration::ZERO });
-        Time { last: known.max(Duration::from_secs(latest.max(0) as u64)), seen: elapsed, boot, kept: None }
+    /// In the same start of the computer, a checkpoint and what has passed since give the broker's time exactly. After
+    /// another start, what has passed in it counts for certain. How long the computer was off, only the time of day can
+    /// say, and somebody may have set it. If the clock was behind the broker's time, as much of its progress as would only
+    /// set it right is not counted.
+    fn new(latest: i64, kept: Option<Checkpoint>, boot: String, wall: Duration, elapsed: Duration) -> Time {
+        let known = match &kept {
+            None => wall,
+            Some(c) if !boot.is_empty() && c.boot == boot => of(c.broker) + elapsed.saturating_sub(of(c.elapsed)),
+            Some(c) => of(c.broker) + elapsed.max(wall.saturating_sub(of(c.wall.max(c.broker)))),
+        };
+        Time { last: known.max(Duration::from_secs(latest.max(0) as u64)), seen: elapsed, wall, boot, kept: None }
     }
-    fn step(&mut self, wall: Duration, elapsed: Duration) -> i64 { self.last = wall.max(self.last + elapsed.saturating_sub(self.seen)); self.seen = elapsed; self.last.as_secs() as i64 }
-    /// A new checkpoint, at the start, when the time of day has pulled the broker's time forward, and once a minute, so that
-    /// a restart of the computer cannot take more than that away.
+    fn step(&mut self, wall: Duration, elapsed: Duration) -> i64 { self.last += elapsed.saturating_sub(self.seen); self.seen = elapsed; self.wall = wall; self.last.as_secs() as i64 }
+    /// A new checkpoint: at the start, when somebody has set the clock, and once a minute. After a restart of the computer
+    /// it says what the clock showed before.
     fn due(&self) -> Option<Checkpoint> {
-        let c = Checkpoint { broker: self.last.as_millis() as i64, elapsed: self.seen.as_millis() as i64, boot: self.boot.clone() };
-        let same = self.kept.as_ref().is_some_and(|k| ((c.broker - c.elapsed) - (k.broker - k.elapsed)).abs() < 100 && c.elapsed - k.elapsed < 60_000); (!same).then_some(c)
+        let c = Checkpoint { broker: ms(self.last), wall: ms(self.wall), elapsed: ms(self.seen), boot: self.boot.clone() };
+        let same = self.kept.as_ref().is_some_and(|k| ((c.wall - c.broker) - (k.wall - k.broker)).abs() < 1000 && c.elapsed - k.elapsed < 60_000); (!same).then_some(c)
     }
 }
 /// With no agent running and nobody connected for this long, the broker leaves. The next client starts it again.
@@ -43,7 +48,7 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     let lock = std::fs::File::create(home.join("broker.lock"))?;
     if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return Ok(()); } // another broker is already here
     let sock = home.join("broker.sock"); let _ = std::fs::remove_file(&sock);
-    let b = Broker::open(&home.join("em.db"))?; let time = Time::new(b.latest()?, b.checkpoint()?, em_clock::boot(), em_clock::elapsed());
+    let b = Broker::open(&home.join("em.db"))?; let time = Time::new(b.latest()?, b.checkpoint()?, em_clock::boot(), em_clock::wall(), em_clock::elapsed());
     let s: Shared = Arc::new((Mutex::new(State { b, time, waiters: HashMap::new(), connections: 0 }), Condvar::new()));
     { let mut g = s.0.lock().unwrap(); let now = g.now(); g.b.tick(now, peer::alive)?; }
     let l = UnixListener::bind(&sock)?;
@@ -124,32 +129,35 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// The computer's clock is set back and forward, the computer sleeps, the broker stops and starts, the computer restarts,
-    /// in any order. As long as the computer does not restart, the broker's time is what has really passed, to the
-    /// millisecond, and more only by as much as the clock was ever ahead of the truth. A restart of the computer can take
-    /// away the time off and a minute before it, never more.
+    /// The clock is set back and forward, the computer sleeps, the broker stops and starts, the computer restarts, in any
+    /// order. As long as the computer does not restart, exactly what passes is counted, to the millisecond. After a restart
+    /// at least what has passed in it is counted, and otherwise the mistake is at most what somebody did to the clock.
     #[test] fn time_is_kept_through_any_order_of_events() {
         for seed in 1..=20_000u64 {
             let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15); let mut pick = |n: i64| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x % n as u64) as i64 };
-            let d = |n: i64| Duration::from_millis(n as u64); const T: i64 = 1_000_000_000; let start = |kept: &Option<Checkpoint>, latest: i64, boot: i64, up: i64| Time::new(latest / 1000, kept.clone(), boot.to_string(), d(up));
-            // What is true, and what the computer shows. `lost`: what restarts of the computer may take. `over`: how far the clock was ever ahead.
-            let (mut truth, mut wall, mut up, mut boot, mut kept, mut lost, mut over, mut latest) = (T, T, 500_000, 0, None, 0, 0, 0); let mut t = start(&kept, 0, boot, up); let mut log = vec![];
-            for turn in 0..14 {
-                let (what, n) = if turn == 0 { (9, 0) } else { let (w, most) = (pick(8), [900, 9_000, 4_000_000][pick(3) as usize]); (w, 1 + pick(most)) }; log.push((what, n)); let off = |clock: i64| clock * (1 + n % 3) / 3;
+            const T: i64 = 1_000_000_000; let (mut truth, mut wall, mut up, mut boot) = (T, T, 500_000, 0); let mut log = vec![];
+            let start = |kept: &Option<Checkpoint>, latest: i64, boot: i64, wall: i64, up: i64| Time::new(latest / 1000, kept.clone(), boot.to_string(), of(wall), of(up));
+            let mut t = start(&None, 0, boot, wall, up); let mut kept = t.due(); t.kept = kept.clone(); let mut latest = 0;
+            for _ in 0..14 {
+                let (what, most) = (pick(8), [900, 9_000, 4_000_000][pick(3) as usize]); let n = 1 + pick(most); log.push((what, n)); let part = 1 + n % 3;
+                let (before, was, off_by) = (ms(t.last), truth, wall - truth); let behind = (before - wall).max(0);
                 match what {
                     0 => wall -= n,
                     1 => wall += n,
-                    2 => wall += (truth - wall) / (1 + n % 3), // corrected, in part or whole
+                    2 => wall += (truth - wall) / part, // set right, in part or whole
                     3 | 4 => { wall += n; truth += n; up += n; } // asleep or awake
-                    5 | 6 => { // the broker is off, and the clock may be corrected or set back meanwhile
-                        wall += n; truth += n; up += n; match n % 4 { 0 => wall += off(truth - wall), 1 => wall -= off(3_600_000), _ => {} } t = start(&kept, latest, boot, up);
+                    _ => { // the broker is off, in the last case because the computer restarts; the clock may be set meanwhile
+                        wall += n; truth += n; match n % 4 { 0 => wall += (truth - wall) / part, 1 => wall -= 3_600_000 / part, 2 => wall += 3_600_000 / part, _ => {} }
+                        if what == 7 { boot += 1; up = pick(n + 1); } else { up += n; } t = start(&kept, latest, boot, wall, up);
                     }
-                    7 => { wall += n; truth += n; up = pick(9000); boot += 1; lost += n + 60_000; match n % 4 { 0 => wall += off(truth - wall), 1 => wall -= off(3_600_000), _ => {} } t = start(&kept, latest, boot, up); }
-                    _ => {}
                 }
-                over = over.max(wall - truth); t.step(d(wall), d(up)); if let Some(c) = t.due() { t.kept = Some(c.clone()); kept = Some(c); } if n % 5 == 0 { latest = t.last.as_millis() as i64; }
-                let now = t.last.as_millis() as i64; let slack = 100 * i64::from(over > 0); // what a checkpoint may leave out when the clock pulls
-                assert!(now >= truth - lost - slack, "seed {seed}: {} ms too few. {log:?}", truth - lost - now); assert!(now <= truth + over, "seed {seed}: {} ms too many. {log:?}", now - truth - over);
+                t.step(of(wall), of(up)); if let Some(c) = t.due() { t.kept = Some(c.clone()); kept = Some(c); }
+                let (counted, passed) = (ms(t.last) - before, truth - was); if n % 5 == 0 { latest = ms(t.last); }
+                if what != 7 { assert_eq!(counted, passed, "seed {seed}: {log:?}"); continue; }
+                let set = wall - truth - off_by; let gone = 60_000; // since the last checkpoint
+                assert!(counted >= up - gone, "seed {seed}: {up} ms after the restart, {counted} counted. {log:?}");
+                assert!(counted <= passed + (set - behind).max(0) + 1000, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}");
+                if behind == 0 && set >= 0 { assert!(counted >= passed - 1000, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}"); }
             }
         }
     }
