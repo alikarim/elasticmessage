@@ -131,7 +131,7 @@ Limits count the time that has passed, also while the computer sleeps. Setting i
 
 - **C1.** While the computer does not restart, a broker MUST know exactly how much time has passed, also after it stopped and started itself.
 - **C2.** After a restart of the computer it can be unknown how long it was off. There is always a least that has passed. **There may be no most**: if the time of day cannot be trusted, nothing bounds the time off, and a broker MUST NOT make up a number.
-- **C3.** A limit has surely passed if the least is beyond it. It has surely not passed only if there is a most, and that is within it. Everything else is **doubt**.
+- **C3.** A limit has surely passed if the least has reached it: least ≥ limit, as in L2. It has surely not passed only if there is a most, and that is below it: most < limit. Everything else is **doubt**.
 - **C4.** In doubt, a resolution limit counts as not passed: a little late is better than losing an answer.
 - **C5. In doubt, no work begins.** A request with a delivery or start limit is not handed over and no `accept` is granted. It becomes `uncertain`, and the person decides. If they retry it although the limit is in doubt, this counts as their confirmation that it may still begin. A limit that has surely passed cannot be confirmed away.
 - **C6.** In doubt, an `inform` or an answer with a delivery limit is not delivered. Both sides are told, as when it expired.
@@ -146,7 +146,7 @@ Decided by the operator, so a sender cannot demand it and it is no part of the m
 - **K4. Traces must not grow without end.** Each broker sets a longest age for a first arrival, for example 7 days, and MUST refuse an older message that it does not know, with an error that says so. A trace may be deleted once it is older than that, since every copy would then be refused for its age. This limits how late a copy may arrive, not how long the work may take: a request that is live keeps its record (K1).
 - **K5.** For this, a client that repeats a send says how long ago it first tried, and a broker that passes a message on sends its age (F1). A client that no longer knows MUST NOT repeat under the same `id`. It asks the person or sends a new request.
 
-**How far this protects.** While the trace exists, the broker recognises a copy by itself, whatever the sender says. After that it relies on the age that it is told. A client or a broker that gives a wrong age, by a mistake or on purpose, can make an old message look new, and it can be carried out twice. So the promise is: no second delivery within the longest age; after it, only as long as every sender on the way tells the age rightly. An effect that must never happen twice needs a check where it happens.
+**How far this protects.** While the trace exists, the broker recognises a copy by itself, whatever the sender says. After that it relies on the age that it is told. A client or a broker that gives a wrong age, by a mistake or on purpose, can make an old message look new, and it can be carried out twice. So the promise is: within the longest age, a copy creates no second request. After it, this holds only as long as every sender on the way tells the age rightly. Handing the same message over again after a lost confirmation is no copy and stays allowed, within its limits. An effect that must never happen twice needs a check where it happens.
 
 Between programs of one person on one computer this trust is small. **Between machines it has to be settled before anything is passed on** ([decision 8](#to-decide)).
 
