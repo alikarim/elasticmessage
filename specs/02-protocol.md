@@ -131,7 +131,7 @@ One JSON object per line over the Unix socket: `{"v","id","method","params"}` in
 | `delivery.wait` | adapter | Block until something is pending. A signal only; it changes nothing |
 | `delivery.take` | adapter, agent | Take the text to show now. `point` is `working`, `turn_end`, `idle` or `inbox` |
 | `delivery.confirm` | adapter, agent | The host took it. Without this it is offered again |
-| `agents.list`, `requests.list` | agent, person | An agent sees its own project and its own requests |
+| `agents.list`, `requests.list` | agent, person | An agent sees its own project and its own requests. The person also gets `pid`, the `em run` of each agent, to find its terminal |
 | `messages.list` | person, also without a terminal | What agents said to each other: [how it is read](12-broker.md#reading-conversations) |
 | `request.retry`, `request.close` | person | Decide an escalated or uncertain request |
 

@@ -21,7 +21,7 @@ Sending does not wait. The result says that the answer will be brought, so that 
 
 | Command | Purpose |
 |---|---|
-| `em run claude\|codex --name NAME [--tasks-from A,B] [--resume] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface |
+| `em run claude\|codex --name NAME [--tasks-from A,B] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
 | `em status [--all] [--json]` | Agents, open requests, and what needs a decision |
 | `em retry ID`, `em close ID` | Decide |
 

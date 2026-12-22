@@ -103,6 +103,22 @@ fn id(s: &str) -> String { s.split('.').next().unwrap().into() }
     w.start("b", &["--resume"]); let t = w.tool("b", "inbox", json!({})); assert!(t.contains("You were interrupted") && t.contains("What is x?"), "{t}");
     w.tool("b", "answer", json!({"id": q, "text": "42"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
 }
+#[test] fn the_same_command_starts_an_agent_and_later_continues_it() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &["--resume-or-new"]);
+    let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); assert!(w.hook("b", "tool").contains("What is x?"));
+    let l = w.launcher("b"); let pid = |w: &World, n: &str| w.status()["agents"].as_array().unwrap().iter().find(|a| a["name"] == n).unwrap()["pid"].as_i64();
+    assert_eq!(pid(&w, "b"), Some(l as i64), "a program that started it can tell which one it is"); assert!(!w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.2", "id": 1, "method": "agents.list", "params": {}}), w.home())).contains("pid"));
+    unsafe { libc::kill(l, libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone")); assert_eq!(pid(&w, "b"), None);
+    w.start("b", &["--resume-or-new"]); let t = w.tool("b", "inbox", json!({})); assert!(t.contains("You were interrupted") && t.contains("What is x?"), "{t}");
+    w.tool("b", "answer", json!({"id": q, "text": "42"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
+}
+#[test] fn a_conversation_that_the_host_did_not_keep_is_replaced_once() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &["--resume-or-new"]); w.tool("a", "ask", json!({"to": "b", "text": "What is x?"})); w.hook("b", "tool");
+    unsafe { libc::kill(w.launcher("b"), libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone"));
+    let f = w.file("bin/claude"); let s = std::fs::read_to_string(&f).unwrap(); std::fs::write(&f, s.replacen("#!/bin/sh\n", "#!/bin/sh\necho \"$1\" >> \"$AGENT.how\"; [ \"$1\" = --resume ] && exit 1\n", 1)).unwrap();
+    w.start("b", &["--resume-or-new"]); assert_eq!(std::fs::read_to_string(w.file("b.how")).unwrap(), "--resume\n--session-id\n");
+    assert_eq!(w.status()["requests"][0]["state"], "uncertain", "a new conversation cannot know what the old one did, so the person decides");
+}
 #[test] fn an_agent_cannot_act_as_the_person_or_as_another_agent() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "x?"})));

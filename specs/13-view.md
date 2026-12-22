@@ -36,7 +36,11 @@ It uses only `agents.list`, `requests.list` and `messages.list`. It does not rea
 
 Today "the person" means "has a terminal" ([04](04-security.md#who-is-calling)). A click proves less: an agent that controls the screen or a browser can click too. Buttons for retry and close need an answer to that first.
 
-**A terminal inside an editor has the same gap:** an extension can open one and type into it, and the broker takes that for the person. So Sona installs no extensions by itself, and this must be solved before it starts agents in its own terminals.
+**A terminal inside an editor has the same gap:** an extension can open one and type into it, and the broker takes that for the person. Commands of the editor type too, so hiding a terminal does not help. Therefore Sona runs only its built-in extensions until the person allows others one by one, and still has no buttons for retry and close.
+
+## Starting agents
+
+The view may start `em run` in a terminal of its own, where the person sees and uses the agent as in any other terminal. It types nothing into it. It uses `--resume-or-new`, so that the same command starts an agent and later continues it, and finds an agent's terminal by the `pid` in `agents.list`. Before a program ends that agents run in, it asks if one of them is `working` or `blocked`.
 
 ## How we will know that it helps
 

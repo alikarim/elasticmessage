@@ -492,8 +492,9 @@ impl Broker {
     }
     pub fn agents(&self, who: &Caller) -> R<Value> {
         let me = if let Caller::Agent { name, .. } = who { name.as_str() } else { "" };
-        Ok(Value::Array(self.rows("SELECT a.name,COALESCE(s.host,''),COALESCE(s.state,'gone'),a.project FROM agents a LEFT JOIN sessions s ON s.agent=a.name AND s.state<>'gone' WHERE ?1='' OR a.project=(SELECT project FROM agents WHERE name=?1) ORDER BY a.name", [me],
-            |r| Ok(json!({"name": r.get::<_, String>(0)?, "host": r.get::<_, String>(1)?, "state": r.get::<_, String>(2)?, "project": r.get::<_, String>(3)?, "you": r.get::<_, String>(0)? == me})))?))
+        Ok(Value::Array(self.rows("SELECT a.name,COALESCE(s.host,''),COALESCE(s.state,'gone'),a.project,s.pid FROM agents a LEFT JOIN sessions s ON s.agent=a.name AND s.state<>'gone' WHERE ?1='' OR a.project=(SELECT project FROM agents WHERE name=?1) ORDER BY a.name", [me],
+            |r| { let mut v = json!({"name": r.get::<_, String>(0)?, "host": r.get::<_, String>(1)?, "state": r.get::<_, String>(2)?, "project": r.get::<_, String>(3)?, "you": r.get::<_, String>(0)? == me});
+                if me.is_empty() { v["pid"] = r.get::<_, Option<i64>>(4)?.into(); } Ok(v) })?))
     }
     /// What agents said to each other, oldest first: the newest `limit` messages, or those next to a `seq`. For the person;
     /// an agent has its inbox.

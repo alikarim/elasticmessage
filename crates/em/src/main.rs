@@ -1,12 +1,13 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
 use em::{claude, client::Client, codex, mcp, server};
 use serde_json::{Value, json};
-use std::{path::PathBuf, sync::atomic::{AtomicI32, Ordering}};
+use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex --name NAME [--tasks-from A,B] [--resume] [-- HOST ARGUMENTS]
+const HELP: &str = "em run claude|codex --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --resume      continue this agent's last conversation
+    --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests
 em retry ID                  hand an escalated or interrupted request back to the agent
 em close ID                  close a request; nothing more is owed";
@@ -33,14 +34,14 @@ fn main() {
 }
 fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let (mine, theirs) = match a.iter().position(|x| x == "--") { Some(i) => (&a[..i], &a[i + 1..]), None => (a, &a[a.len()..]) };
-    let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut resume) = (None, vec![], false);
+    let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut resume, mut or_new) = (None, vec![], false, false);
     if !matches!(host, "claude" | "codex") { anyhow::bail!("which agent? em run claude, or em run codex"); }
     let mut i = 1; while i < mine.len() { match (mine[i].as_str(), mine.get(i + 1)) {
-        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--resume", _) => resume = true,
+        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
         (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --") } i += 1; }
     let name: String = name.ok_or_else(|| anyhow::anyhow!("give it a name: --name {host}-1"))?;
     c.ensure()?;
-    let last = if resume { let l = c.call("session.last", json!({"name": name, "host": host}))?.as_str().map(String::from); if l.is_none() { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
+    let last = if resume { let l = c.call("session.last", json!({"name": name, "host": host}))?.as_str().map(String::from); if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| (host == "claude").then(uuid));
     let o = c.call("session.open", json!({"name": name, "host": host, "project": project()?, "host_ref": reference, "tasks_from": tasks}))?;
     // While an agent runs, so does the broker.
@@ -51,7 +52,14 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     if o["undecided"].as_u64() > Some(0) { println!("{} request(s) to {name} wait for your decision: em status\n", o["undecided"]); }
     // Ctrl-C belongs to the agent's own interface.
     unsafe { libc::signal(libc::SIGINT, libc::SIG_IGN); }
-    let r = host_process(c, host, reference.as_deref(), last.is_some(), &n, theirs);
+    let t = std::time::Instant::now();
+    let mut r = host_process(c, host, reference.as_deref(), last.is_some(), &n, theirs);
+    // Hosts keep a conversation only once somebody has spoken in it, and refuse to continue one that they did not keep.
+    if or_new && last.is_some() && !ASKED.load(Ordering::SeqCst) && t.elapsed().as_secs() < 10 && !matches!(r, Ok(0)) {
+        println!("\n{name}'s last conversation cannot be continued. It begins a new one.\n");
+        let new = (host == "claude").then(uuid); if let Some(x) = &new { c.call("session.ref", json!({"ref": x}))?; }
+        r = host_process(c, host, new.as_deref(), false, &n, theirs);
+    }
     let _ = c.call("session.end", json!({}));
     std::process::exit(r?);
 }
@@ -70,7 +78,8 @@ fn host_process(c: &Client, host: &str, reference: Option<&str>, resume: bool, n
     Ok(child.wait()?.code().unwrap_or(1))
 }
 static CHILD: AtomicI32 = AtomicI32::new(0);
-extern "C" fn pass_on(s: i32) { unsafe { libc::kill(CHILD.load(Ordering::SeqCst), s); } }
+static ASKED: AtomicBool = AtomicBool::new(false);
+extern "C" fn pass_on(s: i32) { ASKED.store(true, Ordering::SeqCst); unsafe { libc::kill(CHILD.load(Ordering::SeqCst), s); } }
 /// Agents in one repository, or one folder outside a repository, may talk to each other.
 fn project() -> anyhow::Result<String> {
     let d = std::env::current_dir()?.canonicalize()?;
