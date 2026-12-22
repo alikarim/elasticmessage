@@ -27,7 +27,7 @@ An agent is asked to deploy build 41. It is offline and comes back six hours lat
 
 - The first three are whole seconds from 1, counted from the moment the first broker stored the message.
 - A missing limit means none, except the 30 minutes of an `ask`. So a message without the new fields behaves as before, apart from [what changes](#what-would-change).
-- They do not depend on one another. If several have passed, the earliest decides.
+- They do not depend on one another. If several have passed, the earliest decides. If they end at the same moment, the order is delivery, start, resolution: the first that applies names the cause.
 - A limit on a kind that cannot have it is refused with `invalid`, not ignored.
 
 The deployment becomes: deliver within 60 seconds, start within 5 minutes, outcome within 30 minutes.
@@ -38,7 +38,7 @@ The deployment becomes: deliver within 60 seconds, start within 5 minutes, outco
 
 - **L1.** The broker MUST check a limit in the same transaction as the step that depends on it: a claim, an `accept`, an answer, a retry. It MUST NOT rely on the periodic clock, which only makes sure that somebody is told.
 - **L2.** A limit is reached at exactly its moment. At that moment it is too late.
-- **L3.** Each step is decided once, by the order of transactions. If `accept` comes first, the task has started. If the limit comes first, `accept` is refused.
+- **L3.** Each step is decided once, by the order of transactions. If `accept` comes first, the agent may begin. If the limit comes first, `accept` is refused.
 - **L4.** Nothing resets a limit: no new claim, retry, restart, new session or forwarding. Once its delivery, start or resolution limit has passed, a request cannot be retried. Whoever still wants it closes it and sends a new one.
 
 ### Delivery
@@ -51,13 +51,14 @@ The deployment becomes: deliver within 60 seconds, start within 5 minutes, outco
 ### Start
 
 - **L9.** With a start limit, `accept` is the permission to begin. The agent MUST NOT begin before the broker has granted it, and the text it is given says so.
-- **L10.** The same `accept` sent again is a repeat and is granted again, also after the limit. Its first answer may have been lost.
+- **L10. A grant is a permission, not a proof.** It says that the agent may begin. Whether it has begun, the broker cannot know.
+- **L11.** The same `accept` sent again gets the first answer again: when it was granted, and that this is a repeat. **It is no new permission.** Within the limit, an agent that knows that it has not begun may begin. After the limit, or if it does not know, it MUST NOT begin, and says how it stands.
 
 ### Resolution
 
-- **L11. A deadline is not a cancellation.** When it passes, nobody has decided to stop, and nothing has been stopped.
-- **L12.** A task that was given out does not end when its resolution limit passes. It becomes `uncertain`: the work may be done, half done, running or never begun. The agent can still say how it ended, and this is recorded as late.
-- **L13.** A task that was never given out, and an `ask`, end as `expired`. An `ask` [changes nothing](../specs/02-protocol.md#kinds), so no work is left open.
+- **L12. A deadline is not a cancellation.** When it passes, nobody has decided to stop, and nothing has been stopped.
+- **L13.** A task that was given out does not end when its resolution limit passes. It becomes `uncertain`: the work may be done, half done, running or never begun. The agent can still say how it ended, and this is recorded as late.
+- **L14.** A task that was never given out, and an `ask`, end as `expired`. An `ask` [changes nothing](../specs/02-protocol.md#kinds), so no work is left open.
 
 ## What each limit leads to
 
@@ -72,10 +73,11 @@ The deployment becomes: deliver within 60 seconds, start within 5 minutes, outco
 | Delivery | `task`, handed over before and now waiting to be handed over again: its confirmation was lost, or the person retried it | `uncertain`. Today it would be handed over again | Unknown |
 | Start | Never handed over | `expired`, cause `not_started` | Not begun |
 | Start | Handed over, not accepted | `expired`, cause `not_started` | No permission was given. If the agent broke L9, the broker cannot know |
-| Start | Accepted in time | Nothing changes | Begun |
+| Start | Accepted in time | Nothing changes | Permitted. Whether it began is unknown |
 | Resolution | `ask` | `expired`, cause `unresolved` | – |
 | Resolution | `task`, never handed over | `expired`, cause `unresolved` | Not begun |
 | Resolution | `task`, handed over or accepted | `uncertain`, cause `unresolved` | Unknown |
+| In [doubt](#one-clock) | Request with a delivery or start limit, not accepted | `uncertain`, cause `time_unknown` | Not begun if it was never handed over; otherwise no permission was given |
 
 What is already `uncertain` stays so when a limit passes. An `escalated` task is treated like an open one.
 
@@ -86,7 +88,7 @@ What is already `uncertain` stays so when a limit passes. An `escalated` task is
 | `expired` | A limit, before any permitted work | There was none to stop | Refused. The error tells the agent to report with `inform` anything it did all the same |
 | `cancelled` | The requester, or the person by closing | Not proven. The agent is told to stop | Refused, as today |
 | `failed` | The agent says that it tried and could not | Yes, by its own account | Refused, as today |
-| `uncertain` | An interruption, or a limit after work may have begun | Unknown | Accepted, marked as late if a limit has passed |
+| `uncertain` | An interruption, a limit after work may have begun, or doubt about the time | Unknown | Accepted, marked as late if a limit has passed |
 
 ## Who is told
 
@@ -122,7 +124,16 @@ What is already `uncertain` stays so when a limit passes. An `escalated` task is
 
 Errors go one way: a message can expire a little early, by at most the time that F3 adds too much. It does not expire late, as long as each clock runs at the right speed. Both [gRPC](https://grpc.io/docs/guides/deadlines/) and [MQTT 5](https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html) also pass on the time that is left and not a time of day.
 
-**One clock is not simple either.** A broker counts on while its machine sleeps. After a restart it has only the time of day. If that shows a moment before the last one it stored, the time that passed is unknown. A message with a delivery or start limit is then treated as too late.
+## One clock
+
+Limits count the time that has passed, also while the computer sleeps. Setting its clock changes none of them. What people read shows the time of day.
+
+- **C1.** While the computer does not restart, a broker MUST know exactly how much time has passed, also after it stopped and started itself.
+- **C2.** After a restart of the computer it can be unknown how long it was off. Then there is a least and a most that can have passed.
+- **C3.** A limit has surely passed if the least is beyond it, and surely not if even the most is within it. In between, it is in **doubt**.
+- **C4.** In doubt, a resolution limit counts as not passed: a little late is better than losing an answer.
+- **C5. In doubt, no work begins.** A request with a delivery or start limit is not handed over and no `accept` is granted. It becomes `uncertain`, and the person decides. If they retry it although the limit is in doubt, this counts as their confirmation that it may still begin. A limit that has surely passed cannot be confirmed away.
+- **C6.** In doubt, an `inform` or an answer with a delivery limit is not delivered. Both sides are told, as when it expired.
 
 ## Retention
 
@@ -131,14 +142,14 @@ Decided by the operator, so a sender cannot demand it and it is no part of the m
 - **K1.** A request that is live or with the person MUST NOT be deleted, nor what it refers to.
 - **K2.** Deleting MUST NOT look like an outcome. Nobody is told that something expired because it was deleted.
 - **K3.** When the text is deleted, a **trace** stays: `id`, sender, final state, and a fingerprint of the content. It lets a late copy be recognised, so it is not carried out a second time.
-- **K4.** A trace may be deleted once every copy would be refused for its age. For a message without a limit this never happens, so its trace stays.
-- **K5.** A client that repeats a send says how long ago it first tried. Without that, an old copy would look new.
+- **K4. Traces must not grow without end.** Each broker sets a longest age for a first arrival, for example 7 days, and MUST refuse an older message that it does not know, with an error that says so. A trace may be deleted once it is older than that, since every copy would then be refused for its age. This limits how late a copy may arrive, not how long the work may take: a request that is live keeps its record (K1).
+- **K5.** For this, a client that repeats a send says how long ago it first tried, and a broker that passes a message on sends its age (F1). A client that no longer knows MUST NOT repeat under the same `id`. It asks the person or sends a new request.
 
 A plain hash of a short text can be guessed by trying. The fingerprint should therefore be made with a secret key that stays in the broker. The larger question of what to delete and when is [D10](../specs/09-open-questions.md#d10-how-long-messages-are-kept).
 
 ## Test cases
 
-Times are seconds since the message was stored. D, S and R are the delivery, start and resolution limits. Before anything is built, each becomes a [trace](../tests/behaviour/README.md), except the last group, which needs two brokers or a real clock.
+Times are seconds since the message was stored. D, S and R are the delivery, start and resolution limits. Before anything is built, each becomes a [trace](../tests/behaviour/README.md), except 7 and 21 to 27, which need real programs, a clock that tests can set, or two brokers.
 
 | # | Case | What happens | Expected |
 |---|---|---|---|
@@ -150,8 +161,8 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 6 | Lost confirmation, `task` | As 5 | `uncertain`, not repeated |
 | 7 | Text held by an adapter | D 60. Claimed at 57, shown in parts, next part asked for at 60 | The part is not shown |
 | 8 | Accept in time | `task`, S 300. `accept` at 299, `done` at 900 | `answered` |
-| 9 | **Accept and limit together** | S 300. `accept` at exactly 300 | Refused; `expired`, `not_started`. With the two in either order in the same second, the result is the same |
-| 10 | Answer to `accept` lost | S 300. `accept` at 299, the same again at 301 | Granted both times, one start |
+| 9 | **Accept and limit together** | S 300. `accept` at exactly 300 | Refused; `expired`, `not_started`. With the two in either order in the same second, the result is the same. If D is 300 as well and it was never handed over, the cause is `undelivered` |
+| 10 | Answer to `accept` lost | S 300. `accept` at 299, the same again at 301 | The first answer again: granted at 299, a repeat, the limit has passed. No permission to begin now |
 | 11 | Work past the deadline | R 1800. Accepted at 10, nothing until 1800 | `uncertain`; requester told "may still be running, not cancelled" |
 | 12 | Late outcome | As 11, `done` at 2000 | `answered`, marked as late |
 | 13 | Deadline, then cancel | As 11, `cancel` at 1900, `done` at 2000 | `cancelled`; `done` refused |
@@ -163,17 +174,20 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 19 | Same limits, sent again | Same `id` and content at 61, D 60 | A repeat, reported as `expired`. No new life |
 | 20 | Copy after deletion | Text deleted, trace kept, same `id` arrives | Recognised; not carried out |
 | 21 | Broker restarts | D 60. Broker stopped at 10, started at 70 | Expired before anything is handed out |
-| 22 | Time of day goes back | D 60. Broker restarts, its clock shows an hour earlier | Treated as too late |
-| 23 | Two brokers, clocks an hour apart | D 60. 20 s at the first, 5 s between asking and receiving | 35 s left at the second |
-| 24 | Three brokers | D 60. 20 s, 5 s, 20 s, 5 s, then 10 s | Expired at the third. The hash is the same at all three |
-| 25 | Handover confirmed late | The second broker takes a `task`, its confirmation is lost, D passes | First broker: `uncertain`. The second decides, and its outcome replaces that |
+| 22 | Clock set back or forward | D 60. An hour back at 10, an hour forward at 20, claim at 59 and at 60 | Delivered at 59, not at 60 |
+| 23 | Computer restarts, clock not to be trusted | `task`, S 300. Between 40 and 3,640 seconds can have passed | `uncertain`, not handed over. The person confirms, or closes it |
+| 24 | Same, `inform` with D 60 | As 23 | Not delivered; sender told |
+| 25 | Two brokers, clocks an hour apart | D 60. 20 s at the first, 5 s between asking and receiving | 35 s left at the second |
+| 26 | Three brokers | D 60. 20 s, 5 s, 20 s, 5 s, then 10 s | Expired at the third. The hash is the same at all three |
+| 27 | Handover confirmed late | The second broker takes a `task`, its confirmation is lost, D passes | First broker: `uncertain`. The second decides, and its outcome replaces that |
+| 28 | Copy older than the longest age | Longest age 7 days, trace deleted, a copy arrives with an age of 8 days | Refused for its age; nothing stored |
 
 ## What would change
 
 | In `em/0.2` | Would become |
 |---|---|
 | [The life of a request needs the clock](../specs/12-broker.md#time): until it has run, a late answer still counts | Checked at each step (L1) |
-| A `task` with `expires_in_s` that was given out ends as `expired` | It becomes `uncertain` (L12) |
+| A `task` with `expires_in_s` that was given out ends as `expired` | It becomes `uncertain` (L13) |
 | A `task` whose confirmation was lost [is handed over again](../specs/11-guarantees.md#interruption) | Only within its delivery limit; then `uncertain` |
 | The receiver of a request [is not told](../specs/12-broker.md#notices) that it expired | Told, if it was handed over |
 | Limits on other kinds [have no effect](../specs/12-broker.md#send) | A limit on the wrong kind is refused |
@@ -196,6 +210,8 @@ These are changes of meaning, so they need a new version, `em/0.3`. They also st
 | 3 | Is `accept` required when there is a start limit? | Yes. Otherwise the broker cannot tell a late start from an early one | Count the delivery as the start |
 | 4 | Must every overdue task go to a person? | Yes, as every `uncertain` one today. Whoever wants fewer sets no resolution limit | Let a requester close its own overdue task: `cancel` already does this |
 | 5 | One age, or what is left of each limit? | One age | One number for each limit |
+| 6 | What happens in doubt after a restart of the computer? | No work begins, the person decides (C5) | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
+| 7 | How long is the longest age for a first arrival? | The operator decides, 7 days if they say nothing | A fixed number for everybody. Then all brokers forget alike |
 
 ## If it is accepted
 
