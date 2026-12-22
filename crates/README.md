@@ -56,6 +56,15 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 
 The app tells the SDK which command starts a broker, and tells the adapters which commands their hosts call back. That is why one executable can hold all parts although none of them knows it.
 
+**Setting the computer's clock changes no lease, no limit and no life of a request.** The broker counts the time that has passed, also asleep, and keeps a checkpoint of it, so this holds when the broker stops and starts. People read the time of day: `created_at` and the history of a request show what the clock said, so they can jump. Their order is that of the store.
+
+**A restart of the computer leaves a doubt.** What has passed since the restart counts. How long the computer was off, only the time of day can say:
+
+- If the clock was behind the broker's time, or was set back meanwhile, what is open can live longer. The time that can be missed runs from the last checkpoint, at most a minute before the broker stopped, until the computer started again. A broker that stopped long before the computer makes it long.
+- If the clock was set forward while the computer was off, that looks like time off, and things end early.
+- If the system does not name its starts, a restart is certain only when the time since the start is less than before. Otherwise only the difference counts, so time off can be missed. macOS and Linux name them.
+- A store without a checkpoint, from before this, begins with the time of day or its latest moment, whichever is later.
+
 **The time can be set in a test build only.** With the feature `test-clock` the time of day and the time that has passed come from a file, each on its own. [The tests](em/tests/clock.rs) play sleep, a restart and a clock that was set back with the real programs. The ordinary program has no such setting; a test looks for it. With the feature, Cargo refuses a profile made from `release` and any optimisation that the profile or `RUSTFLAGS` asks for. This guards against a mistake, not against intent: it does not see what a wrapper around the compiler or a file of arguments adds, a build without optimisation can have the feature, and whoever changes the source can do anything. **Do not hand out a program built with it.**
 
 **What other programs rely on** is written down in [relied-on.txt](em/tests/relied-on.txt): the commands, their output, and what the agents are started with. A change there is made on purpose or not at all.

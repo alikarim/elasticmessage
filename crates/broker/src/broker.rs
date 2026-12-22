@@ -8,6 +8,8 @@ use std::path::Path;
 const SCHEMA: &str = include_str!("../../../schemas/broker.sql");
 /// Added after the first stores of version 2 were written. An index changes nothing that is stored.
 const PROCESS_INDEX: &str = "CREATE INDEX IF NOT EXISTS sessions_process ON sessions(pid, pid_start);";
+/// Added later, as the index: an older program does not look at it.
+const CHECKPOINT: &str = "CREATE TABLE IF NOT EXISTS clock_checkpoint(one INTEGER PRIMARY KEY CHECK(one=1), broker_ms INTEGER NOT NULL, wall_ms INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, boot TEXT NOT NULL);";
 pub const REMINDERS: i64 = 2;
 const PROGRESS: i64 = 5;
 const CONTINUATIONS: i64 = 4;
@@ -65,7 +67,11 @@ pub struct Taken { pub text: String, pub receipt: Vec<(i64, i64)> }
 struct Debt { seq: i64, debtor: String, state: String, reminders: i64, handed_to: Option<String>, request: Message }
 impl Debt { fn closed(&self) -> bool { matches!(self.state.as_str(), "answered" | "failed" | "declined" | "expired" | "cancelled") } }
 
-pub struct Broker { db: Connection }
+/// The time of the broker and the time of day, in milliseconds, when this much had passed in this start of the computer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checkpoint { pub broker: i64, pub wall: i64, pub elapsed: i64, pub boot: String }
+
+pub struct Broker { db: Connection, day_ahead: std::cell::Cell<i64> }
 
 pub fn new_id(prefix: &str) -> String {
     use std::io::Read;
@@ -101,9 +107,20 @@ impl Broker {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
-        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}COMMIT;"))?; } else { db.execute_batch(PROCESS_INDEX)?; }
-        Ok(Broker { db })
+        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{CHECKPOINT}COMMIT;"))?; } else { db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?; }
+        Ok(Broker { db, day_ahead: Default::default() })
     }
+    /// `now` in every call is the broker's own time: it only counts what passes, and leases, limits and lives depend on it.
+    /// What people read, `created_at` and the history of a request, shows the time of day, which is this many seconds ahead.
+    pub fn show(&self, seconds: i64) { self.day_ahead.set(seconds); }
+    fn day(&self, now: i64) -> i64 { now + self.day_ahead.get() }
+    /// The latest moment that the store knows of, or 0. It never goes back, so the last message and the open claims hold it.
+    pub fn latest(&self) -> R<i64> {
+        let t = self.one("SELECT MAX(COALESCE((SELECT received_at FROM messages ORDER BY seq DESC LIMIT 1),0),COALESCE((SELECT MAX(lease_until) FROM deliveries WHERE state='claimed' AND state IN ('queued','claimed')),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?; Ok(t.unwrap_or(0).max(0))
+    }
+    /// The last checkpoint of the broker's time.
+    pub fn checkpoint(&self) -> R<Option<Checkpoint>> { self.one("SELECT broker_ms,wall_ms,elapsed_ms,boot FROM clock_checkpoint WHERE one=1", [], |r| Ok(Checkpoint { broker: r.get(0)?, wall: r.get(1)?, elapsed: r.get(2)?, boot: r.get(3)? })) }
+    pub fn keep(&self, c: &Checkpoint) -> R<()> { self.run("INSERT INTO clock_checkpoint(one,broker_ms,wall_ms,elapsed_ms,boot) VALUES(1,?,?,?,?) ON CONFLICT(one) DO UPDATE SET broker_ms=excluded.broker_ms,wall_ms=excluded.wall_ms,elapsed_ms=excluded.elapsed_ms,boot=excluded.boot", params![c.broker, c.wall, c.elapsed, c.boot]).map(drop) }
     /// Everything a call changes is written together or not at all.
     fn tx<T>(&self, f: impl FnOnce() -> R<T>) -> R<T> {
         self.db.execute_batch("BEGIN IMMEDIATE").map_err(db)?;
@@ -120,7 +137,7 @@ impl Broker {
         self.db.prepare_cached(sql).and_then(|mut s| s.query_row(p, f).optional()).map_err(db)
     }
     fn event(&self, seq: i64, event: &str, cause: &str, now: i64) -> R<()> {
-        self.run("INSERT INTO obligation_events(message_seq,event,cause,at) VALUES(?,?,?,?)", params![seq, event, cause, now]).map(drop)
+        self.run("INSERT INTO obligation_events(message_seq,event,cause,at) VALUES(?,?,?,?)", params![seq, event, cause, self.day(now)]).map(drop)
     }
     fn set(&self, seq: i64, state: &str, cause: &str, closed_by: Option<i64>, now: i64) -> R<()> {
         // Whatever is closed is not offered again, also when nobody acknowledged it.
@@ -219,7 +236,7 @@ impl Broker {
     }
     /// A plain fact from the broker about a request. It opens no obligation.
     fn notify(&self, about: &Message, to: &str, what: String, now: i64) -> R<()> {
-        let mut m = Message { v: VERSION.into(), id: new_id("msg_"), seq: 1, thread: about.thread.clone(), from: "broker".into(), to: vec![to.into()], kind: Kind::Inform, parts: text(what), reply_to: Some(about.id.clone()), timing: Timing::Soon, expires_in_s: None, hops: 0, origin: None, meta: Default::default(), created_at: rfc3339(now) };
+        let mut m = Message { v: VERSION.into(), id: new_id("msg_"), seq: 1, thread: about.thread.clone(), from: "broker".into(), to: vec![to.into()], kind: Kind::Inform, parts: text(what), reply_to: Some(about.id.clone()), timing: Timing::Soon, expires_in_s: None, hops: 0, origin: None, meta: Default::default(), created_at: rfc3339(self.day(now)) };
         self.insert(&mut m, "", &[to.to_string()], now).map(drop)
     }
 
@@ -265,7 +282,7 @@ impl Broker {
             (thread, hops) = (parent.thread, parent.hops + 1);
         }
         let expires = d.expires_in_s.or((d.kind == Kind::Ask).then_some(ASK_EXPIRES));
-        let mut m = Message { v: VERSION.into(), id: id.clone(), seq: 1, thread, from: from.into(), to: d.to.clone(), kind: d.kind, parts: d.parts.clone(), reply_to: d.reply_to.clone(), timing: d.timing, expires_in_s: expires, hops, origin: None, meta: Default::default(), created_at: rfc3339(now) };
+        let mut m = Message { v: VERSION.into(), id: id.clone(), seq: 1, thread, from: from.into(), to: d.to.clone(), kind: d.kind, parts: d.parts.clone(), reply_to: d.reply_to.clone(), timing: d.timing, expires_in_s: expires, hops, origin: None, meta: Default::default(), created_at: rfc3339(self.day(now)) };
         let seq = self.insert(&mut m, content, &d.to, now)?;
         if d.kind.is_request() {
             self.run("INSERT INTO obligations(message_seq,debtor,state) VALUES(?,?,'open')", params![seq, d.to[0]])?;
@@ -297,7 +314,7 @@ impl Broker {
         }
         if matches!(d.kind, Kind::Accept | Kind::Progress) && matches!(o.state.as_str(), "uncertain" | "escalated") { return refuse("denied", "the person has to decide about this one first. If you know how it ended, say so with done, reply, failed or declined; do not start it again"); }
         if d.kind == Kind::Accept && o.state == "accepted" { return refuse("not_open", "you already accepted this"); }
-        let mut m = Message { v: VERSION.into(), id: id.clone(), seq: 1, thread: o.request.thread.clone(), from: from.into(), to: vec![to.clone()], kind: d.kind, parts: d.parts.clone(), reply_to: Some(r), timing: d.timing, expires_in_s: None, hops: o.request.hops, origin: None, meta: Default::default(), created_at: rfc3339(now) };
+        let mut m = Message { v: VERSION.into(), id: id.clone(), seq: 1, thread: o.request.thread.clone(), from: from.into(), to: vec![to.clone()], kind: d.kind, parts: d.parts.clone(), reply_to: Some(r), timing: d.timing, expires_in_s: None, hops: o.request.hops, origin: None, meta: Default::default(), created_at: rfc3339(self.day(now)) };
         // A cancelled request that was never given out simply disappears from the queue.
         let unseen = d.kind == Kind::Cancel && self.run("UPDATE deliveries SET state='expired' WHERE message_seq=? AND state='queued' AND claim_gen=0", [o.seq])? > 0;
         let seq = self.insert(&mut m, content, if unseen { &[] } else { std::slice::from_ref(&to) }, now)?;

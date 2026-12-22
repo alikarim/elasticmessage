@@ -11,3 +11,6 @@ description = "Where the broker and the client read the time. A test can set it,
 [features]
 # For tests only. A build with optimisation refuses it.
 test-clock = []
+
+[dependencies]
+libc = "0.2"

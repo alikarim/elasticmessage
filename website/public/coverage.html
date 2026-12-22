@@ -491,13 +491,13 @@
 <tr>
 <td><strong>EM-MSG-023</strong><br>Verified</td>
 <td>A refusal is one data part with one of five reasons, and nothing else</td>
-<td><a href="protocol.html#refusals">Refusals</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L21">broker/broker.rs:reason</a></td>
+<td><a href="protocol.html#refusals">Refusals</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L23">broker/broker.rs:reason</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/refusals.jsonl">refusals</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-answer.jsonl">who-may-answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-MSG-024</strong><br>Verified</td>
 <td>The error about a refused refusal does not repeat its text</td>
-<td><a href="protocol.html#refusals">Refusals</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="protocol.html#refusals">Refusals</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_refusal_is_a_reason_and_can_carry_nothing_else</a></td>
 </tr>
 </tbody></table>
@@ -514,169 +514,169 @@
 <tbody><tr>
 <td><strong>EM-DLV-001</strong><br>Verified</td>
 <td>A delivery has at most one valid claim at a moment, also when several ask at once</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/confirmations.jsonl">confirmations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/late-confirmations.jsonl">late-confirmations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/faults.rs">many_claims_at_one_moment_give_each_message_once</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-002</strong><br>Verified</td>
 <td>A claim number is never used twice for a delivery, not even after a retry</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L461">broker/broker.rs:retry</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L478">broker/broker.rs:retry</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/confirmation-from-before-a-retry.jsonl">confirmation-from-before-a-retry</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/told-if-it-ever-saw-it.jsonl">told-if-it-ever-saw-it</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-003</strong><br>Verified</td>
 <td>A confirmation counts only with the newest number and from the session that claimed; any other, and the same again, changes nothing</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L399">broker/broker.rs:confirm</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L416">broker/broker.rs:confirm</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-conversation-named-late.jsonl">a-conversation-named-late</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/late-confirmations.jsonl">late-confirmations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/confirmations.jsonl">confirmations</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-004</strong><br>Verified</td>
 <td>What was not confirmed within 5 seconds is given out again, marked as a repeat</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="delivery.html#limits">Limits</a><br><a href="broker.html#take">Take</a><br><a href="guarantees.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="delivery.html#limits">Limits</a><br><a href="broker.html#take">Take</a><br><a href="guarantees.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/state-after-a-take.jsonl">state-after-a-take</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/late-confirmations.jsonl">late-confirmations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/confirmations.jsonl">confirmations</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-005</strong><br>Verified</td>
 <td>A closed request is not given out again, also when its confirmation was lost</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L125">broker/broker.rs:set</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L142">broker/broker.rs:set</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-is-not-offered-again.jsonl">closed-is-not-offered-again</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/receiver-of-an-answer.jsonl">receiver-of-an-answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-006</strong><br>Verified</td>
 <td>At idle, a blocked session is given nothing and stays blocked</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="broker.html#take">Take</a><br><a href="security.html#rules">Rules</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="broker.html#take">Take</a><br><a href="security.html#rules">Rules</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/blocked.jsonl">blocked</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-007</strong><br>Verified</td>
 <td>At the other points a blocked session is served: they prove that no prompt is open</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/blocked.jsonl">blocked</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-008</strong><br>Verified</td>
 <td>After 5 attempts, a delivery that would be claimed again fails; the sender is told, and a live request goes to the person</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="broker.html#take">Take</a><br><a href="delivery.html#limits">Limits</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="broker.html#take">Take</a><br><a href="delivery.html#limits">Limits</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/pending-after-the-last-attempt.jsonl">pending-after-the-last-attempt</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/attempts-used-up.jsonl">attempts-used-up</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-009</strong><br>Verified</td>
 <td>A retry by the person starts the attempts again</td>
-<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L461">broker/broker.rs:retry</a></td>
+<td><a href="guarantees.html#delivery">Delivery</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L478">broker/broker.rs:retry</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/confirmation-after-a-failure.jsonl">confirmation-after-a-failure</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/attempts-used-up.jsonl">attempts-used-up</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-010</strong><br>Verified</td>
 <td>What an ended session had not confirmed may be claimed at once by the next</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L198">broker/broker.rs:end_session</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L215">broker/broker.rs:end_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/another-conversation.jsonl">another-conversation</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-ask.jsonl">interrupted-ask</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-011</strong><br>Verified</td>
 <td>A confirmation counts until somebody claims again, also after the lease is over</td>
-<td><a href="broker.html#time">Time</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L399">broker/broker.rs:confirm</a></td>
+<td><a href="broker.html#time">Time</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L416">broker/broker.rs:confirm</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/late-confirmations.jsonl">late-confirmations</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-012</strong><br>Verified</td>
 <td>Deliveries come in the order of seq, notices among them; owed requests follow, oldest first</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/order-with-notices.jsonl">order-with-notices</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/expiry.jsonl">expiry</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-013</strong><br>Verified</td>
 <td>At working only messages with timing soon are given; turn_end waits for the end of the turn</td>
-<td><a href="broker.html#take">Take</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-by-the-person.jsonl">closed-by-the-person</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/waiting-for-the-end-of-the-turn.jsonl">waiting-for-the-end-of-the-turn</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-014</strong><br>Verified</td>
 <td>Nothing is pending for a session that is starting or blocked</td>
-<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L332">broker/broker.rs:pending</a></td>
+<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L349">broker/broker.rs:pending</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/pending.jsonl">pending</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/blocked.jsonl">blocked</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-015</strong><br>Verified</td>
 <td>For a working session something is pending if a delivery with timing soon is free</td>
-<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L332">broker/broker.rs:pending</a></td>
+<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L349">broker/broker.rs:pending</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/waiting-for-the-end-of-the-turn.jsonl">waiting-for-the-end-of-the-turn</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-016</strong><br>Verified</td>
 <td>For an idle session something is pending if any delivery is free, or a request is due and has reminders left</td>
-<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L332">broker/broker.rs:pending</a></td>
+<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L349">broker/broker.rs:pending</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/ask-and-reply.jsonl">ask-and-reply</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/pending.jsonl">pending</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-017</strong><br>Verified</td>
 <td>A delivery whose attempts are used up is still pending until a take finds that out</td>
-<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L332">broker/broker.rs:pending</a></td>
+<td><a href="broker.html#is-something-pending">Is something pending?</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L349">broker/broker.rs:pending</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/pending-after-the-last-attempt.jsonl">pending-after-the-last-attempt</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-018</strong><br>Verified</td>
 <td>After a take the session is working, or idle if nothing was given at idle or turn_end</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/state-after-a-take.jsonl">state-after-a-take</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-019</strong><br>Verified</td>
 <td>A take gives whole items, at least one, and as many as fit into the host&#39;s limit</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_take_gives_whole_messages_and_at_least_one</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-020</strong><br>Verified</td>
 <td>A turn is prolonged at most 4 times in a row; then turn_end gives nothing and escalates nothing</td>
-<td><a href="broker.html#take">Take</a><br><a href="delivery.html#limits">Limits</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="delivery.html#limits">Limits</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-prolonged-turn-ends-quietly.jsonl">a-prolonged-turn-ends-quietly</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/prolonged-turns.jsonl">prolonged-turns</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-021</strong><br>Verified</td>
 <td>The count of prolonged turns starts again at rest, at a take at idle that gives something, and when working or idle is reported</td>
-<td><a href="broker.html#take">Take</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-prolonged-turn-ends-quietly.jsonl">a-prolonged-turn-ends-quietly</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/rest-starts-the-count-again.jsonl">rest-starts-the-count-again</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-022</strong><br>Verified</td>
 <td>An agent that waited is given its request again together with what is said about its closed question</td>
-<td><a href="broker.html#take">Take</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/asking-back.jsonl">asking-back</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/what-pauses-a-request.jsonl">what-pauses-a-request</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/circle-of-2.jsonl">circle-of-2</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-023</strong><br>Verified</td>
 <td>It comes along once in a take, uses no reminder, and counts as shown to this session</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/brought-along-is-shown.jsonl">brought-along-is-shown</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/comes-along-once.jsonl">comes-along-once</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-024</strong><br>Verified</td>
 <td>A request that was not given out does not come along</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/not-shown-before-it-is-given.jsonl">not-shown-before-it-is-given</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-025</strong><br>Verified</td>
 <td>The requester is told when its request becomes escalated, uncertain or expired</td>
-<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L221">broker/broker.rs:notify</a></td>
+<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L238">broker/broker.rs:notify</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/order-with-notices.jsonl">order-with-notices</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/restart.jsonl">restart</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/another-conversation.jsonl">another-conversation</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-026</strong><br>Verified</td>
 <td>A failed delivery and the escalation it causes are one notice</td>
-<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/attempts-used-up.jsonl">attempts-used-up</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-027</strong><br>Verified</td>
 <td>A notice is delivered like a message. If it fails, nobody is told</td>
-<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L221">broker/broker.rs:notify</a></td>
+<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L238">broker/broker.rs:notify</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/order-with-notices.jsonl">order-with-notices</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-notice-that-fails.jsonl">a-notice-that-fails</a></td>
 </tr>
 <tr>
 <td><strong>EM-DLV-028</strong><br>Verified</td>
 <td>A notice is not withdrawn when its request closes</td>
-<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L125">broker/broker.rs:set</a></td>
+<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L142">broker/broker.rs:set</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/expiry.jsonl">expiry</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-after-a-retry.jsonl">closed-after-a-retry</a></td>
 </tr>
 <tr>
@@ -699,235 +699,235 @@
 <tbody><tr>
 <td><strong>EM-OBL-001</strong><br>Verified</td>
 <td>An ask and a task each open a request; an inform opens none</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/conversation-changes-inside.jsonl">conversation-changes-inside</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-is-not-offered-again.jsonl">closed-is-not-offered-again</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/rest-starts-the-count-again.jsonl">rest-starts-the-count-again</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-002</strong><br>Verified</td>
 <td>A request is closed at most once, and a final state never changes</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/ask-and-reply.jsonl">ask-and-reply</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/life.jsonl">life</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-by-the-person.jsonl">closed-by-the-person</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-after-a-retry.jsonl">closed-after-a-retry</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-003</strong><br>Verified</td>
 <td>Only the debtor answers, and only the requester cancels</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/receiver-of-an-answer.jsonl">receiver-of-an-answer</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/told-if-it-ever-saw-it.jsonl">told-if-it-ever-saw-it</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-answer.jsonl">who-may-answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-004</strong><br>Verified</td>
 <td>accept and progress are refused while the request is with the person</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-task.jsonl">interrupted-task</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders.jsonl">reminders</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-005</strong><br>Verified</td>
 <td>An agent may still say how it ended while the request is with the person</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders.jsonl">reminders</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-prolonged-turn-ends-quietly.jsonl">a-prolonged-turn-ends-quietly</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-006</strong><br>Verified</td>
 <td>An answer never opens a request</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/ask-and-reply.jsonl">ask-and-reply</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/the-end-of-a-chain.jsonl">the-end-of-a-chain</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-007</strong><br>Verified</td>
 <td>The same id with the same content from the same sender is a repeat; with other content it is a conflict</td>
-<td><a href="broker.html#send">Send</a><br><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L226">broker/broker.rs:send</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L243">broker/broker.rs:send</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeats.jsonl">repeats</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/same-again.jsonl">same-again</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-008</strong><br>Verified</td>
 <td>The same request under another id, while it is not closed, is a repeat of the first</td>
-<td><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeats.jsonl">repeats</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/same-again.jsonl">same-again</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeat-beats-refusal.jsonl">repeat-beats-refusal</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-009</strong><br>Verified</td>
 <td>The same closing answer under another id is a repeat</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeats.jsonl">repeats</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-010</strong><br>Verified</td>
 <td>The same accept is a repeat while the task is accepted, another one is refused; after a retry it counts again</td>
-<td><a href="broker.html#send">Send</a><br><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/accepting.jsonl">accepting</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-011</strong><br>Verified</td>
 <td>progress and inform are never repeats under another id</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders.jsonl">reminders</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/same-again.jsonl">same-again</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-012</strong><br>Verified</td>
 <td>A repeat is recognised before the receiver, the rate and the hops are checked</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L226">broker/broker.rs:send</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L243">broker/broker.rs:send</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeat-beats-refusal.jsonl">repeat-beats-refusal</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-013</strong><br>Verified</td>
 <td>Defaults count as if they had been written, and to of an answer does not count</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L226">broker/broker.rs:send</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L243">broker/broker.rs:send</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeats.jsonl">repeats</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/receiver-of-an-answer.jsonl">receiver-of-an-answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-014</strong><br>Verified</td>
 <td>accept, progress and done belong to tasks, reply to questions, failed and decline to both</td>
-<td><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/answers.jsonl">answers</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-answer.jsonl">who-may-answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-015</strong><br>Verified</td>
 <td>An answer goes to the other side of the request, whatever to says</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/answers.jsonl">answers</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-016</strong><br>Verified</td>
 <td>A request goes to exactly one agent</td>
-<td><a href="protocol.html#kinds">Kinds</a><br><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="protocol.html#kinds">Kinds</a><br><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-be-reached.jsonl">who-may-be-reached</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">ask-two-receivers</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">task-two-receivers</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-017</strong><br>Verified</td>
 <td>An inform to several is sent to all or to none</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/several-receivers-and-subjects.jsonl">several-receivers-and-subjects</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-be-reached.jsonl">who-may-be-reached</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-018</strong><br>Verified</td>
 <td>reply_to of a new message names a message that exists and that the sender sent or was sent, also a closed one</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/comes-along-once.jsonl">comes-along-once</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/several-receivers-and-subjects.jsonl">several-receivers-and-subjects</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-019</strong><br>Verified</td>
 <td>An agent sends at most 20 new messages in 60 seconds. Answers, repeats and refusals do not count</td>
-<td><a href="delivery.html#limits">Limits</a><br><a href="broker.html#which-error">Which error</a><br><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="delivery.html#limits">Limits</a><br><a href="broker.html#which-error">Which error</a><br><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-exactly.jsonl">reading-exactly</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/messages-per-minute.jsonl">messages-per-minute</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/limits.jsonl">limits</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-020</strong><br>Verified</td>
 <td>A chain has at most 8 hops after the first. A closing message is never refused for hops</td>
-<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="delivery.html#limits">Limits</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="delivery.html#limits">Limits</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/the-end-of-a-chain.jsonl">the-end-of-a-chain</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">hops-9-answer</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">hops-8</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">hops-9</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">hops-9-inform</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/limits.jsonl">limits</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-021</strong><br>Verified</td>
 <td>An ask lives 30 minutes unless the sender says otherwise; a task has no end unless the sender sets one</td>
-<td><a href="delivery.html#limits">Limits</a><br><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="delivery.html#limits">Limits</a><br><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/retry-gives-no-longer-life.jsonl">retry-gives-no-longer-life</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/life.jsonl">life</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-022</strong><br>Verified</td>
 <td>Every request that is not closed expires at exactly its second, but only when the clock runs</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="broker.html#time">Time</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L446">broker/broker.rs:tick</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="broker.html#time">Time</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L463">broker/broker.rs:tick</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/life.jsonl">life</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/order-with-notices.jsonl">order-with-notices</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/expiry.jsonl">expiry</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-023</strong><br>Verified</td>
 <td>A retry does not give a request a longer life</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L461">broker/broker.rs:retry</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L478">broker/broker.rs:retry</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/retry-gives-no-longer-life.jsonl">retry-gives-no-longer-life</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-024</strong><br>Verified</td>
 <td>expires_in_s on any other kind than ask and task has no effect</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L226">broker/broker.rs:send</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L243">broker/broker.rs:send</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/life.jsonl">life</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-025</strong><br>Verified</td>
 <td>An agent that would rest is given what it owes, at most 2 times in a row per request; then the person has it</td>
-<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="guarantees.html#requests">Requests</a><br><a href="delivery.html#limits">Limits</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="guarantees.html#requests">Requests</a><br><a href="delivery.html#limits">Limits</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/clock-does-not-wait-for-an-adapter.jsonl">clock-does-not-wait-for-an-adapter</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/prolonged-turns.jsonl">prolonged-turns</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders.jsonl">reminders</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/restart.jsonl">restart</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-026</strong><br>Verified</td>
 <td>progress starts the count of reminders again, at most 5 times; a sixth is refused, and a retry does not renew them</td>
-<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="delivery.html#limits">Limits</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="delivery.html#limits">Limits</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders.jsonl">reminders</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/retry-gives-no-longer-life.jsonl">retry-gives-no-longer-life</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-027</strong><br>Verified</td>
 <td>While the debtor waits for its own question about the request, the request brings no reminder</td>
-<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/asking-back.jsonl">asking-back</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/what-pauses-a-request.jsonl">what-pauses-a-request</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/pending.jsonl">pending</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-028</strong><br>Verified</td>
 <td>An ask or a task pauses it, confirmed or not, also when it goes to somebody else than the requester</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/what-pauses-a-request.jsonl">what-pauses-a-request</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/circle-of-3.jsonl">circle-of-3</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-029</strong><br>Verified</td>
 <td>A second question takes the place of the first; the answer to the first then brings nothing along</td>
-<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/what-pauses-a-request.jsonl">what-pauses-a-request</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-030</strong><br>Verified</td>
 <td>An agent that waits still receives, and may answer, other requests and the one that waits</td>
-<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/answers.jsonl">answers</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/asking-back.jsonl">asking-back</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-031</strong><br>Verified</td>
 <td>The clock escalates for idle sessions what is due and has no reminders left, also if a delivery is free</td>
-<td><a href="broker.html#time">Time</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L446">broker/broker.rs:tick</a></td>
+<td><a href="broker.html#time">Time</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L463">broker/broker.rs:tick</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/clock-does-not-wait-for-an-adapter.jsonl">clock-does-not-wait-for-an-adapter</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/the-clock-and-a-working-agent.jsonl">the-clock-and-a-working-agent</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-032</strong><br>Verified</td>
 <td>When nobody answers any more, the chain of waiting ends with the person or the clock: one decision for a circle</td>
-<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L408">broker/broker.rs:escalate</a></td>
+<td><a href="guarantees.html#reminders-and-waiting">Reminders and waiting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L425">broker/broker.rs:escalate</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/circle-of-2.jsonl">circle-of-2</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/circle-of-3.jsonl">circle-of-3</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/circle-of-5.jsonl">circle-of-5</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-033</strong><br>Verified</td>
 <td>The inbox shows everything owed beside new messages, also what is not due</td>
-<td><a href="broker.html#take">Take</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="delivery.html#the-one-rule-against-forgetting">The one rule against forgetting</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/inbox.jsonl">inbox</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/asking-back.jsonl">asking-back</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-034</strong><br>Verified</td>
 <td>The inbox uses a reminder only for a request that it gives back after an interruption and that has one left</td>
-<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders-and-the-inbox.jsonl">reminders-and-the-inbox</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-035</strong><br>Verified</td>
 <td>The debtor hears of a cancel only if it was ever given the request; a retry does not change that</td>
-<td><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#send">Send</a><br><a href="protocol.html#kinds">Kinds</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/told-if-it-ever-saw-it.jsonl">told-if-it-ever-saw-it</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-answer.jsonl">who-may-answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-036</strong><br>Verified</td>
 <td>When the person closes a request the requester is told, and the debtor if it was ever given out</td>
-<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L471">broker/broker.rs:close</a></td>
+<td><a href="broker.html#notices">Notices</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L488">broker/broker.rs:close</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-by-the-person.jsonl">closed-by-the-person</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-after-a-retry.jsonl">closed-after-a-retry</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-037</strong><br>Verified</td>
 <td>The person retries only what is with the person; it is open again, delivered again, reminders from zero</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L461">broker/broker.rs:retry</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L478">broker/broker.rs:retry</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/retry-gives-no-longer-life.jsonl">retry-gives-no-longer-life</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/accepting.jsonl">accepting</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-ask.jsonl">interrupted-ask</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-038</strong><br>Verified</td>
 <td>An answer to what is not a request, or is closed, and a decision about it, is not_open</td>
-<td><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-after-a-retry.jsonl">closed-after-a-retry</a></td>
 </tr>
 <tr>
 <td><strong>EM-OBL-039</strong><br>Verified</td>
 <td>A refused call changes nothing</td>
-<td><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L108">broker/broker.rs:tx</a></td>
+<td><a href="broker.html#which-error">Which error</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L125">broker/broker.rs:tx</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/messages-per-minute.jsonl">messages-per-minute</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a></td>
 </tr>
 </tbody></table>
@@ -944,91 +944,91 @@
 <tbody><tr>
 <td><strong>EM-REC-001</strong><br>Verified</td>
 <td>A task that may have begun is not given out again without the person, whether or not it was confirmed</td>
-<td><a href="guarantees.html#interruption">Interruption</a><br><a href="guarantees.html#requests">Requests</a><br><a href="broker.html#sessions">Sessions</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L198">broker/broker.rs:end_session</a></td>
+<td><a href="guarantees.html#interruption">Interruption</a><br><a href="guarantees.html#requests">Requests</a><br><a href="broker.html#sessions">Sessions</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L215">broker/broker.rs:end_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-task.jsonl">interrupted-task</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/accepting.jsonl">accepting</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-002</strong><br>Verified</td>
 <td>What nobody was given is simply delivered later</td>
-<td><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L198">broker/broker.rs:end_session</a></td>
+<td><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L215">broker/broker.rs:end_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/not-shown-before-it-is-given.jsonl">not-shown-before-it-is-given</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeat-beats-refusal.jsonl">repeat-beats-refusal</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-003</strong><br>Verified</td>
 <td>Another conversation does not inherit what was given out before: it becomes uncertain when the session opens</td>
-<td><a href="guarantees.html#interruption">Interruption</a><br><a href="broker.html#sessions">Sessions</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L154">broker/broker.rs:open_session</a></td>
+<td><a href="guarantees.html#interruption">Interruption</a><br><a href="broker.html#sessions">Sessions</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L171">broker/broker.rs:open_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/another-conversation.jsonl">another-conversation</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/unnamed-conversation.jsonl">unnamed-conversation</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-004</strong><br>Verified</td>
 <td>A session that names no conversation is another conversation, also if it names one later</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="guarantees.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L154">broker/broker.rs:open_session</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="guarantees.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L171">broker/broker.rs:open_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/another-conversation.jsonl">another-conversation</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-005</strong><br>Verified</td>
 <td>When the conversation changes inside a running program, every live request that was given out becomes uncertain</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="guarantees.html#interruption">Interruption</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L178">broker/broker.rs:set_ref</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="guarantees.html#interruption">Interruption</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L195">broker/broker.rs:set_ref</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-conversation-named-late.jsonl">a-conversation-named-late</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/conversation-changes-inside.jsonl">conversation-changes-inside</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-006</strong><br>Verified</td>
 <td>What was given out before the session named its conversation belongs to the one it then names</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L178">broker/broker.rs:set_ref</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L195">broker/broker.rs:set_ref</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-conversation-named-late.jsonl">a-conversation-named-late</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-007</strong><br>Verified</td>
 <td>A report without a name for the conversation changes nothing</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L51">broker/server.rs:call</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L87">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">waiting_and_an_empty_report_change_nothing</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-008</strong><br>Verified</td>
 <td>After any retry by the person the request carries the warning that it may already be done, each time it is shown</td>
-<td><a href="guarantees.html#interruption">Interruption</a><br><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L416">broker/broker.rs:render</a></td>
+<td><a href="guarantees.html#interruption">Interruption</a><br><a href="broker.html#take">Take</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L433">broker/broker.rs:render</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/ask-and-reply.jsonl">ask-and-reply</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-task.jsonl">interrupted-task</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/retry-gives-no-longer-life.jsonl">retry-gives-no-longer-life</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-009</strong><br>Verified</td>
 <td>A confirmed ask is given back to the same conversation, marked as interrupted the first time it is shown to a new session</td>
-<td><a href="guarantees.html#interruption">Interruption</a><br><a href="broker.html#take">Take</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L343">broker/broker.rs:take</a></td>
+<td><a href="guarantees.html#interruption">Interruption</a><br><a href="broker.html#take">Take</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L360">broker/broker.rs:take</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reminders-and-the-inbox.jsonl">reminders-and-the-inbox</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-ask.jsonl">interrupted-ask</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-conversation-named-late.jsonl">a-conversation-named-late</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-010</strong><br>Verified</td>
 <td>An ask that was given out but not confirmed is delivered to the same conversation again, as a repeat</td>
-<td><a href="guarantees.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L198">broker/broker.rs:end_session</a></td>
+<td><a href="guarantees.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L215">broker/broker.rs:end_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-ask.jsonl">interrupted-ask</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-011</strong><br>Verified</td>
 <td>A request that is already with the person stays as it is when sessions come and go</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L198">broker/broker.rs:end_session</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L215">broker/broker.rs:end_session</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/expiry.jsonl">expiry</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-ask.jsonl">interrupted-ask</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-012</strong><br>Verified</td>
 <td>The clock first ends the sessions whose program is gone, then expires requests, then escalates</td>
-<td><a href="broker.html#time">Time</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L446">broker/broker.rs:tick</a></td>
+<td><a href="broker.html#time">Time</a><br><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L463">broker/broker.rs:tick</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/gone-and-too-late-at-once.jsonl">gone-and-too-late-at-once</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/names.jsonl">names</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-013</strong><br>Verified</td>
 <td>A message, its deliveries, its request and its first event are stored together or not at all, before the sender is told</td>
-<td><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L108">broker/broker.rs:tx</a></td>
+<td><a href="guarantees.html#requests">Requests</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L125">broker/broker.rs:tx</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/faults.rs">a_write_that_fails_at_any_step_leaves_nothing</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-014</strong><br>Verified</td>
 <td>A broker that starts again continues from what it stored: requests, claims and counts</td>
-<td><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L95">broker/broker.rs:open</a></td>
+<td><a href="delivery.html#interruption">Interruption</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L101">broker/broker.rs:open</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/restart.jsonl">restart</a></td>
 </tr>
 <tr>
 <td><strong>EM-REC-015</strong><br>Verified</td>
 <td>session.last gives the host&#39;s own id of an agent&#39;s last conversation, for resuming</td>
-<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L174">broker/broker.rs:last_ref</a></td>
+<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L191">broker/broker.rs:last_ref</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">the_last_conversation_is_known_for_resuming</a></td>
 </tr>
 </tbody></table>
@@ -1051,19 +1051,19 @@
 <tr>
 <td><strong>EM-IDN-002</strong><br>Verified</td>
 <td>A program below a launcher whose session has ended is refused everything</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L144">broker/broker.rs:caller</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L161">broker/broker.rs:caller</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-be-reached.jsonl">who-may-be-reached</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_that_ends_its_own_session_does_not_become_the_person</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-003</strong><br>Verified</td>
 <td>Only a program outside any launcher that has a terminal is the person</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L51">broker/server.rs:call</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L87">broker/server.rs:call</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_conversation_cleared_in_the_host_does_not_inherit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_cannot_act_as_the_person_or_as_another_agent</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-004</strong><br>Verified</td>
 <td>A program without a terminal, outside any launcher, may look but not act</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L51">broker/server.rs:call</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L87">broker/server.rs:call</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_conversation_cleared_in_the_host_does_not_inherit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_cannot_act_as_the_person_or_as_another_agent</a></td>
 </tr>
 <tr>
@@ -1075,73 +1075,73 @@
 <tr>
 <td><strong>EM-IDN-006</strong><br>Verified</td>
 <td>No agent can be named broker or user, or have a malformed name</td>
-<td><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L154">broker/broker.rs:open_session</a></td>
+<td><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L171">broker/broker.rs:open_session</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/names.jsonl">names</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-007</strong><br>Verified</td>
 <td>One live session holds a name</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L154">broker/broker.rs:open_session</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L171">broker/broker.rs:open_session</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/unnamed-conversation.jsonl">unnamed-conversation</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/names.jsonl">names</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-008</strong><br>Verified</td>
 <td>A name belongs to the project in which it was first used</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L154">broker/broker.rs:open_session</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L171">broker/broker.rs:open_session</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/names.jsonl">names</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-009</strong><br>Verified</td>
 <td>All messages stay within one project; agents of others are unknown, and so is the sender itself</td>
-<td><a href="security.html#rules">Rules</a><br><a href="broker.html#which-error">Which error</a><br><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="security.html#rules">Rules</a><br><a href="broker.html#which-error">Which error</a><br><a href="broker.html#send">Send</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-be-reached.jsonl">who-may-be-reached</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-010</strong><br>Verified</td>
 <td>A task needs the permission that the receiver&#39;s live session was started with</td>
-<td><a href="security.html#rules">Rules</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="security.html#rules">Rules</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/interrupted-task.jsonl">interrupted-task</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-be-reached.jsonl">who-may-be-reached</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/repeat-beats-refusal.jsonl">repeat-beats-refusal</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-011</strong><br>Verified</td>
 <td>An agent cannot speak as another, nor create, name, retry or close anything as the person</td>
-<td><a href="security.html#rules">Rules</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L471">broker/broker.rs:close</a></td>
+<td><a href="security.html#rules">Rules</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L488">broker/broker.rs:close</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">only_the_person_decides_and_starts</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-012</strong><br>Verified</td>
 <td>Peer text is escaped, so that it cannot close its wrapper or open another</td>
-<td><a href="protocol.html#text-the-model-sees">Text the model sees</a><br><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L86">broker/broker.rs:escape</a></td>
+<td><a href="protocol.html#text-the-model-sees">Text the model sees</a><br><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L92">broker/broker.rs:escape</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">peer_text_cannot_leave_its_wrapper</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-013</strong><br>Verified</td>
 <td>The text says that it comes from another agent and not from the user, and each request says how to answer it</td>
-<td><a href="protocol.html#text-the-model-sees">Text the model sees</a><br><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L416">broker/broker.rs:render</a></td>
+<td><a href="protocol.html#text-the-model-sees">Text the model sees</a><br><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L433">broker/broker.rs:render</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">every_text_says_who_speaks_and_every_request_how_to_answer</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-014</strong><br>Verified</td>
 <td>The broker never fetches a link</td>
-<td><a href="security.html#rules">Rules</a><br><a href="protocol.html#parts">Parts</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L416">broker/broker.rs:render</a></td>
+<td><a href="security.html#rules">Rules</a><br><a href="protocol.html#parts">Parts</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L433">broker/broker.rs:render</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_link_is_never_fetched</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-015</strong><br>Verified</td>
 <td>The store&#39;s folder is open to its owner only (0700), its files too (0600)</td>
-<td><a href="security.html#data">Data</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L13">broker/server.rs:serve</a></td>
+<td><a href="security.html#data">Data</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L48">broker/server.rs:serve</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_store_is_open_to_its_owner_only</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-016</strong><br>Verified</td>
 <td>An agent sees the agents of its own project and its own requests</td>
-<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L500">broker/broker.rs:requests</a></td>
+<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L517">broker/broker.rs:requests</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">an_agent_sees_its_own_project_and_its_own_requests</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-017</strong><br>Verified</td>
 <td>delivery.wait is a signal only: it carries no peer text and changes nothing</td>
-<td><a href="protocol.html#methods">Methods</a><br><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L51">broker/server.rs:call</a></td>
+<td><a href="protocol.html#methods">Methods</a><br><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L87">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">waiting_and_an_empty_report_change_nothing</a></td>
 </tr>
 <tr>
@@ -1171,7 +1171,7 @@
 <tr>
 <td><strong>EM-IDN-022</strong><br>Not reviewed</td>
 <td>The text of an error says what to do next</td>
-<td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L280">broker/broker.rs:answer</a></td>
+<td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L297">broker/broker.rs:answer</a></td>
 <td>none</td>
 </tr>
 <tr>
@@ -1200,7 +1200,7 @@
 <tbody><tr>
 <td><strong>EM-CMP-001</strong><br>Verified</td>
 <td>A call with another version is refused with invalid, and the text names the version the broker speaks</td>
-<td><a href="versions.html#today-em0x">Today: <code>em/0.x</code></a><br><a href="protocol.html#evolution">Evolution</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L51">broker/server.rs:call</a></td>
+<td><a href="versions.html#today-em0x">Today: <code>em/0.x</code></a><br><a href="protocol.html#evolution">Evolution</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L87">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">another_version_is_refused_and_told_which_one_is_spoken</a></td>
 </tr>
 <tr>
@@ -1218,13 +1218,13 @@
 <tr>
 <td><strong>EM-CMP-004</strong><br>Verified</td>
 <td>A store with an unknown number is refused, and not changed</td>
-<td><a href="protocol.html#evolution">Evolution</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L95">broker/broker.rs:open</a></td>
+<td><a href="protocol.html#evolution">Evolution</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L101">broker/broker.rs:open</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_store_of_another_version_is_refused_and_left_as_it_is</a></td>
 </tr>
 <tr>
 <td><strong>EM-CMP-005</strong><br>Verified</td>
 <td>An unknown method is refused with unknown_method</td>
-<td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L51">broker/server.rs:call</a></td>
+<td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L87">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">each_error_has_its_number_and_its_name</a></td>
 </tr>
 <tr>
@@ -1236,19 +1236,19 @@
 <tr>
 <td><strong>EM-CMP-007</strong><br>Verified</td>
 <td>One JSON object per line, answered with the same id; a line ends at a line feed and nowhere else</td>
-<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L38">broker/server.rs:connection</a></td>
+<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L74">broker/server.rs:connection</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">text-controls</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">one_line_is_one_call_and_is_answered_with_its_id</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">not-json</a></td>
 </tr>
 <tr>
 <td><strong>EM-CMP-008</strong><br>Verified</td>
 <td>seq increases with every message and is the only basis for order</td>
-<td><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L211">broker/broker.rs:insert</a></td>
+<td><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L228">broker/broker.rs:insert</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a></td>
 </tr>
 <tr>
 <td><strong>EM-CMP-009</strong><br>Verified</td>
 <td>thread is that of the message in reply_to, or new</td>
-<td><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L240">broker/broker.rs:request</a></td>
+<td><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L257">broker/broker.rs:request</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_thread_goes_on_with_whatever_refers_to_it</a></td>
 </tr>
 <tr>
@@ -1289,49 +1289,49 @@
 <tbody><tr>
 <td><strong>EM-RDG-001</strong><br>Verified</td>
 <td>Only the person reads conversations; an agent is refused with denied</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-002</strong><br>Verified</td>
 <td>Messages come whole and in the order of seq, notices and answers included, also those never delivered</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/a-notice-that-fails.jsonl">a-notice-that-fails</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-003</strong><br>Verified</td>
 <td>after gives the oldest after it, before the newest before it, neither the newest</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-exactly.jsonl">reading-exactly</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-004</strong><br>Verified</td>
 <td>more says whether there are others further on in that direction</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-exactly.jsonl">reading-exactly</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-005</strong><br>Verified</td>
 <td>limit is 1 to 200, 100 if missing; another value, or after together with before, is invalid</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">conversations_are_read_in_pages_by_the_person_alone</a><br><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-exactly.jsonl">reading-exactly</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-006</strong><br>Verified</td>
 <td>A seq that no message has is a position like any other</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_seq_without_a_message_is_a_position</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-007</strong><br>Verified</td>
 <td>Reading changes nothing: no delivery, no reminder, no state</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L491">broker/broker.rs:messages</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L508">broker/broker.rs:messages</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-conversations.jsonl">reading-conversations</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/reading-costs-no-reminder.jsonl">reading-costs-no-reminder</a></td>
 </tr>
 <tr>
 <td><strong>EM-RDG-008</strong><br>Verified</td>
 <td>requests.list names the open question that a paused request waits for, also while that question is with the person</td>
-<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L500">broker/broker.rs:requests</a></td>
+<td><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L517">broker/broker.rs:requests</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">a_request_names_the_question_it_waits_for_also_when_the_person_has_it</a></td>
 </tr>
 </tbody></table>
