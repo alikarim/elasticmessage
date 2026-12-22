@@ -81,7 +81,7 @@
 <ul>
 <li>Portable tests are <a href="traces.html">traces</a> and <a href="messages.html">messages</a>. <a href="conform.html">One file</a> asks them all.</li>
 <li>Rules were broken in 390 ways. All of them were noticed.</li>
-<li>257 lines of the pages were compared with this list: 243 belong to a requirement, 14 set no rule. None is missing.</li>
+<li>258 lines of the pages were compared with this list: 244 belong to a requirement, 14 set no rule. None is missing.</li>
 <li>4 requirements are not in force yet and are not counted.</li>
 </ul>
 <p><strong>What this does not show.</strong> Both implementations and all tests come from the same project. A rule that the pages do not state is not on this list. How agents behave is measured <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">elsewhere</a>.</p>
@@ -1035,25 +1035,25 @@
 </thead>
 <tbody><tr>
 <td><strong>EM-IDN-001</strong><br>Verified</td>
-<td>The broker takes the caller from the operating system: the nearest process below an em run with a live session is that agent</td>
+<td>The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent</td>
 <td><a href="security.html#who-is-calling">Who is calling</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/peer.rs#L19">em/peer.rs:of</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/broker.rs">identity_comes_from_the_process_tree</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-002</strong><br>Verified</td>
-<td>A program below an em run whose session has ended is refused everything</td>
+<td>A program below a launcher whose session has ended is refused everything</td>
 <td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/broker.rs#L153">em/broker.rs:caller</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/who-may-be-reached.jsonl">who-may-be-reached</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_that_ends_its_own_session_does_not_become_the_person</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-003</strong><br>Verified</td>
-<td>Only a program outside any em run that has a terminal is the person</td>
+<td>Only a program outside any launcher that has a terminal is the person</td>
 <td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/server.rs#L52">em/server.rs:call</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_conversation_cleared_in_the_host_does_not_inherit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_cannot_act_as_the_person_or_as_another_agent</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-004</strong><br>Verified</td>
-<td>A program without a terminal, outside any em run, may look but not act</td>
+<td>A program without a terminal, outside any launcher, may look but not act</td>
 <td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/server.rs#L52">em/server.rs:call</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_conversation_cleared_in_the_host_does_not_inherit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_cannot_act_as_the_person_or_as_another_agent</a></td>
 </tr>
@@ -1137,7 +1137,7 @@
 </tr>
 <tr>
 <td><strong>EM-IDN-018</strong><br>Verified</td>
-<td>em changes no configuration of the agents</td>
+<td>Connecting an agent changes no configuration of it</td>
 <td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/claude.rs#L6">em/claude.rs:command</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_configuration_of_the_agents_stays_as_it_is</a></td>
 </tr>

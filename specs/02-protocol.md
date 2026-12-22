@@ -51,7 +51,7 @@ The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implemen
 | `file` | `path` or `blob`, `media_type`, `lines` | Shown as a reference; the agent opens it with its own tools and permissions |
 | `url` | `url`, `media_type` | Shown as a reference. The broker never fetches it |
 
-`text` and `data` (as canonical JSON, see [Hash](#hash)) together are at most 8,000 Unicode characters, which leaves room for our wrapper under Claude Code's 10,000-character cap on hook text. `em` stores longer content as a `blob` (`sha256:…`, kept in `$EM_HOME/blobs`) and sends a reference.
+`text` and `data` (as canonical JSON, see [Hash](#hash)) together are at most 8,000 Unicode characters, which leaves room for the wrapper where a host takes 10,000. Longer content is stored as a `blob` (`sha256:…`) and sent as a reference.
 
 Rules that keep content identical across protocols:
 
@@ -132,11 +132,11 @@ One JSON object per line over the Unix socket: `{"v","id","method","params"}` in
 | `delivery.wait` | adapter | Block until something is pending. A signal only; it changes nothing |
 | `delivery.take` | adapter, agent | Take the text to show now. `point` is `working`, `turn_end`, `idle` or `inbox` |
 | `delivery.confirm` | adapter, agent | The host took it. Without this it is offered again |
-| `agents.list`, `requests.list` | agent, person | An agent sees its own project and its own requests. The person also gets `pid`, the `em run` of each agent, to find its terminal |
+| `agents.list`, `requests.list` | agent, person | An agent sees its own project and its own requests. The person also gets `pid`, the [launcher](04-security.md#who-is-calling) of each agent, to find its terminal |
 | `messages.list` | person, also without a terminal | What agents said to each other: [how it is read](12-broker.md#reading-conversations) |
 | `request.retry`, `request.close` | person | Decide an escalated or uncertain request |
 
-"Adapter" and "agent" are both programs running below `em run`; the broker does not tell them apart. HTTP and WebSocket bindings are *later*; a loopback port can be reached by any web page, so they will need their own authentication.
+"Adapter" and "agent" are both programs running below a [launcher](04-security.md#who-is-calling); the broker does not tell them apart. HTTP and WebSocket bindings are *later*; a loopback port can be reached by any web page, so they will need their own authentication.
 
 ## Errors
 

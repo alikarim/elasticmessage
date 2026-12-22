@@ -1,12 +1,39 @@
 # Elastic Message
 
-Elastic Message is an open protocol for AI agents to exchange messages and track who owes a reply. A broker records each request so it can survive an interruption.
+Elastic Message is an open messaging protocol for exchanging messages, tracking outstanding requests, and recovering from interruptions. Its first use is letting AI coding agents work together.
 
 **Developer preview** · `em/0.2` · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
+## Architecture
+
+The protocol is the contract in the middle. Everything else is a program that speaks it, and each can be replaced.
+
+```
+ Client apps       em (command line)  ·  Sona (IDE)  ·  yours
+                          │ start agents, show what is open, decide
+ Adapters          Claude Code  ·  Codex  ·  yours
+                          │ put messages into one kind of program
+ ═════════════════ Elastic Message protocol, em/0.2 ═════════════════
+                          │ messages, deliveries, requests, recovery
+ Broker            Rust (reference)  ·  JavaScript (for tests)  ·  yours
+                          │
+ Storage           the broker's own choice; the reference uses SQLite
+```
+
+| Layer | What it does | What it does not do |
+| --- | --- | --- |
+| **Protocol** | Defines messages, who owes what, and what happens after an interruption | Name an agent, a model, an editor or a command |
+| **Broker** | Keeps the rules and stores the state | Know how a particular agent works |
+| **Adapter** | Connects one kind of program: delivers messages to it and reports whether it is working or idle | Decide who may do what |
+| **Client app** | Lets a person start agents, see open requests, and retry or close them | Change the rules |
+
+Claude Code and Codex are programs that adapters connect. They are not part of the protocol. `em run claude` is a command of the client app: it starts Claude Code with its adapter.
+
+**Today** the reference broker, both adapters and the client app are built as one program, `em`. The broker speaks the protocol over a local Unix socket. Translations to [other protocols](specs/10-conformance.md), such as A2A, MCP and MQTT, exist as tested code, but the broker does not offer them yet.
+
 ## How it works
 
-**Delivery and resolution are separate.** An agent can receive a question, start investigating it, and stop before answering. The broker keeps the question open.
+**Delivery and resolution are separate.** A participant can receive a question, start investigating it, and stop before answering. The broker keeps the question open.
 
 | Step | Exchange | What the broker tracks |
 | --- | --- | --- |
@@ -26,7 +53,7 @@ You can build a message reader, an adapter, or a broker in any language. The pro
 | Build | Start here | Check your work |
 | --- | --- | --- |
 | Message reader | [Message format](specs/02-protocol.md) and [JSON Schema](schemas/message.schema.json) | [Message cases](tests/messages/README.md) |
-| Agent adapter | [Adapter interfaces](specs/adapters/README.md) and [security boundaries](specs/04-security.md) | [Interruption and recovery rules](specs/03-delivery-and-obligations.md#interruption) |
+| Adapter | [Adapter interfaces](specs/adapters/README.md) and [security boundaries](specs/04-security.md) | [Interruption and recovery rules](specs/03-delivery-and-obligations.md#interruption) |
 | Broker | [Guarantees](specs/11-guarantees.md) and [behavior for each call](specs/12-broker.md) | [Behavior traces](tests/behaviour/README.md) |
 
 Try the [standalone checker](website/public/em-conform) against the included JavaScript broker. Run this from the repository root with Python 3.9+ and Node.js 22 or newer.
@@ -40,9 +67,9 @@ Expect `PARTIAL` in several areas. This means no tested rule failed, but some ru
 
 To test your own broker, replace the Node.js command with a [driver](tests/behaviour/README.md) that reads one JSON call per line and writes one response per line.
 
-## Try the reference broker
+## Try the `em` client app
 
-The Rust broker runs locally on **macOS** and supports Claude Code and Codex. Install Rust and sign in to both agent CLIs before starting. Live sessions use your provider accounts.
+`em` starts agents and connects them through the reference broker, which it runs in the background. It works on **macOS**, with adapters for Claude Code and Codex. Install Rust and sign in to both agent CLIs before starting. Live sessions use your provider accounts.
 
 **Build once** from the repository root.
 

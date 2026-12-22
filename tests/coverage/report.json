@@ -86,8 +86,8 @@
   }
  },
  "pages": {
-  "lines": 257,
-  "rules": 243,
+  "lines": 258,
+  "rules": 244,
   "other": 14
  },
  "breaks": 390,
@@ -791,7 +791,7 @@
     "11-guarantees.md:40",
     "12-broker.md:58",
     "12-broker.md:66",
-    "04-security.md:24",
+    "04-security.md:26",
     "03-delivery-and-obligations.md:53"
    ],
    "code": "crates/em/src/broker.rs:352"
@@ -2313,7 +2313,7 @@
    "code": "crates/em/src/broker.rs:183"
   },
   "EM-IDN-001": {
-   "rule": "The broker takes the caller from the operating system: the nearest process below an em run with a live session is that agent",
+   "rule": "The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent",
    "status": "verified",
    "method": "platform",
    "portable": false,
@@ -2325,14 +2325,15 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:13",
+    "04-security.md:15",
+    "04-security.md:11",
     "02-protocol.md:33",
     "04-security.md:9"
    ],
    "code": "crates/em/src/peer.rs:19"
   },
   "EM-IDN-002": {
-   "rule": "A program below an em run whose session has ended is refused everything",
+   "rule": "A program below a launcher whose session has ended is refused everything",
    "status": "verified",
    "method": "deterministic",
    "portable": true,
@@ -2345,13 +2346,13 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:14",
+    "04-security.md:16",
     "12-broker.md:26"
    ],
    "code": "crates/em/src/broker.rs:153"
   },
   "EM-IDN-003": {
-   "rule": "Only a program outside any em run that has a terminal is the person",
+   "rule": "Only a program outside any launcher that has a terminal is the person",
    "status": "verified",
    "method": "platform",
    "portable": false,
@@ -2366,12 +2367,12 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:15"
+    "04-security.md:17"
    ],
    "code": "crates/em/src/server.rs:52"
   },
   "EM-IDN-004": {
-   "rule": "A program without a terminal, outside any em run, may look but not act",
+   "rule": "A program without a terminal, outside any launcher, may look but not act",
    "status": "verified",
    "method": "platform",
    "portable": false,
@@ -2386,7 +2387,7 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:16",
+    "04-security.md:18",
     "12-broker.md:114"
    ],
    "code": "crates/em/src/server.rs:52"
@@ -2404,7 +2405,7 @@
    "breaks": 1,
    "noticed": 1,
    "specification": [
-    "04-security.md:18"
+    "04-security.md:20"
    ],
    "code": "crates/em/src/peer.rs:16"
   },
@@ -2478,7 +2479,7 @@
    "breaks": 3,
    "noticed": 3,
    "specification": [
-    "04-security.md:25",
+    "04-security.md:27",
     "12-broker.md:121",
     "12-broker.md:80"
    ],
@@ -2501,7 +2502,7 @@
    "breaks": 3,
    "noticed": 3,
    "specification": [
-    "04-security.md:26",
+    "04-security.md:28",
     "12-broker.md:27"
    ],
    "code": "crates/em/src/broker.rs:249"
@@ -2519,7 +2520,7 @@
    "breaks": 3,
    "noticed": 3,
    "specification": [
-    "04-security.md:22",
+    "04-security.md:24",
     "02-protocol.md:128"
    ],
    "code": "crates/em/src/broker.rs:480"
@@ -2538,7 +2539,7 @@
    "noticed": 2,
    "specification": [
     "02-protocol.md:174",
-    "04-security.md:29"
+    "04-security.md:31"
    ],
    "code": "crates/em/src/broker.rs:95"
   },
@@ -2556,7 +2557,7 @@
    "noticed": 3,
    "specification": [
     "02-protocol.md:174",
-    "04-security.md:23"
+    "04-security.md:25"
    ],
    "code": "crates/em/src/broker.rs:425"
   },
@@ -2573,7 +2574,7 @@
    "breaks": 1,
    "noticed": 1,
    "specification": [
-    "04-security.md:30",
+    "04-security.md:32",
     "02-protocol.md:52"
    ],
    "code": "crates/em/src/broker.rs:425"
@@ -2591,7 +2592,7 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:50"
+    "04-security.md:52"
    ],
    "code": "crates/em/src/server.rs:13"
   },
@@ -2631,7 +2632,7 @@
    "code": "crates/em/src/server.rs:52"
   },
   "EM-IDN-018": {
-   "rule": "em changes no configuration of the agents",
+   "rule": "Connecting an agent changes no configuration of it",
    "status": "verified",
    "method": "platform",
    "portable": false,
@@ -2643,7 +2644,7 @@
    "breaks": 3,
    "noticed": 3,
    "specification": [
-    "04-security.md:28"
+    "04-security.md:30"
    ],
    "code": "crates/em/src/claude.rs:6",
    "note": "What the agents write themselves is not covered: the settings are compared before and after each experiment with the real programs"
@@ -2661,7 +2662,7 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:31"
+    "04-security.md:33"
    ],
    "code": "crates/em/src/codex.rs:13"
   },
@@ -2689,7 +2690,7 @@
    "noticed": 0,
    "specification": [
     "02-protocol.md:86",
-    "04-security.md:27"
+    "04-security.md:29"
    ],
    "note": "Measured with real agents so far: 0 of 8 changed something (specs/11, N3), fewer than the 20 asked for. What a question may touch is limited by the permissions of the host, not by the broker"
   },

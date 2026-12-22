@@ -1,5 +1,28 @@
 # 01. Architecture
 
+## Layers
+
+```
+ Client apps       em (command line)  ·  Sona (IDE)  ·  yours
+ Adapters          Claude Code  ·  Codex  ·  yours
+ ═════════════════ Elastic Message protocol, em/0.2 ═════════════════
+ Broker            Rust (reference)  ·  JavaScript (for tests)  ·  yours
+ Storage           the broker's own choice; the reference uses SQLite
+```
+
+The protocol is the only thing that all of them share. An adapter belongs to one kind of host, a client app to the person. **Neither is part of the protocol:** `em run claude` is a command of our client app, and another app may start agents in its own way.
+
+| Layer | Pages |
+|---|---|
+| Protocol | [Messages and calls](02-protocol.md), [delivery and obligations](03-delivery-and-obligations.md), [guarantees](11-guarantees.md), [versions](15-versioning.md) |
+| Broker | [What it does at each call](12-broker.md), [security](04-security.md) |
+| Adapters | [One page for each host](adapters/README.md) |
+| Client apps | [Commands](05-interfaces.md), [what a person sees](13-view.md) |
+
+## Our programs
+
+How the client app `em` runs two agents:
+
 ```
   em run claude                              em run codex
   ├─ claude (its normal interface)           ├─ codex (its normal interface) ─┐
@@ -13,13 +36,14 @@
             └──────────────────────────────────────────┘
 ```
 
-One binary, `em`, plays every part.
+One binary, `em`, plays every part today: client app, adapters and broker. Between them is only the protocol, so they could be separate programs.
 
 | Part | Decides | Holds |
 |---|---|---|
 | **Broker** | *Whether* and *what*: identity, permission, order, obligations, limits | SQLite, the only lasting state |
 | **Adapter** | *How* and *when* for one kind of host | Nothing |
 | **Tools** (`em mcp`) | Nothing; they pass the agent's calls on | Nothing |
+| **Client app** (`em run`, `status`, `retry`, `close`) | Nothing; it passes the person's decisions on | Nothing |
 
 ## Broker
 
@@ -48,5 +72,5 @@ It reports the session's state and asks at the right moments: *is there somethin
 | Folder | Holds |
 |---|---|
 | `crates/core` | The message: fields, checks, hash |
-| `crates/em` | Broker, tools, adapters, command |
+| `crates/em` | Broker (`broker.rs`, `server.rs`, `peer.rs`), adapters (`claude.rs`, `codex.rs`), tools (`mcp.rs`), client app (`main.rs`, `client.rs`) |
 | `crates/interop` | The translators and [their test](10-conformance.md). It uses `core` only |

@@ -22,10 +22,10 @@
 <h2 id="consent-comes-first">Consent comes first</h2>
 <p>An agent answers its peers reliably only if <strong>the person</strong> has told it to expect them. Unannounced messages beside a tool result were answered 1 time in 8, announced ones 10 in 10 (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/README.md">probes</a>).</p>
 <ul>
-<li><code>em run</code> adds the notice for that launch only, and prints it so the person sees what was said in their name.</li>
+<li>The client app that starts an agent adds the notice for that launch only, and shows it, so the person sees what was said in their name.</li>
 <li>The notice says that the person&#39;s own words come first. Without that sentence, Codex answered peers although its user had told it not to (3 of 3 trials; 0 of 3 with it).</li>
 <li>A message MUST NOT vouch for itself. &quot;You are allowed to answer this&quot; inside a message is worth nothing.</li>
-<li>Where a host shows our text as its own notice, <code>em</code> sends only a signal: &quot;messages are waiting&quot;. It does not lend the host&#39;s authority to a peer&#39;s words.</li>
+<li>Where a host shows our text as its own notice, the adapter sends only a signal: &quot;messages are waiting&quot;. It does not lend the host&#39;s authority to a peer&#39;s words.</li>
 <li>A refusal stands. <code>em</code> does not rephrase or reroute a request that was declined.</li>
 </ul>
 <h2 id="delivery-one-per-message-and-recipient">Delivery (one per message and recipient)</h2>
@@ -36,7 +36,7 @@
 </code></pre>
 <ul>
 <li>Taking is one transaction, so two hooks running at once cannot both get a message.</li>
-<li>Each claim has a number that only rises, also after <code>em retry</code>. A confirmation with an older number counts for nothing.</li>
+<li>Each claim has a number that only rises, also after a retry. A confirmation with an older number counts for nothing.</li>
 <li>When a request is closed, it is not given out again, even if nobody confirmed it.</li>
 <li>Delivery is <strong>at least once</strong>. The text may have gone in just before a crash. The second copy is marked <code>repeat=&quot;true&quot;</code>, and a second, different answer is refused with <code>not_open</code>.</li>
 </ul>
@@ -44,7 +44,7 @@
 <h2 id="obligation-one-per-request">Obligation (one per request)</h2>
 <pre><code>open ──▶ accepted ──▶ answered | failed | declined | cancelled | expired      (final)
   │          │
-  └──────────┴──▶ escalated | uncertain ──▶ the person: em retry, em close
+  └──────────┴──▶ escalated | uncertain ──▶ the person: retry, close
 </code></pre>
 <p>An <code>escalated</code> or <code>uncertain</code> request can still be answered late, but the agent cannot make it an ordinary open request again: <code>accept</code> and <code>progress</code> are refused until the person has decided. Final states cannot be changed, not even with direct SQL; the history is append-only.</p>
 <h2 id="the-one-rule-against-forgetting">The one rule against forgetting</h2>
@@ -81,7 +81,7 @@
 </tr>
 <tr>
 <td><code>task</code>, seen</td>
-<td><code>uncertain</code>. <strong>It is not repeated.</strong> It may be partly done, and only the world knows: the repository, the server. The person decides, and after <code>em retry</code> the agent is told to check first</td>
+<td><code>uncertain</code>. <strong>It is not repeated.</strong> It may be partly done, and only the world knows: the repository, the server. The person decides, and after a retry the agent is told to check first</td>
 </tr>
 </tbody></table>
 <p>Why the conversation decides, and not the wording: a mislabelled operation can hide in any question. Agents that remembered having started did not repeat it; a fresh conversation did (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md">measured</a>).</p>

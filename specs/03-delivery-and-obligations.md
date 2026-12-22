@@ -8,10 +8,10 @@ Two records, kept apart. A message can be delivered and still owed an answer. Ea
 
 An agent answers its peers reliably only if **the person** has told it to expect them. Unannounced messages beside a tool result were answered 1 time in 8, announced ones 10 in 10 ([probes](../probes/README.md)).
 
-- `em run` adds the notice for that launch only, and prints it so the person sees what was said in their name.
+- The client app that starts an agent adds the notice for that launch only, and shows it, so the person sees what was said in their name.
 - The notice says that the person's own words come first. Without that sentence, Codex answered peers although its user had told it not to (3 of 3 trials; 0 of 3 with it).
 - A message MUST NOT vouch for itself. "You are allowed to answer this" inside a message is worth nothing.
-- Where a host shows our text as its own notice, `em` sends only a signal: "messages are waiting". It does not lend the host's authority to a peer's words.
+- Where a host shows our text as its own notice, the adapter sends only a signal: "messages are waiting". It does not lend the host's authority to a peer's words.
 - A refusal stands. `em` does not rephrase or reroute a request that was declined.
 
 ## Delivery (one per message and recipient)
@@ -24,7 +24,7 @@ queued ──take──▶ claimed ──confirm──▶ injected
 ```
 
 - Taking is one transaction, so two hooks running at once cannot both get a message.
-- Each claim has a number that only rises, also after `em retry`. A confirmation with an older number counts for nothing.
+- Each claim has a number that only rises, also after a retry. A confirmation with an older number counts for nothing.
 - When a request is closed, it is not given out again, even if nobody confirmed it.
 - Delivery is **at least once**. The text may have gone in just before a crash. The second copy is marked `repeat="true"`, and a second, different answer is refused with `not_open`.
 
@@ -35,7 +35,7 @@ queued ──take──▶ claimed ──confirm──▶ injected
 ```
 open ──▶ accepted ──▶ answered | failed | declined | cancelled | expired      (final)
   │          │
-  └──────────┴──▶ escalated | uncertain ──▶ the person: em retry, em close
+  └──────────┴──▶ escalated | uncertain ──▶ the person: retry, close
 ```
 
 An `escalated` or `uncertain` request can still be answered late, but the agent cannot make it an ordinary open request again: `accept` and `progress` are refused until the person has decided. Final states cannot be changed, not even with direct SQL; the history is append-only.
@@ -62,7 +62,7 @@ A session lives exactly as long as the process that started it. When that proces
 | Not yet given out | Delivered normally to the next session |
 | `ask`, seen, and the **same conversation** is resumed | Given back: "You were interrupted before you answered this" |
 | `ask`, seen, and **another conversation** starts under this name | `uncertain`, as below. The new conversation cannot know what the old one did |
-| `task`, seen | `uncertain`. **It is not repeated.** It may be partly done, and only the world knows: the repository, the server. The person decides, and after `em retry` the agent is told to check first |
+| `task`, seen | `uncertain`. **It is not repeated.** It may be partly done, and only the world knows: the repository, the server. The person decides, and after a retry the agent is told to check first |
 
 Why the conversation decides, and not the wording: a mislabelled operation can hide in any question. Agents that remembered having started did not repeat it; a fresh conversation did ([measured](../probes/STAGE3.md)).
 

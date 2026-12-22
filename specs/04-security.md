@@ -8,10 +8,12 @@ A message becomes text in another agent's context, and that agent has its own pe
 
 The broker does not ask; the operating system tells it. It reads the process id at the other end of the socket and follows its parents.
 
+A **launcher** is the program that opened an agent's session and below which the agent runs. Any client app can be one; in ours it is `em run`.
+
 | The caller | Is |
 |---|---|
-| runs below an `em run` with a live session | that agent |
-| runs below an `em run` whose session has ended | nobody: it is refused everything, or an agent could end its session to become the person |
+| runs below a launcher with a live session | that agent |
+| runs below a launcher whose session has ended | nobody: it is refused everything, or an agent could end its session to become the person |
 | runs below none, and has a terminal | the person |
 | runs below none, without a terminal | nobody: it may look, also at whole conversations, not act |
 
@@ -23,12 +25,12 @@ There are no tokens to leak, copy or renew. A reused process id is not mistaken 
 2. **No message carries the person's authority.** The person talks to an agent in that agent's own terminal.
 3. **Messages never answer permission prompts.** Nothing is put into a `blocked` session while its prompt may be open ([when](12-broker.md#take)).
 4. **All messages stay within one project.** A project is a repository, or a folder outside one.
-5. **Tasks need the person's word,** given at launch: `em run codex --name b --tasks-from a`.
+5. **Tasks need the person's word,** given when the agent is started. In our client app that is `--tasks-from`.
    A question may not change anything, so that it cannot be used to get work done without this permission. The receiving agent applies this, not the broker.
-6. **`em` changes no configuration.** Hooks, tools and the notice are passed for one launch. The only permission it adds is to use `em`'s own tools.
+6. **Connecting an agent changes no configuration.** Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.
 7. **Peer text is escaped** so that it cannot leave its wrapper.
 8. **Links are never fetched.**
-9. **A program ends with its launcher.** Codex's server is ended within 2 seconds. Left alone, it went on working unseen for 19.
+9. **A program ends with its launcher.** The server that an adapter started, such as Codex's, is ended within 2 seconds. Left alone, it went on working unseen for 19.
 
 ## What this does not stop
 

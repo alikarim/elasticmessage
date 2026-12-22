@@ -21,6 +21,7 @@
 <p>A message becomes text in another agent&#39;s context, and that agent has its own permissions. <strong>A message bus can move authority from the stronger agent to the weaker one, or to a web page the weaker one just read.</strong> Labels lower this risk but do not remove it. The real boundary is the receiving host&#39;s own permission system.</p>
 <h2 id="who-is-calling">Who is calling</h2>
 <p>The broker does not ask; the operating system tells it. It reads the process id at the other end of the socket and follows its parents.</p>
+<p>A <strong>launcher</strong> is the program that opened an agent&#39;s session and below which the agent runs. Any client app can be one; in ours it is <code>em run</code>.</p>
 <table>
 <thead>
 <tr>
@@ -29,11 +30,11 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>runs below an <code>em run</code> with a live session</td>
+<td>runs below a launcher with a live session</td>
 <td>that agent</td>
 </tr>
 <tr>
-<td>runs below an <code>em run</code> whose session has ended</td>
+<td>runs below a launcher whose session has ended</td>
 <td>nobody: it is refused everything, or an agent could end its session to become the person</td>
 </tr>
 <tr>
@@ -52,12 +53,12 @@
 <li><strong>No message carries the person&#39;s authority.</strong> The person talks to an agent in that agent&#39;s own terminal.</li>
 <li><strong>Messages never answer permission prompts.</strong> Nothing is put into a <code>blocked</code> session while its prompt may be open (<a href="broker.html#take">when</a>).</li>
 <li><strong>All messages stay within one project.</strong> A project is a repository, or a folder outside one.</li>
-<li><strong>Tasks need the person&#39;s word,</strong> given at launch: <code>em run codex --name b --tasks-from a</code>.
+<li><strong>Tasks need the person&#39;s word,</strong> given when the agent is started. In our client app that is <code>--tasks-from</code>.
 A question may not change anything, so that it cannot be used to get work done without this permission. The receiving agent applies this, not the broker.</li>
-<li><strong><code>em</code> changes no configuration.</strong> Hooks, tools and the notice are passed for one launch. The only permission it adds is to use <code>em</code>&#39;s own tools.</li>
+<li><strong>Connecting an agent changes no configuration.</strong> Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.</li>
 <li><strong>Peer text is escaped</strong> so that it cannot leave its wrapper.</li>
 <li><strong>Links are never fetched.</strong></li>
-<li><strong>A program ends with its launcher.</strong> Codex&#39;s server is ended within 2 seconds. Left alone, it went on working unseen for 19.</li>
+<li><strong>A program ends with its launcher.</strong> The server that an adapter started, such as Codex&#39;s, is ended within 2 seconds. Left alone, it went on working unseen for 19.</li>
 </ol>
 <h2 id="what-this-does-not-stop">What this does not stop</h2>
 <p>All of these need an agent that can already run commands as you, outside its host&#39;s sandbox:</p>

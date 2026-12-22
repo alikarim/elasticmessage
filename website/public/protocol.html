@@ -147,7 +147,7 @@
 <td>Shown as a reference. The broker never fetches it</td>
 </tr>
 </tbody></table>
-<p><code>text</code> and <code>data</code> (as canonical JSON, see <a href="#hash">Hash</a>) together are at most 8,000 Unicode characters, which leaves room for our wrapper under Claude Code&#39;s 10,000-character cap on hook text. <code>em</code> stores longer content as a <code>blob</code> (<code>sha256:…</code>, kept in <code>$EM_HOME/blobs</code>) and sends a reference.</p>
+<p><code>text</code> and <code>data</code> (as canonical JSON, see <a href="#hash">Hash</a>) together are at most 8,000 Unicode characters, which leaves room for the wrapper where a host takes 10,000. Longer content is stored as a <code>blob</code> (<code>sha256:…</code>) and sent as a reference.</p>
 <p>Rules that keep content identical across protocols:</p>
 <ul>
 <li>A <code>text</code> part is not empty. Text is never trimmed, normalized or re-wrapped.</li>
@@ -329,7 +329,7 @@
 <tr>
 <td><code>agents.list</code>, <code>requests.list</code></td>
 <td>agent, person</td>
-<td>An agent sees its own project and its own requests. The person also gets <code>pid</code>, the <code>em run</code> of each agent, to find its terminal</td>
+<td>An agent sees its own project and its own requests. The person also gets <code>pid</code>, the <a href="security.html#who-is-calling">launcher</a> of each agent, to find its terminal</td>
 </tr>
 <tr>
 <td><code>messages.list</code></td>
@@ -342,7 +342,7 @@
 <td>Decide an escalated or uncertain request</td>
 </tr>
 </tbody></table>
-<p>&quot;Adapter&quot; and &quot;agent&quot; are both programs running below <code>em run</code>; the broker does not tell them apart. HTTP and WebSocket bindings are <em>later</em>; a loopback port can be reached by any web page, so they will need their own authentication.</p>
+<p>&quot;Adapter&quot; and &quot;agent&quot; are both programs running below a <a href="security.html#who-is-calling">launcher</a>; the broker does not tell them apart. HTTP and WebSocket bindings are <em>later</em>; a loopback port can be reached by any web page, so they will need their own authentication.</p>
 <h2 id="errors">Errors</h2>
 <table>
 <thead>

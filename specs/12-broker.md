@@ -111,7 +111,7 @@ A notice comes from `broker`, goes to one agent, is about one message (`reply_to
 
 `requests.list` also names the open question that a paused request waits for (`waits_for`), also while that question is with the person.
 
-"The person" is here any program of this user that never ran below an `em run` with a session. For reading, no terminal is needed: whoever could connect could also read the store's file.
+"The person" is here any program of this user that never ran below a [launcher](04-security.md#who-is-calling) with a session. For reading, no terminal is needed: whoever could connect could also read the store's file.
 
 ## Which error
 

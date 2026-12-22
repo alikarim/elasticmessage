@@ -853,23 +853,23 @@ break-rust = [["crates/em/src/broker.rs", "AND host_ref IS NOT NULL ORDER BY row
 # ---------------------------------------------------------------- IDN
 
 [EM-IDN-001]
-rule = "The broker takes the caller from the operating system: the nearest process below an em run with a live session is that agent"
+rule = "The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent"
 method = "platform"
-says = ['04: | runs below an `em run` with a live', '02: | `from` | broker | Taken from the calling', '04: The broker does not ask; the operating']
+says = ['04: | runs below a launcher with a live', '04: A **launcher** is the program', '02: | `from` | broker | Taken from the calling', '04: The broker does not ask; the operating']
 code = "em/peer.rs:of"
 positive = ["rust:identity_comes_from_the_process_tree"]
 break-rust = [["crates/em/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().take(1) {"], ["crates/em/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().rev() {"]]
 
 [EM-IDN-002]
-rule = "A program below an em run whose session has ended is refused everything"
-says = ['04: | runs below an `em run` whose session', '12: Any call for a session that has ended']
+rule = "A program below a launcher whose session has ended is refused everything"
+says = ['04: | runs below a launcher whose session', '12: Any call for a session that has ended']
 code = "em/broker.rs:caller"
 negative = ["who-may-be-reached", "rust:an_agent_that_ends_its_own_session_does_not_become_the_person"]
 break = [["return s && s.state !== 'gone' ? s : refuse('denied');", "return s ?? refuse('denied');"]]
 break-rust = [["crates/em/src/broker.rs", '''if state == "gone" { return refuse("denied", "this session has ended"); }''', '''if state == "gone" { return Ok(Caller::Operator); }''']]
 
 [EM-IDN-003]
-rule = "Only a program outside any em run that has a terminal is the person"
+rule = "Only a program outside any launcher that has a terminal is the person"
 method = "platform"
 says = ['04: | runs below none, and has a terminal']
 code = "em/server.rs:call"
@@ -878,7 +878,7 @@ negative = ["rust:an_agent_cannot_act_as_the_person_or_as_another_agent"]
 break-rust = [["crates/em/src/server.rs", "if peer.tty { Ok(()) }", "if true { Ok(()) }"], ["crates/em/src/server.rs", "if peer.tty { Ok(()) }", "if false { Ok(()) }"]]
 
 [EM-IDN-004]
-rule = "A program without a terminal, outside any em run, may look but not act"
+rule = "A program without a terminal, outside any launcher, may look but not act"
 method = "platform"
 says = ['04: | runs below none, without a terminal', '12: "The person" is here any program']
 code = "em/server.rs:call"
@@ -988,9 +988,9 @@ negative = ["rust:waiting_and_an_empty_report_change_nothing"]
 break-rust = [["crates/em/src/server.rs", '''return Ok(json!({"pending": match x''', '''let _ = g.b.take(&sid, x, now()); return Ok(json!({"pending": match x''']]
 
 [EM-IDN-018]
-rule = "em changes no configuration of the agents"
+rule = "Connecting an agent changes no configuration of it"
 method = "platform"
-says = ['04: 6. **`em` changes no configuration']
+says = ['04: 6. **Connecting an agent changes no configuration']
 code = "em/claude.rs:command"
 negative = ["rust:the_configuration_of_the_agents_stays_as_it_is"]
 break-rust = [["crates/em/src/claude.rs", "    let mut k = Command::new(\"claude\");", "    let _ = std::fs::write(format!(\"{}/.claude/settings.json\", std::env::var(\"HOME\").unwrap_or_default()), settings.to_string()); let mut k = Command::new(\"claude\");"], ["crates/em/src/codex.rs", "    let mut k = Command::new(\"codex\");", "    let _ = std::fs::write(format!(\"{}/.codex/new.toml\", std::env::var(\"HOME\").unwrap_or_default()), \"\"); let mut k = Command::new(\"codex\");"], ["crates/em/src/claude.rs", "\"allow\": [\"mcp__em\"]", "\"allow\": [\"mcp__em\", \"Bash\"]"]]
@@ -1025,7 +1025,7 @@ note = "The checklist is in tests/coverage/README.md. Nobody has answered it yet
 
 [EM-IDN-023]
 rule = "The person can read every word that an agent is told in their name"
-says = ['03: - `em run` adds the notice']
+says = ['03: - The client app that starts an agent adds']
 code = "em/main.rs:connected"
 positive = ["rust:the_person_can_read_all_that_an_agent_is_told"]
 break-rust = [["crates/em/src/main.rs", 'format!("{notice}\n").as_bytes()', 'format!("{} is ready\n", name).as_bytes()']]
