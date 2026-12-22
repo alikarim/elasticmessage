@@ -73,7 +73,8 @@ pub fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
     let thread = loop { if let Some(t) = l.ask("thread/loaded/list", json!({}))?["data"][0].as_str() { break t.to_string(); } std::thread::sleep(Duration::from_millis(200)); };
     let mut turn: Option<String> = None;
     // Codex can be followed only once the first turn is on disk, so this is repeated until it works.
-    let (mut following, mut tried) = (false, Instant::now());
+    // A last turn that was there at once is from before this launch; one that we had to wait for is of this one.
+    let (mut following, mut tried, mut waited) = (false, Instant::now(), false);
     c.call("session.ref", json!({"ref": thread}))?;
     let state = |s: &str| c.call("session.state", json!({"state": s})).map(drop);
     let (arm, armed) = mpsc::channel::<()>(); let (tell, told) = mpsc::channel::<Value>();
@@ -89,9 +90,13 @@ pub fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
             following = l.ask("thread/resume", json!({"threadId": thread, "excludeTurns": true})).is_ok();
             if following {
                 let r = l.ask("thread/turns/list", json!({"threadId": thread, "limit": 1}))?;
-                turn = Some(&r["data"][0]).filter(|t| t["status"] == "inProgress").and_then(|t| t["id"].as_str().map(Into::into));
-                state(if turn.is_some() { "working" } else { "idle" })?;
-            } else if l.ask("thread/read", json!({"threadId": thread}))?["thread"]["status"]["type"] == "idle" { state("idle")?; } // nobody has spoken to it yet; it can still be reached
+                let last = &r["data"][0]; turn = Some(last).filter(|t| t["status"] == "inProgress").and_then(|t| t["id"].as_str().map(Into::into));
+                state(if turn.is_some() { "working" } else if waited && last["status"] == "interrupted" { "blocked" } else { "idle" })?;
+            } else {
+                waited = true; let r = l.ask("thread/read", json!({"threadId": thread}))?; let r = &r["thread"];
+                // Nobody has spoken to it yet: it can be reached. Afterwards, how its turn stands is unknown until it can be followed.
+                state(if r["status"]["type"] == "idle" && r["preview"].as_str().unwrap_or("").is_empty() { "idle" } else { "working" })?;
+            }
         }
         let m = match l.later.pop_front() { Some(m) => Some(m), None => l.read()? };
         if let Some(m) = m.filter(|m| m["params"]["threadId"] == thread.as_str()) {

@@ -8,20 +8,24 @@ impl World {
         use std::os::unix::fs::PermissionsExt;
         let dir = PathBuf::from("/tmp").join(em::broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
         // The stand-in runs commands from a pipe, as the host would run hooks and tools.
-        let f = dir.join("bin/claude"); std::fs::write(&f, "#!/bin/sh\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n").unwrap();
+        let f = dir.join("bin/claude"); std::fs::write(&f, "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n").unwrap();
         std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap();
+        // Codex is two programs: its server, played by `codex_stand_in` below, and the terminal interface.
+        let f = dir.join("bin/codex"); std::fs::write(&f, format!("#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\nif [ \"$1\" = app-server ]; then CODEX_STAND_IN=\"${{3#unix://}}\" exec '{}' codex_stand_in --exact --nocapture; fi\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n", std::env::current_exe().unwrap().display())).unwrap();
+        std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap(); std::fs::create_dir_all(dir.join("person")).unwrap();
         World { dir, kids: vec![] }
     }
     fn home(&self) -> String { self.dir.join("h").display().to_string() }
     fn file(&self, n: &str) -> PathBuf { self.dir.join(n) }
     /// `script` provides the terminal that opening a session requires.
-    fn start(&mut self, name: &str, more: &[&str]) {
+    fn start(&mut self, name: &str, more: &[&str]) { self.launch("claude", name, more); self.hook(name, "start"); }
+    fn launch(&mut self, host: &str, name: &str, more: &[&str]) {
         // A pipe of its own for each start: a killed predecessor that is still ending must not read the commands of this one.
         let p = self.file(&format!("{name}.do")); let _ = std::fs::remove_file(&p); assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
         let _ = std::fs::remove_file(self.file(&format!("{name}.em")));
         let path = format!("{}:{}", self.dir.join("bin").display(), std::env::var("PATH").unwrap());
-        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", "claude", "--name", name]).args(more).env("PATH", path).env("AGENT", self.file(name)).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
-        assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start"); self.hook(name, "start");
+        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", host, "--name", name]).args(more).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env("AGENT", self.file(name)).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
+        assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start");
     }
     fn run(&self, name: &str, cmd: &str) -> String {
         let id = em::broker::new_id("r"); let out = self.file(&id);
@@ -196,4 +200,87 @@ fn call(id: impl Into<Value>, method: &str, params: Value) -> Value { json!({"v"
 #[test] fn the_notice_puts_the_person_first() {
     let mut w = World::new(); w.start("a", &[]); let t = std::fs::read_to_string(w.dir.join("h/run/a.txt")).unwrap();
     assert!(t.contains("Whatever I tell you in our conversation comes before all of this"), "{t}");
+}
+
+// ---- An agent that the person interrupted
+/// Not a test by itself: Codex's server, as far as the adapter speaks to it. Names and values are from the schema of codex-cli 0.179.0.
+/// It notes what it is asked in NAME.asked, sends what stands in NAME.says, and knows a turn only once NAME.last exists.
+#[test] fn codex_stand_in() {
+    use tungstenite::{Error, Message};
+    let Ok(p) = std::env::var("CODEX_STAND_IN") else { return }; let me = std::env::var("AGENT").unwrap(); let file = |x: &str| PathBuf::from(format!("{me}.{x}"));
+    let (s, _) = std::os::unix::net::UnixListener::bind(p).unwrap().accept().unwrap(); let mut ws = tungstenite::accept(s).unwrap(); ws.get_ref().set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+    let (mut said, mut turns) = (0, 0);
+    loop {
+        let says = std::fs::read_to_string(file("says")).unwrap_or_default(); for l in says.lines().skip(said) { ws.send(Message::text(l)).unwrap(); said += 1; }
+        let q: Value = match ws.read() { Ok(Message::Text(t)) => serde_json::from_str(&t).unwrap(), Ok(_) => continue, Err(Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue, Err(_) => return };
+        if q["id"].is_null() { continue; }
+        writeln!(std::fs::OpenOptions::new().create(true).append(true).open(file("asked")).unwrap(), "{q}").unwrap();
+        let last = std::fs::read_to_string(file("last")).ok(); let spoken = file("spoken").exists();
+        let a = match q["method"].as_str().unwrap() {
+            "thread/loaded/list" => json!({"data": ["t"]}),
+            "thread/resume" if last.is_none() => { ws.send(Message::text(json!({"id": q["id"], "error": {"code": -32600, "message": "no rollout found"}}).to_string())).unwrap(); continue; }
+            "thread/turns/list" => json!({"data": [{"id": "earlier", "items": [], "status": last.unwrap().trim()}]}),
+            "thread/read" => json!({"thread": {"id": "t", "preview": if spoken { "hello" } else { "" }, "status": {"type": "idle"}}}),
+            "turn/start" => { turns += 1; json!({"turn": {"id": format!("u{turns}"), "items": [], "status": "inProgress"}}) }
+            "turn/steer" => json!({"turnId": q["params"]["expectedTurnId"]}),
+            _ => json!({}),
+        };
+        ws.send(Message::text(json!({"id": q["id"], "result": a}).to_string())).unwrap();
+    }
+}
+impl World {
+    fn codex(&mut self, name: &str, last: Option<&str>) { if let Some(l) = last { self.is(name, "last", l); } self.launch("codex", name, &[]); }
+    fn is(&self, name: &str, what: &str, value: &str) { let f = self.file(&format!("{name}.{what}")); std::fs::write(f.with_extension("new"), value).unwrap(); std::fs::rename(f.with_extension("new"), f).unwrap(); }
+    /// The server reports a turn, as it does when the person speaks, presses Escape, or the agent is done.
+    fn turn(&self, name: &str, status: &str) {
+        let method = if status == "inProgress" { "turn/started" } else { "turn/completed" };
+        writeln!(std::fs::OpenOptions::new().create(true).append(true).open(self.file(&format!("{name}.says"))).unwrap(), "{}", json!({"method": method, "params": {"threadId": "t", "turn": {"id": "p", "items": [], "status": status}}})).unwrap();
+    }
+    fn given(&self, name: &str, text: &str) -> bool { std::fs::read_to_string(self.file(&format!("{name}.asked"))).unwrap_or_default().lines().any(|l| l.contains("\"turn/") && !l.contains("turns/list") && l.contains(text)) }
+}
+#[test] fn an_interrupted_codex_is_left_alone_until_the_person_goes_on() {
+    let mut w = World::new(); w.start("a", &[]); w.codex("b", Some("completed")); assert!(until(10, || w.agent("b") == "idle"));
+    w.turn("b", "inProgress"); assert!(until(5, || w.agent("b") == "working")); w.turn("b", "interrupted"); assert!(until(5, || w.agent("b") == "blocked"), "{}", w.agent("b"));
+    w.tool("a", "tell", json!({"to": "b", "text": "first-words"})); std::thread::sleep(Duration::from_millis(1500)); assert!(!w.given("b", "first-words"), "the person had stopped it");
+    w.turn("b", "inProgress"); assert!(until(5, || w.given("b", "first-words")), "the person goes on, so it is given");
+    w.turn("b", "completed"); assert!(until(5, || w.agent("b") == "idle")); w.tool("a", "tell", json!({"to": "b", "text": "second-words"})); assert!(until(5, || w.given("b", "second-words")), "a turn that ended by itself is not an interruption");
+}
+#[test] fn a_codex_interrupted_in_its_first_turn_is_left_alone_too() {
+    // The adapter can follow a new conversation only once its first turn is stored. The person may stop it before that.
+    let mut w = World::new(); w.start("a", &[]); w.codex("b", None); assert!(until(10, || w.agent("b") == "idle"), "nobody has spoken to it yet");
+    w.is("b", "spoken", ""); std::thread::sleep(Duration::from_millis(700)); w.tool("a", "tell", json!({"to": "b", "text": "too-early"})); std::thread::sleep(Duration::from_millis(1000)); assert!(!w.given("b", "too-early"), "it cannot know how the turn stands");
+    w.is("b", "last", "interrupted"); std::thread::sleep(Duration::from_millis(1500)); assert!(!w.given("b", "too-early"), "the person had stopped it");
+    w.turn("b", "inProgress"); assert!(until(5, || w.given("b", "too-early")));
+}
+#[test] fn a_codex_that_is_continued_is_not_taken_for_interrupted() {
+    // Whoever is killed leaves a turn marked as interrupted. That was before this launch, and the person has started it again.
+    let mut w = World::new(); w.start("a", &[]); w.codex("b", Some("interrupted")); assert!(until(10, || w.agent("b") == "idle"), "{}", w.agent("b"));
+    w.tool("a", "tell", json!({"to": "b", "text": "welcome-back"})); assert!(until(5, || w.given("b", "welcome-back")));
+}
+#[test] fn an_interrupted_claude_is_left_alone_until_the_person_goes_on() {
+    // Claude Code runs no `Stop` hook when the person interrupts it, so nothing at all is reported. The waiter of the turn before may still be there.
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.hook("b", "stop"); let out = w.file("woken");
+    std::fs::write(w.file("b.do"), format!("(echo '{{}}' | {EM} --home {} hook claude wait > {1} 2>&1; echo over >> {1}) &\n", w.home(), out.display())).unwrap(); std::thread::sleep(Duration::from_millis(400));
+    w.hook("b", "prompt"); w.tool("a", "tell", json!({"to": "b", "text": "stop-words"})); std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "", "woken although the person had stopped it");
+    assert!(w.hook("b", "stop").contains("stop-words"), "the next turn that ends by itself takes it along");
+}
+
+// ---- The person's configuration
+#[test] fn the_configuration_of_the_agents_stays_as_it_is() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    fn all(d: &std::path::Path, out: &mut Vec<(PathBuf, u32, i64, i64, Vec<u8>)>) { let mut l: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()).collect(); l.sort(); for p in l { let m = std::fs::symlink_metadata(&p).unwrap(); out.push((p.clone(), m.permissions().mode(), m.mtime(), m.mtime_nsec(), if m.is_file() { std::fs::read(&p).unwrap() } else { vec![] })); if m.is_dir() { all(&p, out); } } }
+    let mut w = World::new(); let theirs = [
+        ("person/.claude/settings.json", "{\"permissions\": {\"deny\": [\"Bash\"]}, \"hooks\": {}}\n"), ("person/.claude.json", "{ \"projects\":{} }"), ("person/.claude/.credentials.json", "{}"), ("person/.codex/config.toml", "# mine\napproval_policy = \"on-request\"\n"), ("person/.codex/auth.json", "{}"), ("person/.codex/hooks.json", "{}"), ("person/.zshrc", "\n"),
+        ("proj/.claude/settings.local.json", "{}"), ("proj/.mcp.json", "{\"mcpServers\": {}}"), ("proj/.codex/config.toml", ""), ("proj/CLAUDE.md", "# Rules\n"), ("proj/AGENTS.md", "# Rules\n")];
+    for (p, text) in theirs { let p = w.file(p); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, text).unwrap(); }
+    let look = |w: &World| { let mut l = vec![]; for d in ["person", "proj"] { all(&w.file(d), &mut l); } l }; let before = look(&w);
+    // A whole life of both: started, asked, answered, killed, continued.
+    w.start("a", &[]); w.codex("b", Some("completed")); assert!(until(10, || w.agent("b") == "idle"));
+    let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "Which port?"}))); assert!(until(5, || w.given("b", "Which port?"))); w.tool("b", "answer", json!({"id": q, "text": "80"})); assert!(w.hook("a", "stop").contains("80"));
+    w.hook("a", "permission"); unsafe { libc::kill(w.launcher("a"), libc::SIGKILL); } assert!(until(5, || w.agent("a") == "gone")); w.start("a", &["--resume"]); unsafe { libc::kill(w.launcher("b"), libc::SIGTERM); } assert!(until(8, || w.agent("b") == "gone"));
+    let after = look(&w); assert_eq!(before.len(), after.len(), "{:?}", after.iter().filter(|x| !before.iter().any(|y| y.0 == x.0)).map(|x| &x.0).collect::<Vec<_>>()); for (x, y) in before.iter().zip(&after) { assert!(x == y, "{} was changed", x.0.display()); }
+    // What it asks for is said on the command line, for this launch only, and it is no more than its own tools.
+    let args = std::fs::read_to_string(w.file("a.args")).unwrap() + &std::fs::read_to_string(w.file("b.args")).unwrap(); assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp__em\"]}").count(), 2, "{args}"); assert_eq!(args.matches("approval").count(), args.matches("mcp_servers.em.default_tools_approval_mode").count(), "{args}");
+    for x in ["dangerously", "bypass", "sandbox", "--yolo", "full-auto", "permission-mode", "trust"] { assert!(!args.contains(x), "{x}"); }
 }

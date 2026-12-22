@@ -422,9 +422,11 @@ break = [["  const d = deliveryOf(r);\n", "  const d = deliveryOf(r);\n  for (co
 [EM-DLV-029]
 rule = "An agent that the person interrupted is left alone: its adapter does not ask for text"
 says = ["12: **The adapter's part:**"]
-code = "em/claude.rs"
-gap = "test"
-note = "The broker cannot know it. There is no automatic test of an adapter with a real program yet; it was seen to hold by hand"
+code = "em/codex.rs:attend"
+positive = ["rust:a_codex_that_is_continued_is_not_taken_for_interrupted"]
+negative = ["rust:an_interrupted_codex_is_left_alone_until_the_person_goes_on", "rust:a_codex_interrupted_in_its_first_turn_is_left_alone_too", "rust:an_interrupted_claude_is_left_alone_until_the_person_goes_on"]
+break-rust = [["crates/em/src/codex.rs", "== \"interrupted\" { \"blocked\" } else { \"idle\" }); }", "== \"\" { \"blocked\" } else { \"idle\" }); }"], ["crates/em/src/codex.rs", "waited && last", "last"], ["crates/em/src/codex.rs", "waited && last[\"status\"] == \"interrupted\"", "false"], ["crates/em/src/codex.rs", " && r[\"preview\"].as_str().unwrap_or(\"\").is_empty()", ""], ["crates/em/src/claude.rs", "c.wait(true).is_some()", "c.wait(false).is_some()"]]
+note = "Tested with stand-ins for Claude Code and Codex that behave as their documentation and protocol schema say. Whether the real programs do is seen with them, not here"
 
 # ---------------------------------------------------------------- OBL
 
@@ -966,9 +968,10 @@ break-rust = [["crates/em/src/server.rs", '''return Ok(json!({"pending": match x
 [EM-IDN-018]
 rule = "em changes no configuration of the agents"
 says = ['04: 6. **`em` changes no configuration']
-code = "em/claude.rs"
-depends = "person"
-note = "Checked by comparing the settings before and after each experiment with real programs. No test repeats it"
+code = "em/claude.rs:command"
+negative = ["rust:the_configuration_of_the_agents_stays_as_it_is"]
+break-rust = [["crates/em/src/claude.rs", "    let mut k = Command::new(\"claude\");", "    let _ = std::fs::write(format!(\"{}/.claude/settings.json\", std::env::var(\"HOME\").unwrap_or_default()), settings.to_string()); let mut k = Command::new(\"claude\");"], ["crates/em/src/codex.rs", "    let mut k = Command::new(\"codex\");", "    let _ = std::fs::write(format!(\"{}/.codex/new.toml\", std::env::var(\"HOME\").unwrap_or_default()), \"\"); let mut k = Command::new(\"codex\");"], ["crates/em/src/claude.rs", "\"allow\": [\"mcp__em\"]", "\"allow\": [\"mcp__em\", \"Bash\"]"]]
+note = "What the agents write themselves is not covered: the settings are compared before and after each experiment with the real programs"
 
 [EM-IDN-019]
 rule = "A server that em started ends with its launcher"
@@ -1242,3 +1245,8 @@ id = "EM-REC-013"
 kind = "test"
 what = "The test kills the broker at random moments. Without the rule it failed only sometimes"
 done = "Another test lets the store fail at each step of a write"
+[[found]]
+id = "EM-DLV-029"
+kind = "implementation"
+what = "Whoever interrupted Codex in its first turn, before our adapter could follow the conversation, was not heard: messages were still put in"
+done = "The adapter gives nothing until it can follow, and then looks how the last turn ended"

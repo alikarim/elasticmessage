@@ -7,16 +7,16 @@ Which requirements of `em/0.2` are verified by a test. Made by [coverage.py](cov
 | Area | Requirements | Verified | Coverage | Of these by portable tests |
 |---|---|---|---|---|
 | Message format | 24 | 24 | 100 % | 22 |
-| Delivery | 29 | 28 | 96 % | 27 |
+| Delivery | 29 | 29 | 100 % | 27 |
 | Obligations | 39 | 39 | 100 % | 39 |
 | Recovery | 15 | 15 | 100 % | 12 |
-| Identity and authority | 24 | 20 | 83 % | 6 |
+| Identity and authority | 24 | 21 | 87 % | 6 |
 | Compatibility | 9 | 9 | 100 % | 4 |
 | Reading | 8 | 8 | 100 % | 6 |
-| **All** | 148 | 143 | 96 % | 116 |
+| **All** | 148 | 145 | 97 % | 116 |
 
 - Portable tests are [traces](../behaviour/README.md) and [messages](../messages/README.md): any implementation can run them. The others need our own programs, because they concern processes, files or the socket.
-- Rules were broken in 382 ways. All of them were noticed.
+- Rules were broken in 390 ways. All of them were noticed.
 - 257 lines of the pages were compared with this list: 243 belong to a requirement, 14 set no rule. None is missing.
 - 4 requirements are not in force yet and are not counted.
 
@@ -26,8 +26,6 @@ Which requirements of `em/0.2` are verified by a test. Made by [coverage.py](cov
 
 | Requirement | Status | Why |
 |---|---|---|
-| [EM-DLV-029](#delivery) An agent that the person interrupted is left alone: its adapter does not ask for text | Not tested | The broker cannot know it. There is no automatic test of an adapter with a real program yet; it was seen to hold by hand |
-| [EM-IDN-018](#identity-and-authority) em changes no configuration of the agents | Judged by reading | Checked by comparing the settings before and after each experiment with real programs. No test repeats it |
 | [EM-IDN-020](#identity-and-authority) A message does not vouch for itself, and a refusal stands | Depends on the model | The broker never adds such words (EM-IDN-013). Whether a receiver believes the words of a peer is up to its model |
 | [EM-IDN-021](#identity-and-authority) A question is answered without changing anything | Depends on the model | Measured with real agents: 0 of 8 changed something (specs/11, N3). The broker cannot tell |
 | [EM-IDN-022](#identity-and-authority) The text of an error says what to do next | Judged by reading | Whether a sentence helps is a judgement. The error names are tested |
@@ -54,6 +52,7 @@ For each requirement without a test, the question was what is missing: a test, a
 | EM-MSG-013 | the pages | Nothing was said about half of a surrogate pair, which has no canonical form | It is refused |
 | EM-DLV-001 | a test | The test for many claims at one moment confirmed each at once, so that two were hardly ever open together. It passed also without the rule | All claims stay open until everybody has asked |
 | EM-REC-013 | a test | The test kills the broker at random moments. Without the rule it failed only sometimes | Another test lets the store fail at each step of a write |
+| EM-DLV-029 | a program | Whoever interrupted Codex in its first turn, before our adapter could follow the conversation, was not heard: messages were still put in | The adapter gives nothing until it can follow, and then looks how the last turn ended |
 
 ## Message format
 
@@ -116,7 +115,7 @@ For each requirement without a test, the question was what is missing: a test, a
 | **EM-DLV-026**<br>Verified | A failed delivery and the escalation it causes are one notice | [Notices](../../specs/12-broker.md#notices)<br>[em/broker.rs:take](../../crates/em/src/broker.rs#L352) | **negative:** [attempts-used-up](../behaviour/vectors/attempts-used-up.jsonl) |
 | **EM-DLV-027**<br>Verified | A notice is delivered like a message. If it fails, nobody is told | [Notices](../../specs/12-broker.md#notices)<br>[em/broker.rs:notify](../../crates/em/src/broker.rs#L230) | **positive:** [order-with-notices](../behaviour/vectors/order-with-notices.jsonl)<br>**negative:** [a-notice-that-fails](../behaviour/vectors/a-notice-that-fails.jsonl) |
 | **EM-DLV-028**<br>Verified | A notice is not withdrawn when its request closes | [Notices](../../specs/12-broker.md#notices)<br>[em/broker.rs:set](../../crates/em/src/broker.rs#L134) | **positive:** [expiry](../behaviour/vectors/expiry.jsonl), [closed-after-a-retry](../behaviour/vectors/closed-after-a-retry.jsonl) |
-| **EM-DLV-029**<br>Not tested | An agent that the person interrupted is left alone: its adapter does not ask for text | [Left to each broker](../../specs/12-broker.md#left-to-each-broker)<br>[em/claude.rs](../../crates/em/src/claude.rs) | none |
+| **EM-DLV-029**<br>Verified | An agent that the person interrupted is left alone: its adapter does not ask for text | [Left to each broker](../../specs/12-broker.md#left-to-each-broker)<br>[em/codex.rs:attend](../../crates/em/src/codex.rs#L71) | **positive:** [a_codex_that_is_continued_is_not_taken_for_interrupted](../../crates/em/tests/processes.rs)<br>**negative:** [an_interrupted_codex_is_left_alone_until_the_person_goes_on](../../crates/em/tests/processes.rs), [a_codex_interrupted_in_its_first_turn_is_left_alone_too](../../crates/em/tests/processes.rs), [an_interrupted_claude_is_left_alone_until_the_person_goes_on](../../crates/em/tests/processes.rs) |
 
 ## Obligations
 
@@ -203,7 +202,7 @@ For each requirement without a test, the question was what is missing: a test, a
 | **EM-IDN-015**<br>Verified | The store's folder is open to its owner only (0700), its files too (0600) | [Data](../../specs/04-security.md#data)<br>[em/server.rs:serve](../../crates/em/src/server.rs#L13) | **negative:** [the_store_is_open_to_its_owner_only](../../crates/em/tests/processes.rs) |
 | **EM-IDN-016**<br>Verified | An agent sees the agents of its own project and its own requests | [Methods](../../specs/02-protocol.md#methods)<br>[em/broker.rs:requests](../../crates/em/src/broker.rs#L509) | **negative:** [an_agent_sees_its_own_project_and_its_own_requests](../../crates/em/tests/broker.rs) |
 | **EM-IDN-017**<br>Verified | delivery.wait is a signal only: it carries no peer text and changes nothing | [Methods](../../specs/02-protocol.md#methods)<br>[Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[em/server.rs:call](../../crates/em/src/server.rs#L52) | **negative:** [waiting_and_an_empty_report_change_nothing](../../crates/em/tests/processes.rs) |
-| **EM-IDN-018**<br>Judged by reading | em changes no configuration of the agents | [Rules](../../specs/04-security.md#rules)<br>[em/claude.rs](../../crates/em/src/claude.rs) | none |
+| **EM-IDN-018**<br>Verified | em changes no configuration of the agents | [Rules](../../specs/04-security.md#rules)<br>[em/claude.rs:command](../../crates/em/src/claude.rs#L6) | **negative:** [the_configuration_of_the_agents_stays_as_it_is](../../crates/em/tests/processes.rs) |
 | **EM-IDN-019**<br>Verified | A server that em started ends with its launcher | [Rules](../../specs/04-security.md#rules)<br>[em/codex.rs:guard](../../crates/em/src/codex.rs#L13) | **recovery:** [the_guard_ends_a_server_that_ignores_being_asked](../../crates/em/tests/processes.rs) |
 | **EM-IDN-020**<br>Depends on the model | A message does not vouch for itself, and a refusal stands | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first) | none |
 | **EM-IDN-021**<br>Depends on the model | A question is answered without changing anything | [Kinds](../../specs/02-protocol.md#kinds)<br>[Rules](../../specs/04-security.md#rules) | none |

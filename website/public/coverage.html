@@ -39,8 +39,8 @@
 <tr>
 <td>Delivery</td>
 <td>29</td>
-<td>28</td>
-<td>96 %</td>
+<td>29</td>
+<td>100 %</td>
 <td>27</td>
 </tr>
 <tr>
@@ -60,8 +60,8 @@
 <tr>
 <td>Identity and authority</td>
 <td>24</td>
-<td>20</td>
-<td>83 %</td>
+<td>21</td>
+<td>87 %</td>
 <td>6</td>
 </tr>
 <tr>
@@ -81,14 +81,14 @@
 <tr>
 <td><strong>All</strong></td>
 <td>148</td>
-<td>143</td>
-<td>96 %</td>
+<td>145</td>
+<td>97 %</td>
 <td>116</td>
 </tr>
 </tbody></table>
 <ul>
 <li>Portable tests are <a href="traces.html">traces</a> and <a href="messages.html">messages</a>: any implementation can run them. The others need our own programs, because they concern processes, files or the socket.</li>
-<li>Rules were broken in 382 ways. All of them were noticed.</li>
+<li>Rules were broken in 390 ways. All of them were noticed.</li>
 <li>257 lines of the pages were compared with this list: 243 belong to a requirement, 14 set no rule. None is missing.</li>
 <li>4 requirements are not in force yet and are not counted.</li>
 </ul>
@@ -103,16 +103,6 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><a href="#delivery">EM-DLV-029</a> An agent that the person interrupted is left alone: its adapter does not ask for text</td>
-<td>Not tested</td>
-<td>The broker cannot know it. There is no automatic test of an adapter with a real program yet; it was seen to hold by hand</td>
-</tr>
-<tr>
-<td><a href="#identity-and-authority">EM-IDN-018</a> em changes no configuration of the agents</td>
-<td>Judged by reading</td>
-<td>Checked by comparing the settings before and after each experiment with real programs. No test repeats it</td>
-</tr>
-<tr>
 <td><a href="#identity-and-authority">EM-IDN-020</a> A message does not vouch for itself, and a refusal stands</td>
 <td>Depends on the model</td>
 <td>The broker never adds such words (EM-IDN-013). Whether a receiver believes the words of a peer is up to its model</td>
@@ -230,6 +220,12 @@
 <td>a test</td>
 <td>The test kills the broker at random moments. Without the rule it failed only sometimes</td>
 <td>Another test lets the store fail at each step of a write</td>
+</tr>
+<tr>
+<td>EM-DLV-029</td>
+<td>a program</td>
+<td>Whoever interrupted Codex in its first turn, before our adapter could follow the conversation, was not heard: messages were still put in</td>
+<td>The adapter gives nothing until it can follow, and then looks how the last turn ended</td>
 </tr>
 </tbody></table>
 <h2 id="message-format">Message format</h2>
@@ -566,10 +562,10 @@
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/expiry.jsonl">expiry</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/vectors/closed-after-a-retry.jsonl">closed-after-a-retry</a></td>
 </tr>
 <tr>
-<td><strong>EM-DLV-029</strong><br>Not tested</td>
+<td><strong>EM-DLV-029</strong><br>Verified</td>
 <td>An agent that the person interrupted is left alone: its adapter does not ask for text</td>
-<td><a href="broker.html#left-to-each-broker">Left to each broker</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/claude.rs">em/claude.rs</a></td>
-<td>none</td>
+<td><a href="broker.html#left-to-each-broker">Left to each broker</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/codex.rs#L71">em/codex.rs:attend</a></td>
+<td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_codex_that_is_continued_is_not_taken_for_interrupted</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_interrupted_codex_is_left_alone_until_the_person_goes_on</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_codex_interrupted_in_its_first_turn_is_left_alone_too</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_interrupted_claude_is_left_alone_until_the_person_goes_on</a></td>
 </tr>
 </tbody></table>
 <h2 id="obligations">Obligations</h2>
@@ -1031,10 +1027,10 @@
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">waiting_and_an_empty_report_change_nothing</a></td>
 </tr>
 <tr>
-<td><strong>EM-IDN-018</strong><br>Judged by reading</td>
+<td><strong>EM-IDN-018</strong><br>Verified</td>
 <td>em changes no configuration of the agents</td>
-<td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/claude.rs">em/claude.rs</a></td>
-<td>none</td>
+<td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/claude.rs#L6">em/claude.rs:command</a></td>
+<td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_configuration_of_the_agents_stays_as_it_is</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-019</strong><br>Verified</td>
