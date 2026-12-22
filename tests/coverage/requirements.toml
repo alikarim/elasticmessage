@@ -985,7 +985,7 @@ rule = "delivery.wait is a signal only: it carries no peer text and changes noth
 says = ['02: | `delivery.wait` | adapter', "03: - Where a host shows our text"]
 code = "broker/server.rs:call"
 negative = ["rust:waiting_and_an_empty_report_change_nothing"]
-break-rust = [["crates/broker/src/server.rs", '''return Ok(json!({"pending": match x''', '''let _ = g.b.take(&sid, x, now()); return Ok(json!({"pending": match x''']]
+break-rust = [["crates/broker/src/server.rs", '''return Ok(json!({"pending": match x''', '''let _ = g.b.take(&sid, x, now); return Ok(json!({"pending": match x''']]
 
 [EM-IDN-018]
 rule = "Connecting an agent changes no configuration of it"
