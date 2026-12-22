@@ -1,5 +1,6 @@
-# Built or generated: `cargo run -p em-conform` writes report/ again
+# Built or generated: `cargo run -p em-interop` writes report/ again
 /target
+/conformance.json
 /report
 __pycache__/
 .DS_Store

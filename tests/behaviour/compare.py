@@ -1,9 +1,7 @@
-"""Puts the same questions to two brokers, or to one broker and the recorded answers.
+"""Puts the same generated questions to two brokers. For the recorded ones see ../conform.
 
 usage: compare.py random DRIVER_A DRIVER_B [FIRST_SEED LAST_SEED] [--names]   disagreements, each shortened as far as it goes. With
                                                               --names also refusals that only differ in the error; several may be right
-       compare.py vectors DRIVER                                     against vectors/*.jsonl
-       compare.py messages DRIVER                                    against ../messages/cases.jsonl, for whoever only reads messages
        compare.py record DRIVER FILE...                              writes the answers of DRIVER into vectors. Only after a person agreed with them
 
 A driver is a command, such as "node reference/broker.mjs". See README.md."""
@@ -96,18 +94,5 @@ def main():
     if mode == "record":
         for f in map(pathlib.Path, sys.argv[3:]): L = [json.loads(l) for l in f.read_text().splitlines()]; t = [l["ask"] for l in L if "ask" in l]; a = iter(ask(sys.argv[2], t)); f.write_text("".join(json.dumps(l | {"answer": next(a)} if "ask" in l else l) + "\n" for l in L))
         return
-    bad = n = 0; rules, broken = set(), set()
-    def result(what): print(f"{n} {what}, {bad} failed. {len(rules - broken)} of {len(rules)} requirements that they test are kept" + (f"; not kept: {', '.join(sorted(broken))}" if broken else "")); sys.exit(bool(bad))
-    if mode == "messages":
-        L = [json.loads(l) for l in (HERE.parent / "messages/cases.jsonl").read_text().split("\n") if l]; n = len(L)
-        p = subprocess.run(shlex.split(sys.argv[2]), input="".join(l["message"] + "\n" for l in L), capture_output=True, text=True, timeout=60); got = [json.loads(l) for l in p.stdout.split("\n") if l]; got += [{"crashed": p.stderr[-300:]}] * (n - len(got))
-        for l, g in zip(L, got):
-            rules |= set(l["rules"])
-            if g != l["answer"]: bad += 1; broken |= set(l["rules"]); print(f"{l['case']} ({', '.join(l['rules'])}): expected {json.dumps(l['answer'])}, got {json.dumps(g)}")
-        result("messages")
-    for f in sorted((HERE / "vectors").glob("*.jsonl")):
-        L = [json.loads(l) for l in f.read_text().splitlines()]; steps = [l for l in L if "ask" in l]; n += 1; rules |= set(L[0]["rules"])
-        for l, got in zip(steps, ask(sys.argv[2], [l["ask"] for l in steps])):
-            if got != l["answer"]: bad += 1; broken |= set(L[0]["rules"]); print(f"{f.stem} ({', '.join(L[0]['rules'])}): {show(l['ask'])}\n   expected {json.dumps(l['answer'])}\n   got      {json.dumps(got)}"); break
-    result("traces")
+    sys.exit(__doc__)
 if __name__ == "__main__": main()

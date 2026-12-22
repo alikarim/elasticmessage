@@ -8,6 +8,6 @@ use std::{path::Path, process::Command};
     let mut build = Command::new(env!("CARGO")); build.args(["build", "-q", "--offline", "-p", "em", "--example", "trace"]).current_dir(&root);
     if !cfg!(debug_assertions) { build.arg("--release"); }
     assert!(build.status().unwrap().success());
-    let o = Command::new("python3").args(["-B", "tests/behaviour/compare.py", "vectors"]).arg(&driver).current_dir(&root).output().unwrap();
+    let o = Command::new("python3").args(["-B", "tests/conform", "--strict", "--report", "/dev/null", "--driver"]).arg(&driver).current_dir(&root).output().unwrap();
     assert!(o.status.success(), "{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
 }

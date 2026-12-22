@@ -16,7 +16,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="current">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="">Conformance coverage</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementing Elastic Message</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="current">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementing Elastic Message</h1>
 <p>Elastic Message belongs to no editor, model or vendor. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.</p>
 <h2 id="choose-what-you-build">Choose what you build</h2>
 <table>
@@ -94,22 +94,20 @@ b → broker   message.send   kind reply, reply_to msg_1, text &quot;Yes, it ret
 <p>More of the second kind: <a href="broker.html#left-to-each-broker">left to each broker</a>.</p>
 <h2 id="test-what-you-built">Test what you built</h2>
 <p>Every requirement has an identifier, such as <code>EM-DLV-004</code>. <a href="coverage.html">The coverage report</a> lists them with their tests and says which are not tested. The tests name the requirements that your program does not keep.</p>
-<p><strong>A reader of messages</strong> gets a message per line and prints its hash or that it refuses it:</p>
-<pre><code>python3 tests/behaviour/compare.py messages &quot;your reader&quot;
+<p><a href="conform.html">One file</a> asks all recorded questions. It needs Python 3 and nothing else:</p>
+<pre><code>python3 em-conform --driver &quot;./my-broker&quot; --reader &quot;./my-reader&quot;
 </code></pre>
-<p><strong>A broker:</strong> write a small <a href="traces.html">driver</a>: it reads a call per line and prints your broker&#39;s answer. Then, with Python 3:</p>
-<pre><code>python3 tests/behaviour/compare.py vectors &quot;your driver&quot;
-</code></pre>
-<p>These are recorded exchanges. Differences are printed. To find what they do not cover, compare with our broker on generated exchanges:</p>
+<p>A <a href="traces.html">driver</a> is a small program around your broker: it reads a call per line and prints the answer. A <a href="messages.html">reader</a> reads a message per line and prints its hash. You need only the one that fits what you built.</p>
+<p>To find what the recorded questions do not cover, compare with our broker on generated ones, in this repository:</p>
 <pre><code>cargo build --release -p em --example trace
 python3 tests/behaviour/compare.py random target/release/examples/trace &quot;your driver&quot; 0 300
 </code></pre>
 <p><strong>If our broker contradicts these pages, the pages are right</strong> and we want to hear of it. A second broker, written from these pages alone, found <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">eleven such defects</a>.</p>
 <h2 id="say-what-you-support">Say what you support</h2>
 <blockquote>
-<p>Implements <code>em/0.2</code> as a broker. Passes the traces and the messages of 2026-12-21.</p>
+<p>Implements <code>em/0.2</code> as a broker. Suite <code>0123456789ab</code>: nothing failed, 6 of 7 areas partial.</p>
 </blockquote>
-<p>Name the <a href="versions.html">version</a>, what you built, and what you tested. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.</p>
+<p>Name the <a href="versions.html">version</a>, what you built, and the suite that <code>em-conform</code> prints. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.</p>
 <h2 id="not-ready-yet">Not ready yet</h2>
 <p>Agents on different machines: <a href="security.html#who-is-calling">who is calling</a> is answered by the operating system, which works on one machine only. HTTP and WebSocket: the same reason. Do not open a broker to a network with this version.</p>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>

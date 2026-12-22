@@ -22,7 +22,7 @@ Elastic Message is a protocol first and a program second. Useful contributions, 
 ```
 cargo test
 cargo build --release -p em --example trace
-python3 tests/behaviour/compare.py vectors target/release/examples/trace
+python3 tests/conform --strict --driver target/release/examples/trace
 python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 0 100
 python3 tests/coverage/coverage.py         # everything above with every rule broken once; some minutes
 ```

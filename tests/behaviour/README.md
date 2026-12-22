@@ -6,7 +6,7 @@ A **driver** is a program around a broker. It reads one JSON object per line and
 
 ## Vectors
 
-`vectors/` holds one trace per file. The first line says what it is about and which [requirements](../coverage/requirements.toml) it tests; each other line is a question and its answer. `python3 compare.py vectors DRIVER` asks your broker and names the requirements that it does not keep.
+`vectors/` holds one trace per file. The first line says what it is about and which [requirements](../coverage/requirements.toml) it tests; each other line is a question and its answer. [`em-conform --driver DRIVER`](../conform/README.md) asks your broker and names the requirements that it does not keep.
 
 ## Every line
 

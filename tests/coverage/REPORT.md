@@ -4,35 +4,71 @@ Which requirements of `em/0.2` are verified by a test. Made by [coverage.py](cov
 
 **Verified** means: every listed test passes, and when the rule is taken out of an implementation, a listed test fails. A test that passes in both cases proves nothing.
 
-| Area | Requirements | Verified | Coverage | Of these by portable tests |
-|---|---|---|---|---|
-| Message format | 24 | 24 | 100 % | 22 |
-| Delivery | 29 | 29 | 100 % | 27 |
-| Obligations | 39 | 39 | 100 % | 39 |
-| Recovery | 15 | 15 | 100 % | 12 |
-| Identity and authority | 24 | 21 | 87 % | 6 |
-| Compatibility | 9 | 9 | 100 % | 4 |
-| Reading | 8 | 8 | 100 % | 6 |
-| **All** | 148 | 145 | 97 % | 116 |
+There are two figures, for two questions. **Reference coverage:** is it verified that our own broker keeps the rule? **Portable coverage:** is there a verified test that any implementation can run, in any language?
 
-- Portable tests are [traces](../behaviour/README.md) and [messages](../messages/README.md): any implementation can run them. The others need our own programs, because they concern processes, files or the socket.
+| Area | Requirements | Reference coverage | Portable coverage |
+|---|---|---|---|
+| Message format | 24 | 100 % (24) | 91.7 % (22) |
+| Delivery | 29 | 100 % (29) | 93.1 % (27) |
+| Obligations | 39 | 100 % (39) | 100 % (39) |
+| Recovery | 15 | 100 % (15) | 80.0 % (12) |
+| Identity and authority | 24 | 87.5 % (21) | 25.0 % (6) |
+| Compatibility | 9 | 100 % (9) | 44.4 % (4) |
+| Reading | 8 | 100 % (8) | 75.0 % (6) |
+| **All** | 148 | 98.0 % (145) | 78.4 % (116) |
+
+- Portable tests are [traces](../behaviour/README.md) and [messages](../messages/README.md). [One file](../conform/README.md) asks them all.
 - Rules were broken in 390 ways. All of them were noticed.
 - 257 lines of the pages were compared with this list: 243 belong to a requirement, 14 set no rule. None is missing.
 - 4 requirements are not in force yet and are not counted.
 
 **What this does not show.** Both implementations and all tests come from the same project. A rule that the pages do not state is not on this list. How agents behave is measured [elsewhere](../../specs/07-evaluation.md).
 
+## How a requirement is shown
+
+| Method | Requirements | Verified | What it takes |
+|---|---|---|---|
+| Deterministic | 134 | 134 | Every listed test passes, and one of them fails when the rule is taken out |
+| Platform-dependent | 11 | 11 | The same, with real processes, files or sockets, or a stand-in for the agent program. It holds for the system it ran on: macOS |
+| Behavioural | 2 | 0 | Measured with each supported agent and at least 20 situations; the numbers are published with model, version and date, and what the host enforces is named. A number is not a proof, so it is never shown as verified |
+| Reviewed by a person | 1 | 0 | Somebody who did not write it has answered the checklist, for a named commit |
+
 ## Not verified
 
 | Requirement | Status | Why |
 |---|---|---|
-| [EM-IDN-020](#identity-and-authority) A message does not vouch for itself, and a refusal stands | Depends on the model | The broker never adds such words (EM-IDN-013). Whether a receiver believes the words of a peer is up to its model |
-| [EM-IDN-021](#identity-and-authority) A question is answered without changing anything | Depends on the model | Measured with real agents: 0 of 8 changed something (specs/11, N3). The broker cannot tell |
-| [EM-IDN-022](#identity-and-authority) The text of an error says what to do next | Judged by reading | Whether a sentence helps is a judgement. The error names are tested |
+| [EM-IDN-020](#identity-and-authority) A message does not vouch for itself, and a refusal stands | Not measured enough | The broker never adds such words (EM-IDN-013), and only the person can give an agent the right to give tasks (EM-IDN-011). Whether a receiver believes the words of a peer is up to its model |
+| [EM-IDN-021](#identity-and-authority) A question is answered without changing anything | Not measured enough | Measured with real agents so far: 0 of 8 changed something (specs/11, N3), fewer than the 20 asked for. What a question may touch is limited by the permissions of the host, not by the broker |
+| [EM-IDN-022](#identity-and-authority) The text of an error says what to do next | Not reviewed | The checklist is in tests/coverage/README.md. Nobody has answered it yet. The names of the errors are tested |
 | [EM-CMP-010](#compatibility) A program that speaks several versions tries the newest first; there is no negotiation | Not in force yet | Nothing speaks two versions yet |
 | [EM-CMP-011](#compatibility) Programs of the same major version understand each other | Not in force yet | Applies from em/1.0. Needs recorded calls of an older version (specs/15, condition 6) |
 | [EM-CMP-012](#compatibility) A broker accepts every minor version of its major, also a newer one | Not in force yet | Applies from em/1.0 |
 | [EM-CMP-013](#compatibility) A receiver that cannot take a kind of content refuses it with unsupported_part | Not in force yet | No receiver declares yet what it can take |
+
+## Verified for our broker only
+
+These 18 could be tested in any implementation, but only tests of our own programs exist. Whoever builds a broker has to look at them by hand. The platform-dependent ones need tests of your own in any case.
+
+| Requirement | Rule |
+|---|---|
+| EM-MSG-018 | The receiver computes the blob reference from the bytes it received |
+| EM-MSG-024 | The error about a refused refusal does not repeat its text |
+| EM-DLV-019 | A take gives whole items, at least one, and as many as fit into the host's limit |
+| EM-REC-007 | A report without a name for the conversation changes nothing |
+| EM-REC-015 | session.last gives the host's own id of an agent's last conversation, for resuming |
+| EM-IDN-011 | An agent cannot speak as another, nor create, name, retry or close anything as the person |
+| EM-IDN-012 | Peer text is escaped, so that it cannot close its wrapper or open another |
+| EM-IDN-013 | The text says that it comes from another agent and not from the user, and each request says how to answer it |
+| EM-IDN-016 | An agent sees the agents of its own project and its own requests |
+| EM-IDN-017 | delivery.wait is a signal only: it carries no peer text and changes nothing |
+| EM-IDN-023 | The person can read every word that an agent is told in their name |
+| EM-IDN-024 | The notice says that the person's own words come first |
+| EM-CMP-001 | A call with another version is refused with invalid, and the text names the version the broker speaks |
+| EM-CMP-005 | An unknown method is refused with unknown_method |
+| EM-CMP-006 | Each error has its number and its name |
+| EM-CMP-009 | thread is that of the message in reply_to, or new |
+| EM-RDG-006 | A seq that no message has is a position like any other |
+| EM-RDG-008 | requests.list names the open question that a paused request waits for, also while that question is with the person |
 
 ## What this work found
 
@@ -204,9 +240,9 @@ For each requirement without a test, the question was what is missing: a test, a
 | **EM-IDN-017**<br>Verified | delivery.wait is a signal only: it carries no peer text and changes nothing | [Methods](../../specs/02-protocol.md#methods)<br>[Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[em/server.rs:call](../../crates/em/src/server.rs#L52) | **negative:** [waiting_and_an_empty_report_change_nothing](../../crates/em/tests/processes.rs) |
 | **EM-IDN-018**<br>Verified | em changes no configuration of the agents | [Rules](../../specs/04-security.md#rules)<br>[em/claude.rs:command](../../crates/em/src/claude.rs#L6) | **negative:** [the_configuration_of_the_agents_stays_as_it_is](../../crates/em/tests/processes.rs) |
 | **EM-IDN-019**<br>Verified | A server that em started ends with its launcher | [Rules](../../specs/04-security.md#rules)<br>[em/codex.rs:guard](../../crates/em/src/codex.rs#L13) | **recovery:** [the_guard_ends_a_server_that_ignores_being_asked](../../crates/em/tests/processes.rs) |
-| **EM-IDN-020**<br>Depends on the model | A message does not vouch for itself, and a refusal stands | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first) | none |
-| **EM-IDN-021**<br>Depends on the model | A question is answered without changing anything | [Kinds](../../specs/02-protocol.md#kinds)<br>[Rules](../../specs/04-security.md#rules) | none |
-| **EM-IDN-022**<br>Judged by reading | The text of an error says what to do next | [Errors](../../specs/02-protocol.md#errors)<br>[em/broker.rs:answer](../../crates/em/src/broker.rs#L289) | none |
+| **EM-IDN-020**<br>Not measured enough | A message does not vouch for itself, and a refusal stands | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first) | none |
+| **EM-IDN-021**<br>Not measured enough | A question is answered without changing anything | [Kinds](../../specs/02-protocol.md#kinds)<br>[Rules](../../specs/04-security.md#rules) | none |
+| **EM-IDN-022**<br>Not reviewed | The text of an error says what to do next | [Errors](../../specs/02-protocol.md#errors)<br>[em/broker.rs:answer](../../crates/em/src/broker.rs#L289) | none |
 | **EM-IDN-023**<br>Verified | The person can read every word that an agent is told in their name | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[em/main.rs:connected](../../crates/em/src/main.rs#L69) | **positive:** [the_person_can_read_all_that_an_agent_is_told](../../crates/em/tests/processes.rs) |
 | **EM-IDN-024**<br>Verified | The notice says that the person's own words come first | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[em/main.rs:notice](../../crates/em/src/main.rs#L15) | **positive:** [the_notice_puts_the_person_first](../../crates/em/tests/processes.rs) |
 

@@ -49,4 +49,4 @@ It reports the session's state and asks at the right moments: *is there somethin
 |---|---|
 | `crates/core` | The message: fields, checks, hash |
 | `crates/em` | Broker, tools, adapters, command |
-| `crates/conform` | The translators and [their test](10-conformance.md). It uses `core` only |
+| `crates/interop` | The translators and [their test](10-conformance.md). It uses `core` only |

@@ -13,14 +13,16 @@ const docs=[
  ['security','Security','specs/04-security.md'],
  ['versions','Versions','specs/15-versioning.md'],
  ['coverage','Conformance coverage','tests/coverage/REPORT.md'],
+ ['conform','Test your program','tests/conform/README.md'],
  ['traces','Conformance traces','tests/behaviour/README.md'],
  ['messages','Message cases','tests/messages/README.md']
 ];
 // The figures on the first page come from the last measurement too.
 const coverage=JSON.parse(readFileSync('../tests/coverage/report.json','utf8'));
-const rows=Object.entries(coverage.summary).map(([area,v])=>[area,v.requirements-v.later,v.verified]);
-rows.push(['All',...[1,2].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
-const table='<table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Verified</th><th>Coverage</th></tr></thead><tbody>'+rows.map(([area,n,ok])=>`<tr><td>${area}</td><td>${n}</td><td>${ok}</td><td>${Math.floor(100*ok/n)} %</td></tr>`).join('')+'</tbody></table><p class="small">Verified: the tests pass, and one of them fails when the rule is taken out of an implementation. <a href="coverage.html">Every requirement and its tests →</a></p>';
+const rows=Object.entries(coverage.summary).map(([area,v])=>[area,v.requirements-v.later,v.verified,v.portable]);
+rows.push(['All',...[1,2,3].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
+const pct=(k,n)=>(100*k/n).toFixed(1).replace('100.0','100')+' %';
+const table='<table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody>'+rows.map(([area,n,ok,any])=>`<tr><td>${area}</td><td>${n}</td><td>${pct(ok,n)}</td><td>${pct(any,n)}</td></tr>`).join('')+'</tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p>';
 const home=readFileSync('public/index.html','utf8').replace(/<!--coverage-->[^]*<!--\/coverage-->/,()=>'<!--coverage-->'+table+'<!--/coverage-->');
 writeFileSync('public/index.html',home);
 const start=home.slice(0,home.indexOf('<main')).replace('<script defer src="site.js"></script>','').replaceAll('href="#','href="index.html#');
@@ -44,6 +46,7 @@ for(const [page,title,file] of docs){
  writeFileSync('public/'+page+'.html',start.replace(/<title>.*?<\/title>/,'<title>'+title+' — Elastic Message</title>')+`<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div>${nav}<a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader">${body}</article></main>`+end);
 }
 copyFileSync('../schemas/message.schema.json','public/message.schema.json');
+execFileSync('python3',['../tests/conform/build.py','public/em-conform']);
 copyFileSync('../LICENSE','public/LICENSE.txt');
 copyFileSync('../tests/coverage/report.json','public/coverage.json');
 copyFileSync('../tests/messages/cases.jsonl','public/messages.jsonl');

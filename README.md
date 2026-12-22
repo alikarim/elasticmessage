@@ -24,7 +24,7 @@ Then tell one of them, for example: *ask `b` whether the parser accepts empty in
 python3 tests/coverage/coverage.py  # every requirement: its tests pass, and fail without the rule
 cargo test                       # broker rules, real processes and kills, 13 protocols
 tests/brokers.sh up              # NATS, RabbitMQ and Kafka in Docker
-EM_BROKERS=1 cargo run -p em-conform     # all 16 protocols
+EM_BROKERS=1 cargo run -p em-interop     # all 16 protocols
 tests/brokers.sh down
 node tests/verify/hashes.mjs     # recompute the hashes without the Rust code
 EM_SEEDS=1500 cargo test --release -p em --test simulation         # more random worlds
@@ -32,7 +32,7 @@ python3 tests/behaviour/compare.py random target/release/examples/trace "node te
 cargo run --release -p em --example load -- 1000 1000000           # speed against history
 ```
 
-`cargo run -p em-conform -- 200 7` uses 200 random messages with seed 7. Results go to `report/`. The live measurements use your own quota: `native.py`, `effects.py`, `situations.py`, `coding.py`, `privacy.py` and `long/run.py` in `probes/`.
+`cargo run -p em-interop -- 200 7` uses 200 random messages with seed 7. Results go to `report/`. The live measurements use your own quota: `native.py`, `effects.py`, `situations.py`, `coding.py`, `privacy.py` and `long/run.py` in `probes/`.
 
 ## Read in this order
 
@@ -54,6 +54,7 @@ cargo run --release -p em --example load -- 1000 1000000           # speed again
 | [specs/13-view.md](specs/13-view.md) | What does a person see? |
 | [specs/14-implementing.md](specs/14-implementing.md) | How do I build my own? |
 | [specs/15-versioning.md](specs/15-versioning.md) | Which versions understand each other? |
+| [tests/conform/](tests/conform/README.md) | Does my implementation keep the rules? |
 | [tests/coverage/REPORT.md](tests/coverage/REPORT.md) | Which requirements are verified by a test, and which are not? |
 | [specs/protocols/](specs/protocols/README.md) | What do 20 known protocols do, and how do they translate? |
 | [specs/adapters/](specs/adapters/README.md) | How is each agent reached? |

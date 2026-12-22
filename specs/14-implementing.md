@@ -49,19 +49,15 @@ More of the second kind: [left to each broker](12-broker.md#left-to-each-broker)
 
 Every requirement has an identifier, such as `EM-DLV-004`. [The coverage report](../tests/coverage/REPORT.md) lists them with their tests and says which are not tested. The tests name the requirements that your program does not keep.
 
-**A reader of messages** gets a message per line and prints its hash or that it refuses it:
+[One file](../tests/conform/README.md) asks all recorded questions. It needs Python 3 and nothing else:
 
 ```
-python3 tests/behaviour/compare.py messages "your reader"
+python3 em-conform --driver "./my-broker" --reader "./my-reader"
 ```
 
-**A broker:** write a small [driver](../tests/behaviour/README.md): it reads a call per line and prints your broker's answer. Then, with Python 3:
+A [driver](../tests/behaviour/README.md) is a small program around your broker: it reads a call per line and prints the answer. A [reader](../tests/messages/README.md) reads a message per line and prints its hash. You need only the one that fits what you built.
 
-```
-python3 tests/behaviour/compare.py vectors "your driver"
-```
-
-These are recorded exchanges. Differences are printed. To find what they do not cover, compare with our broker on generated exchanges:
+To find what the recorded questions do not cover, compare with our broker on generated ones, in this repository:
 
 ```
 cargo build --release -p em --example trace
@@ -72,9 +68,9 @@ python3 tests/behaviour/compare.py random target/release/examples/trace "your dr
 
 ## Say what you support
 
-> Implements `em/0.2` as a broker. Passes the traces and the messages of 2026-12-21.
+> Implements `em/0.2` as a broker. Suite `0123456789ab`: nothing failed, 6 of 7 areas partial.
 
-Name the [version](15-versioning.md), what you built, and what you tested. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.
+Name the [version](15-versioning.md), what you built, and the suite that `em-conform` prints. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.
 
 ## Not ready yet
 

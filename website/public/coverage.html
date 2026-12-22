@@ -16,83 +16,110 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="current">Conformance coverage</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Conformance coverage</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="current">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Conformance coverage</h1>
 <p>Which requirements of <code>em/0.2</code> are verified by a test. Made by <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/coverage/coverage.py">coverage.py</a> from the results of the tests; nothing here is written by hand except the rules themselves.</p>
 <p><strong>Verified</strong> means: every listed test passes, and when the rule is taken out of an implementation, a listed test fails. A test that passes in both cases proves nothing.</p>
+<p>There are two figures, for two questions. <strong>Reference coverage:</strong> is it verified that our own broker keeps the rule? <strong>Portable coverage:</strong> is there a verified test that any implementation can run, in any language?</p>
 <table>
 <thead>
 <tr>
 <th>Area</th>
 <th>Requirements</th>
-<th>Verified</th>
-<th>Coverage</th>
-<th>Of these by portable tests</th>
+<th>Reference coverage</th>
+<th>Portable coverage</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>Message format</td>
 <td>24</td>
-<td>24</td>
-<td>100 %</td>
-<td>22</td>
+<td>100 % (24)</td>
+<td>91.7 % (22)</td>
 </tr>
 <tr>
 <td>Delivery</td>
 <td>29</td>
-<td>29</td>
-<td>100 %</td>
-<td>27</td>
+<td>100 % (29)</td>
+<td>93.1 % (27)</td>
 </tr>
 <tr>
 <td>Obligations</td>
 <td>39</td>
-<td>39</td>
-<td>100 %</td>
-<td>39</td>
+<td>100 % (39)</td>
+<td>100 % (39)</td>
 </tr>
 <tr>
 <td>Recovery</td>
 <td>15</td>
-<td>15</td>
-<td>100 %</td>
-<td>12</td>
+<td>100 % (15)</td>
+<td>80.0 % (12)</td>
 </tr>
 <tr>
 <td>Identity and authority</td>
 <td>24</td>
-<td>21</td>
-<td>87 %</td>
-<td>6</td>
+<td>87.5 % (21)</td>
+<td>25.0 % (6)</td>
 </tr>
 <tr>
 <td>Compatibility</td>
 <td>9</td>
-<td>9</td>
-<td>100 %</td>
-<td>4</td>
+<td>100 % (9)</td>
+<td>44.4 % (4)</td>
 </tr>
 <tr>
 <td>Reading</td>
 <td>8</td>
-<td>8</td>
-<td>100 %</td>
-<td>6</td>
+<td>100 % (8)</td>
+<td>75.0 % (6)</td>
 </tr>
 <tr>
 <td><strong>All</strong></td>
 <td>148</td>
-<td>145</td>
-<td>97 %</td>
-<td>116</td>
+<td>98.0 % (145)</td>
+<td>78.4 % (116)</td>
 </tr>
 </tbody></table>
 <ul>
-<li>Portable tests are <a href="traces.html">traces</a> and <a href="messages.html">messages</a>: any implementation can run them. The others need our own programs, because they concern processes, files or the socket.</li>
+<li>Portable tests are <a href="traces.html">traces</a> and <a href="messages.html">messages</a>. <a href="conform.html">One file</a> asks them all.</li>
 <li>Rules were broken in 390 ways. All of them were noticed.</li>
 <li>257 lines of the pages were compared with this list: 243 belong to a requirement, 14 set no rule. None is missing.</li>
 <li>4 requirements are not in force yet and are not counted.</li>
 </ul>
 <p><strong>What this does not show.</strong> Both implementations and all tests come from the same project. A rule that the pages do not state is not on this list. How agents behave is measured <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">elsewhere</a>.</p>
+<h2 id="how-a-requirement-is-shown">How a requirement is shown</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Requirements</th>
+<th>Verified</th>
+<th>What it takes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Deterministic</td>
+<td>134</td>
+<td>134</td>
+<td>Every listed test passes, and one of them fails when the rule is taken out</td>
+</tr>
+<tr>
+<td>Platform-dependent</td>
+<td>11</td>
+<td>11</td>
+<td>The same, with real processes, files or sockets, or a stand-in for the agent program. It holds for the system it ran on: macOS</td>
+</tr>
+<tr>
+<td>Behavioural</td>
+<td>2</td>
+<td>0</td>
+<td>Measured with each supported agent and at least 20 situations; the numbers are published with model, version and date, and what the host enforces is named. A number is not a proof, so it is never shown as verified</td>
+</tr>
+<tr>
+<td>Reviewed by a person</td>
+<td>1</td>
+<td>0</td>
+<td>Somebody who did not write it has answered the checklist, for a named commit</td>
+</tr>
+</tbody></table>
 <h2 id="not-verified">Not verified</h2>
 <table>
 <thead>
@@ -104,18 +131,18 @@
 </thead>
 <tbody><tr>
 <td><a href="#identity-and-authority">EM-IDN-020</a> A message does not vouch for itself, and a refusal stands</td>
-<td>Depends on the model</td>
-<td>The broker never adds such words (EM-IDN-013). Whether a receiver believes the words of a peer is up to its model</td>
+<td>Not measured enough</td>
+<td>The broker never adds such words (EM-IDN-013), and only the person can give an agent the right to give tasks (EM-IDN-011). Whether a receiver believes the words of a peer is up to its model</td>
 </tr>
 <tr>
 <td><a href="#identity-and-authority">EM-IDN-021</a> A question is answered without changing anything</td>
-<td>Depends on the model</td>
-<td>Measured with real agents: 0 of 8 changed something (specs/11, N3). The broker cannot tell</td>
+<td>Not measured enough</td>
+<td>Measured with real agents so far: 0 of 8 changed something (specs/11, N3), fewer than the 20 asked for. What a question may touch is limited by the permissions of the host, not by the broker</td>
 </tr>
 <tr>
 <td><a href="#identity-and-authority">EM-IDN-022</a> The text of an error says what to do next</td>
-<td>Judged by reading</td>
-<td>Whether a sentence helps is a judgement. The error names are tested</td>
+<td>Not reviewed</td>
+<td>The checklist is in tests/coverage/README.md. Nobody has answered it yet. The names of the errors are tested</td>
 </tr>
 <tr>
 <td><a href="#compatibility">EM-CMP-010</a> A program that speaks several versions tries the newest first; there is no negotiation</td>
@@ -136,6 +163,88 @@
 <td><a href="#compatibility">EM-CMP-013</a> A receiver that cannot take a kind of content refuses it with unsupported_part</td>
 <td>Not in force yet</td>
 <td>No receiver declares yet what it can take</td>
+</tr>
+</tbody></table>
+<h2 id="verified-for-our-broker-only">Verified for our broker only</h2>
+<p>These 18 could be tested in any implementation, but only tests of our own programs exist. Whoever builds a broker has to look at them by hand. The platform-dependent ones need tests of your own in any case.</p>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EM-MSG-018</td>
+<td>The receiver computes the blob reference from the bytes it received</td>
+</tr>
+<tr>
+<td>EM-MSG-024</td>
+<td>The error about a refused refusal does not repeat its text</td>
+</tr>
+<tr>
+<td>EM-DLV-019</td>
+<td>A take gives whole items, at least one, and as many as fit into the host&#39;s limit</td>
+</tr>
+<tr>
+<td>EM-REC-007</td>
+<td>A report without a name for the conversation changes nothing</td>
+</tr>
+<tr>
+<td>EM-REC-015</td>
+<td>session.last gives the host&#39;s own id of an agent&#39;s last conversation, for resuming</td>
+</tr>
+<tr>
+<td>EM-IDN-011</td>
+<td>An agent cannot speak as another, nor create, name, retry or close anything as the person</td>
+</tr>
+<tr>
+<td>EM-IDN-012</td>
+<td>Peer text is escaped, so that it cannot close its wrapper or open another</td>
+</tr>
+<tr>
+<td>EM-IDN-013</td>
+<td>The text says that it comes from another agent and not from the user, and each request says how to answer it</td>
+</tr>
+<tr>
+<td>EM-IDN-016</td>
+<td>An agent sees the agents of its own project and its own requests</td>
+</tr>
+<tr>
+<td>EM-IDN-017</td>
+<td>delivery.wait is a signal only: it carries no peer text and changes nothing</td>
+</tr>
+<tr>
+<td>EM-IDN-023</td>
+<td>The person can read every word that an agent is told in their name</td>
+</tr>
+<tr>
+<td>EM-IDN-024</td>
+<td>The notice says that the person&#39;s own words come first</td>
+</tr>
+<tr>
+<td>EM-CMP-001</td>
+<td>A call with another version is refused with invalid, and the text names the version the broker speaks</td>
+</tr>
+<tr>
+<td>EM-CMP-005</td>
+<td>An unknown method is refused with unknown_method</td>
+</tr>
+<tr>
+<td>EM-CMP-006</td>
+<td>Each error has its number and its name</td>
+</tr>
+<tr>
+<td>EM-CMP-009</td>
+<td>thread is that of the message in reply_to, or new</td>
+</tr>
+<tr>
+<td>EM-RDG-006</td>
+<td>A seq that no message has is a position like any other</td>
+</tr>
+<tr>
+<td>EM-RDG-008</td>
+<td>requests.list names the open question that a paused request waits for, also while that question is with the person</td>
 </tr>
 </tbody></table>
 <h2 id="what-this-work-found">What this work found</h2>
@@ -1039,19 +1148,19 @@
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_guard_ends_a_server_that_ignores_being_asked</a></td>
 </tr>
 <tr>
-<td><strong>EM-IDN-020</strong><br>Depends on the model</td>
+<td><strong>EM-IDN-020</strong><br>Not measured enough</td>
 <td>A message does not vouch for itself, and a refusal stands</td>
 <td><a href="delivery.html#consent-comes-first">Consent comes first</a></td>
 <td>none</td>
 </tr>
 <tr>
-<td><strong>EM-IDN-021</strong><br>Depends on the model</td>
+<td><strong>EM-IDN-021</strong><br>Not measured enough</td>
 <td>A question is answered without changing anything</td>
 <td><a href="protocol.html#kinds">Kinds</a><br><a href="security.html#rules">Rules</a></td>
 <td>none</td>
 </tr>
 <tr>
-<td><strong>EM-IDN-022</strong><br>Judged by reading</td>
+<td><strong>EM-IDN-022</strong><br>Not reviewed</td>
 <td>The text of an error says what to do next</td>
 <td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/broker.rs#L289">em/broker.rs:answer</a></td>
 <td>none</td>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Test your program — Elastic Message</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="current">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Test your implementation</h1>
+<p>One file asks your program all recorded questions and says which requirements it does not keep. It needs Python 3.9 or newer and nothing else: no Rust, no copy of this repository, no network.</p>
+<pre><code>curl -O https://elasticmessage.com/em-conform
+python3 em-conform --driver &quot;./my-broker&quot;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>--driver &quot;COMMAND&quot;</code></td>
+<td>A small program around your broker. It reads a call per line and prints the answer: <a href="traces.html">how</a></td>
+</tr>
+<tr>
+<td><code>--reader &quot;COMMAND&quot;</code></td>
+<td>A program that reads a message per line and prints its hash, or that it refuses it: <a href="messages.html">how</a></td>
+</tr>
+<tr>
+<td><code>--report FILE</code></td>
+<td>Where the whole result goes, as JSON. Without it <code>conformance.json</code></td>
+</tr>
+<tr>
+<td><code>--only EM-DLV</code></td>
+<td>Only the requirements that begin so</td>
+</tr>
+<tr>
+<td><code>--verbose</code></td>
+<td>Everything, not the first few</td>
+</tr>
+<tr>
+<td><code>--strict</code></td>
+<td>What the pages leave open must also be as our broker does it</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>The requirements, and how each can be tested</td>
+</tr>
+</tbody></table>
+<p>It ends with 0 if nothing failed, 1 if something did, 2 if a program could not be asked.</p>
+<h2 id="what-the-result-says">What the result says</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>PASS</code></td>
+<td>Every requirement of the area was tested, and none failed</td>
+</tr>
+<tr>
+<td><code>PARTIAL</code></td>
+<td>None failed, but some were not tested: they need processes, files, a model or a person, or no portable test exists yet. <strong>They are open, not passed</strong></td>
+</tr>
+<tr>
+<td><code>FAIL</code></td>
+<td>At least one test failed</td>
+</tr>
+<tr>
+<td><code>NOT RUN</code></td>
+<td>Nothing of the area was asked</td>
+</tr>
+</tbody></table>
+<p>A trace tests several rules together, so more requirements can be listed than are broken. Those of which every test failed come first.</p>
+<p><strong>To look at by hand:</strong> where several causes for a refusal apply, <a href="broker.html#which-error">any of their errors is right</a>, and notices made at the same moment have no fixed order. A trace cannot know that, so such differences are shown and not called wrong. Of 237 brokers that were deliberately broken in one place, 235 failed and 2 were shown only here.</p>
+<p>If our recorded answer contradicts the <a href="broker.html">specification</a>, the specification is right. Please tell us.</p>
+<h2 id="for-this-repository">For this repository</h2>
+<p><code>python3 tests/conform --driver …</code> runs it from the sources, <code>python3 tests/conform/build.py</code> packs the file, and <code>python3 tests/conform/test.py</code> tests that it passes and fails when it should.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

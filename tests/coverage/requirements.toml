@@ -11,6 +11,20 @@ IDN = "Identity and authority"
 CMP = "Compatibility"
 RDG = "Reading"
 
+# How a requirement can be shown, and what has to be there before it counts. Without `method` it is deterministic.
+[methods.deterministic]
+name = "Deterministic"
+accept = "Every listed test passes, and one of them fails when the rule is taken out"
+[methods.platform]
+name = "Platform-dependent"
+accept = "The same, with real processes, files or sockets, or a stand-in for the agent program. It holds for the system it ran on: macOS"
+[methods.behavioural]
+name = "Behavioural"
+accept = "Measured with each supported agent and at least 20 situations; the numbers are published with model, version and date, and what the host enforces is named. A number is not a proof, so it is never shown as verified"
+[methods.reviewed]
+name = "Reviewed by a person"
+accept = "Somebody who did not write it has answered the checklist, for a named commit"
+
 # ---------------------------------------------------------------- MSG
 
 [EM-MSG-001]
@@ -421,6 +435,7 @@ break = [["  const d = deliveryOf(r);\n", "  const d = deliveryOf(r);\n  for (co
 
 [EM-DLV-029]
 rule = "An agent that the person interrupted is left alone: its adapter does not ask for text"
+method = "platform"
 says = ["12: **The adapter's part:**"]
 code = "em/codex.rs:attend"
 positive = ["rust:a_codex_that_is_continued_is_not_taken_for_interrupted"]
@@ -814,6 +829,7 @@ break = [["endSession(db.sessions[label]);", ";"], ["  for (const label of q.gon
 
 [EM-REC-013]
 rule = "A message, its deliveries, its request and its first event are stored together or not at all, before the sender is told"
+method = "platform"
 says = ['11: | R6 | A message, its deliveries']
 code = "em/broker.rs:tx"
 recovery = ["rust:a_write_that_fails_at_any_step_leaves_nothing"]
@@ -838,6 +854,7 @@ break-rust = [["crates/em/src/broker.rs", "AND host_ref IS NOT NULL ORDER BY row
 
 [EM-IDN-001]
 rule = "The broker takes the caller from the operating system: the nearest process below an em run with a live session is that agent"
+method = "platform"
 says = ['04: | runs below an `em run` with a live', '02: | `from` | broker | Taken from the calling', '04: The broker does not ask; the operating']
 code = "em/peer.rs:of"
 positive = ["rust:identity_comes_from_the_process_tree"]
@@ -853,6 +870,7 @@ break-rust = [["crates/em/src/broker.rs", '''if state == "gone" { return refuse(
 
 [EM-IDN-003]
 rule = "Only a program outside any em run that has a terminal is the person"
+method = "platform"
 says = ['04: | runs below none, and has a terminal']
 code = "em/server.rs:call"
 positive = ["rust:a_conversation_cleared_in_the_host_does_not_inherit"]
@@ -861,6 +879,7 @@ break-rust = [["crates/em/src/server.rs", "if peer.tty { Ok(()) }", "if true { O
 
 [EM-IDN-004]
 rule = "A program without a terminal, outside any em run, may look but not act"
+method = "platform"
 says = ['04: | runs below none, without a terminal', '12: "The person" is here any program']
 code = "em/server.rs:call"
 positive = ["rust:a_conversation_cleared_in_the_host_does_not_inherit"]
@@ -869,6 +888,7 @@ break-rust = [["crates/em/src/server.rs", '''"request.close" => { person()?; '''
 
 [EM-IDN-005]
 rule = "A reused process number is not taken for the old process"
+method = "platform"
 says = ['04: There are no tokens to leak']
 code = "em/peer.rs:alive"
 negative = ["rust:identity_comes_from_the_process_tree"]
@@ -939,6 +959,7 @@ break-rust = [["crates/em/src/broker.rs", "This is from another agent, not from 
 
 [EM-IDN-014]
 rule = "The broker never fetches a link"
+method = "platform"
 says = ['04: 8. **Links are never', '02: | `url` | `url`, `media_type`']
 code = "em/broker.rs:render"
 negative = ["rust:a_link_is_never_fetched"]
@@ -946,6 +967,7 @@ break-rust = [["crates/em/src/broker.rs", 'Part::Url { url, .. } => escape(', 'P
 
 [EM-IDN-015]
 rule = "The store's folder is open to its owner only (0700), its files too (0600)"
+method = "platform"
 says = ['04: `$EM_HOME` is mode']
 code = "em/server.rs:serve"
 negative = ["rust:the_store_is_open_to_its_owner_only"]
@@ -967,6 +989,7 @@ break-rust = [["crates/em/src/server.rs", '''return Ok(json!({"pending": match x
 
 [EM-IDN-018]
 rule = "em changes no configuration of the agents"
+method = "platform"
 says = ['04: 6. **`em` changes no configuration']
 code = "em/claude.rs:command"
 negative = ["rust:the_configuration_of_the_agents_stays_as_it_is"]
@@ -975,6 +998,7 @@ note = "What the agents write themselves is not covered: the settings are compar
 
 [EM-IDN-019]
 rule = "A server that em started ends with its launcher"
+method = "platform"
 says = ['04: 9. **A program ends with']
 code = "em/codex.rs:guard"
 recovery = ["rust:the_guard_ends_a_server_that_ignores_being_asked"]
@@ -983,21 +1007,21 @@ break-rust = [["crates/em/src/codex.rs", " std::thread::sleep(Duration::from_sec
 [EM-IDN-020]
 rule = "A message does not vouch for itself, and a refusal stands"
 says = ['03: A message MUST NOT vouch', '03: - A refusal stands']
-depends = "model"
-note = "The broker never adds such words (EM-IDN-013). Whether a receiver believes the words of a peer is up to its model"
+method = "behavioural"
+note = "The broker never adds such words (EM-IDN-013), and only the person can give an agent the right to give tasks (EM-IDN-011). Whether a receiver believes the words of a peer is up to its model"
 
 [EM-IDN-021]
 rule = "A question is answered without changing anything"
 says = ['02: **`ask` or `task` is decided by the effect', '04: A question may not change anything']
-depends = "model"
-note = "Measured with real agents: 0 of 8 changed something (specs/11, N3). The broker cannot tell"
+method = "behavioural"
+note = "Measured with real agents so far: 0 of 8 changed something (specs/11, N3), fewer than the 20 asked for. What a question may touch is limited by the permissions of the host, not by the broker"
 
 [EM-IDN-022]
 rule = "The text of an error says what to do next"
 says = ['02: Error text is read by a model']
 code = "em/broker.rs:answer"
-depends = "person"
-note = "Whether a sentence helps is a judgement. The error names are tested"
+method = "reviewed"
+note = "The checklist is in tests/coverage/README.md. Nobody has answered it yet. The names of the errors are tested"
 
 [EM-IDN-023]
 rule = "The person can read every word that an agent is told in their name"
@@ -1039,6 +1063,7 @@ break-reader = [["  must(object(m) && m.v === 'em/0.2');", "  must(object(m) && 
 
 [EM-CMP-004]
 rule = "A store with an unknown number is refused, and not changed"
+method = "platform"
 says = ['02: The database has its own number']
 code = "em/broker.rs:open"
 negative = ["rust:a_store_of_another_version_is_refused_and_left_as_it_is"]
@@ -1084,25 +1109,25 @@ break-rust = [["crates/em/src/broker.rs", "(thread, hops) = (parent.thread, pare
 [EM-CMP-010]
 rule = "A program that speaks several versions tries the newest first; there is no negotiation"
 says = ['15: There is no negotiation']
-depends = "later"
+method = "later"
 note = "Nothing speaks two versions yet"
 
 [EM-CMP-011]
 rule = "Programs of the same major version understand each other"
 says = ['15: Programs of the same major version MUST', '15: | A new optional field', '15: | A new method, error', '15: | A new kind or part', '15: | Another meaning', '15: A field is marked as deprecated']
-depends = "later"
+method = "later"
 note = "Applies from em/1.0. Needs recorded calls of an older version (specs/15, condition 6)"
 
 [EM-CMP-012]
 rule = "A broker accepts every minor version of its major, also a newer one"
 says = ['15: A broker MUST accept every minor']
-depends = "later"
+method = "later"
 note = "Applies from em/1.0"
 
 [EM-CMP-013]
 rule = "A receiver that cannot take a kind of content refuses it with unsupported_part"
 says = ['02: | -32008 | `unsupported_part`', '02: `unsupported_part` is *later*']
-depends = "later"
+method = "later"
 note = "No receiver declares yet what it can take"
 
 # ---------------------------------------------------------------- RDG

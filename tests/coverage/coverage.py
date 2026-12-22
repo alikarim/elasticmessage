@@ -69,6 +69,7 @@ def check(d, R):
         for s in r["says"]:
             h = where(s)
             if len(h) != 1: bad.append(f"{id}: {'not on the page' if not h else 'on several lines'}: {s}")
+        if r.get("method", "deterministic") not in [*d["methods"], "later"]: bad.append(f"{id}: no such method: {r['method']}")
         if "code" in r and code_at(r["code"])[1] == 0: bad.append(f"{id}: no such code: {r['code']}")
         for k in KINDS:
             for t in r.get(k, []):
@@ -114,7 +115,7 @@ def failed_rust(root, tests, target):
     groups = {}
     for t in names: groups.setdefault(where[t], []).append(t)
     for (crate, file), ts in groups.items():
-        package = {"core": "em-core", "conform": "em-conform"}.get(crate, crate)
+        package = {"core": "em-core", "interop": "em-interop"}.get(crate, crate)
         try: p = subprocess.run(["cargo", "test", "--offline", "--locked", "-p", package, "--test", file, "--", "--exact", *ts], cwd=root, env=os.environ | {"CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=300); text = p.stdout + p.stderr
         except subprocess.TimeoutExpired: text = ""
         if "error: could not compile" in text: raise SystemExit(f"a broken rule does not compile:\n{text[-1500:]}")
