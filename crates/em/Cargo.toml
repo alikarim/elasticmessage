@@ -1,0 +1,18 @@
+[package]
+name = "em"
+version = "0.2.0"
+edition = "2024"
+publish = false
+description = "Elastic Message broker, command and agent adapters"
+
+[dependencies]
+em-core = { path = "../core" }
+anyhow = "1.0.105"
+libc = "0.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+
+[dev-dependencies]
+rusqlite = { version = "0.37", features = ["bundled", "trace"] }
