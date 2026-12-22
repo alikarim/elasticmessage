@@ -2,7 +2,7 @@
 
 Elastic Message is an open messaging protocol that tracks who owes a reply and what remains unresolved after an interruption.
 
-**Developer preview** · `em/0.2` · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
+**Developer preview** · `em/0.2` · [Status](STATUS.md) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
 AI coding agents are the first use case. Any application or service can implement the protocol. The current reference broker runs locally on macOS and requires no Elastic Message account.
 

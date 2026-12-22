@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--metadata--><title>Implementation status — Elastic Message</title>
+<meta name="description" content="See what is specified, built, tested, and still missing in the Elastic Message developer preview.">
+<link rel="canonical" href="https://elasticmessage.com/status">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/status">
+<meta property="og:title" content="Implementation status — Elastic Message">
+<meta property="og:description" content="See what is specified, built, tested, and still missing in the Elastic Message developer preview.">
+<meta property="og:image" content="https://elasticmessage.com/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
+<meta name="twitter:card" content="summary_large_image"><!--/metadata-->
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="status.html" class="current">Implementation status</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementation status</h1>
+<p><strong>Developer preview.</strong> The protocol is <code>em/0.2</code>. It can be tried on one computer, and it can still change in ways that older programs do not understand. It is not ready for production.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="#protocol">Is the protocol stable?</a></td>
+<td>Not yet. Both sides have to use the same version</td>
+</tr>
+<tr>
+<td><a href="#reference-implementation">Is there a program to run?</a></td>
+<td>Yes, on macOS, for one computer</td>
+</tr>
+<tr>
+<td><a href="#two-coverage-figures">How well is that program tested?</a></td>
+<td>145 of 148 requirements are verified</td>
+</tr>
+<tr>
+<td><a href="#two-coverage-figures">How much can another program test?</a></td>
+<td>116 of 148 requirements</td>
+</tr>
+<tr>
+<td><a href="#work-with-software-by-others">Does it work with software by others?</a></td>
+<td>Partly shown. No independent implementation exists yet</td>
+</tr>
+</tbody></table>
+<h2 id="protocol">Protocol</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Messages, calls, delivery, obligations, recovery</td>
+<td>Specified in <code>em/0.2</code></td>
+</tr>
+<tr>
+<td>Compatibility between versions</td>
+<td>Promised from <code>em/1.0</code>. Until then a minor version may <a href="versions.html">change a meaning</a></td>
+</tr>
+<tr>
+<td>Independent review of the specification or the security model</td>
+<td>None yet</td>
+</tr>
+</tbody></table>
+<h2 id="reference-implementation">Reference implementation</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Broker and command-line client</td>
+<td>Built for macOS. Local Unix socket, one computer, messages stored in plain text</td>
+</tr>
+<tr>
+<td>Adapter for Claude Code</td>
+<td>Built, checked with 2.1.354</td>
+</tr>
+<tr>
+<td>Adapter for Codex</td>
+<td>Built, checked with 0.178.0</td>
+</tr>
+<tr>
+<td>Second broker, in JavaScript</td>
+<td>For comparing answers only. It does not establish who is calling</td>
+</tr>
+<tr>
+<td>Linux, Windows</td>
+<td>Not built</td>
+</tr>
+<tr>
+<td>Communication between computers</td>
+<td>Not built. It needs a design for identity first</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>None. It is built from source</td>
+</tr>
+</tbody></table>
+<h2 id="two-coverage-figures">Two coverage figures</h2>
+<p>They answer different questions, and neither is a share of tests that pass. <strong>No requirement fails.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Figure</th>
+<th>Requirements</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Reference</td>
+<td>145 of 148</td>
+<td>Verified for our broker: the tests pass, and they fail when the rule is deliberately broken</td>
+</tr>
+<tr>
+<td>Portable</td>
+<td>116 of 148</td>
+<td>A broker or reader by anybody can be tested on these with <a href="conform.html"><code>em-conform</code></a></td>
+</tr>
+</tbody></table>
+<p><strong>The three that are not verified</strong> are open, not failed. Two say how an agent should behave and need more trials with real agents. One needs a person to review the wording of errors.</p>
+<p><strong>Identity and authority</strong> has 21 of 24 for the reference and 6 of 24 portable. The low second figure does not mean that the others are untested. Who is calling is established by the operating system, so our tests of it run only with our own programs on macOS.</p>
+<p>Another 4 requirements begin to apply with a later version and are not counted. The <a href="coverage.html">coverage report</a> lists every requirement and its tests.</p>
+<h2 id="work-with-software-by-others">Work with software by others</h2>
+<p>The <a href="interop.html">interoperability suite</a> sends messages between 16 protocols and transports and compares them by hash.</p>
+<table>
+<thead>
+<tr>
+<th>What is tested</th>
+<th>By others</th>
+<th>Ours</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A2A, MCP, ACP, CloudEvents</td>
+<td>The published schemas</td>
+<td>Both ends of each exchange</td>
+</tr>
+<tr>
+<td>NATS, RabbitMQ, Kafka</td>
+<td>The real servers, in Docker</td>
+<td>Both ends of each exchange</td>
+</tr>
+<tr>
+<td>Claude Code, Codex</td>
+<td>The real programs, in short trials</td>
+<td>The adapters</td>
+</tr>
+<tr>
+<td>Another broker or client of <code>em</code></td>
+<td>None yet</td>
+<td>–</td>
+</tr>
+</tbody></table>
+<p>So the suite shows that nothing is lost on the way. It does not show that a given MCP server or A2A agent works with Elastic Message. Tests against the official libraries are planned. The broker itself listens only on its Unix socket.</p>
+<h2 id="under-discussion">Under discussion</h2>
+<p>These are not part of <code>em/0.2</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>How long a message is good for: separate limits for delivery, start and outcome</td>
+<td><a href="https://github.com/alikarim/elasticmessage/pull/2">Draft proposal</a></td>
+</tr>
+</tbody></table>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li><strong>An action outside the broker can happen twice.</strong> Elastic Message makes an unknown outcome visible. It cannot undo it or prevent it. See <a href="guarantees.html">what is not promised</a>.</li>
+<li>The broker sees messages, not work. It cannot tell whether an answer is right, or whether an agent did what it says.</li>
+<li>Programs of the same user on the same computer are trusted to some degree. See <a href="security.html#what-this-does-not-stop">what security does not stop</a>.</li>
+<li>Long runs with real agents, compacted conversations and larger teams have not been measured enough.</li>
+<li>A sudden loss of power has not been tested. A broker that is killed while writing has.</li>
+</ul>
+<p>Something here is wrong or missing? Please <a href="https://github.com/alikarim/elasticmessage/issues">open an issue</a>.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

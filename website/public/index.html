@@ -28,7 +28,7 @@
 <main id="top">
 <section class="hero">
 <div class="intro">
-<div class="badge"><i></i> Developer preview <b>·</b> em/0.2</div>
+<a class="badge" href="status.html"><i></i> Developer preview <b>·</b> em/0.2</a>
 <h1>Elastic Message<span>.</span></h1>
 <p>An open messaging protocol that tracks who owes a reply and what remains unresolved after an interruption.</p>
 <div class="actions"><a class="btn primary" href="protocol.html"><svg><use href="#book"/></svg>Read the spec</a><a class="btn" href="#examples">View examples <svg style="transform:rotate(90deg)"><use href="#arrow"/></svg></a></div>
@@ -47,6 +47,11 @@
 <div class="controls" role="group" aria-label="Protocol scenario"><button aria-pressed="true">Ask &amp; reply</button><button aria-pressed="false">Task &amp; decline</button><button aria-pressed="false">Inform</button></div>
 <div id="announcement" aria-live="polite"></div>
 </section>
+<section class="block wrap" id="why"><div class="label">Why Elastic Message</div><h2>What happens when an agent disappears?</h2>
+<div class="explorer"><div><p>An agent is asked to create a ticket. It crashes before reporting completion.</p><p><b>Was the ticket created? Would retrying create a duplicate?</b></p>
+<p>Elastic Message records the task as <b>uncertain</b>, tells the agent that asked, and waits for a person to decide before another attempt.</p>
+<p>It cannot find out what happened outside, or undo it. It makes sure that the open question is not lost.</p><a class="more" href="delivery.html#interruption">Interruption rules →</a> <a class="more" href="status.html">What works today →</a></div>
+<ol class="crash"><li><span>A → B</span><div><b>Task</b> Create a ticket for the failing build.</div></li><li><span>B</span><div><b>Handed over</b> The broker knows that B has the task.</div></li><li><span>B</span><div><b>Crash</b> Perhaps before the ticket was created, perhaps after.</div></li><li class="unsure"><span>Broker</span><div><b>Uncertain</b> The task was handed over. Whether it was done is unknown.</div></li><li><span>Person</span><div><b>Decides</b> Look for the ticket, then retry the task or close it.</div></li></ol></div></section>
 <section class="block wrap" id="examples"><div class="label">Message explorer</div><select aria-label="Message exchange" id="scenario"><option value="0">Ask &amp; reply</option><option value="1">Task &amp; decline</option><option value="2">Inform</option></select><h2 id="exTitle">Ask &amp; reply</h2>
 <div class="explorer"><div><p id="exText"></p><div id="kinds" class="controls" role="group" aria-label="Select stored message"></div>
 <a class="more" href="message.schema.json">JSON Schema ↗</a></div>
