@@ -18,12 +18,32 @@ Stages 4 and 6 wait for the result of stage 3. The view does not change the prot
 
 Both brokers so far come from this project, so they can share a misunderstanding. The next milestone is a compatible client or broker by a person who had no part in it.
 
+**For both**
+
 | Criterion | Target |
 |---|---|
 | Source code of our programs | Not needed |
 | Private help from us | None |
-| [Portable conformance tests](../tests/conform/README.md) that fail | 0. What the tests cannot check is listed, not counted as passed |
 | Places where the pages left a doubt | Each one recorded in a public issue, and the page corrected |
 | Language | Preferably neither Rust nor JavaScript |
+
+**A broker**
+
+| Criterion | Target |
+|---|---|
+| [Broker traces](../tests/behaviour/README.md) and [message cases](../tests/messages/README.md) that fail in `em-conform` | 0. What it cannot test is listed, not counted as passed |
+| Two clients that did not come with it | Exchange a question and its answer through it |
+
+**A client**
+
+| Criterion | Target |
+|---|---|
+| [Message cases](../tests/messages/README.md) that fail with `em-conform --reader` | 0 |
+| A question to another participant, through our broker, unchanged | Asked, answered, and closed |
+| A task it does not want | Declined, and the requester is told |
+| A message it has taken | Confirmed only after it was handed over |
+| The client stops with a request open, and comes back | It shows the request again and closes it |
+
+`em-conform` does not test clients. Until it does, the evidence is a published record of these exchanges that somebody else can repeat.
 
 This is not the same as an independent review, in which somebody else reads the specification, the security model and the code. The project needs both, and has neither yet.
