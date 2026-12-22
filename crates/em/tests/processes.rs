@@ -6,7 +6,7 @@ struct World { dir: PathBuf, kids: Vec<Child> }
 impl World {
     fn new() -> World {
         use std::os::unix::fs::PermissionsExt;
-        let dir = PathBuf::from("/tmp").join(em::broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
+        let dir = PathBuf::from("/tmp").join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
         // The stand-in runs commands from a pipe, as the host would run hooks and tools.
         let f = dir.join("bin/claude"); std::fs::write(&f, "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n").unwrap();
         std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap();
@@ -28,7 +28,7 @@ impl World {
         assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start");
     }
     fn run(&self, name: &str, cmd: &str) -> String {
-        let id = em::broker::new_id("r"); let out = self.file(&id);
+        let id = em_broker::new_id("r"); let out = self.file(&id);
         std::fs::write(self.file(&format!("{name}.do")), format!("({cmd}) > {0}.t 2>&1; mv {0}.t {0}\n", out.display())).unwrap();
         assert!(until(10, || out.exists()), "no result: {cmd}"); std::fs::read_to_string(out).unwrap()
     }
@@ -152,13 +152,13 @@ fn id(s: &str) -> String { s.split('.').next().unwrap().into() }
 }
 #[test] fn the_guard_ends_a_server_that_ignores_being_asked() {
     let mut g = Command::new(EM).args(["guard", "sh", "-c", "trap '' TERM; echo $$; while :; do sleep 0.2; done"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
-    let mut l = String::new(); BufReader::new(g.stdout.take().unwrap()).read_line(&mut l).unwrap(); let pid: i64 = l.trim().parse().unwrap(); assert!(em::peer::process(pid).is_some());
-    drop(g.stdin.take()); let ended = until(4, || em::peer::process(pid).is_none()); unsafe { libc::kill(pid as i32, libc::SIGKILL); } g.wait().unwrap(); assert!(ended);
+    let mut l = String::new(); BufReader::new(g.stdout.take().unwrap()).read_line(&mut l).unwrap(); let pid: i64 = l.trim().parse().unwrap(); assert!(em_broker::peer::process(pid).is_some());
+    drop(g.stdin.take()); let ended = until(4, || em_broker::peer::process(pid).is_none()); unsafe { libc::kill(pid as i32, libc::SIGKILL); } g.wait().unwrap(); assert!(ended);
 }
 impl World {
     /// Raw lines on the socket from inside an agent, and the lines that come back.
     fn wire(&self, name: &str, lines: &[Value]) -> Vec<Value> {
-        let f = self.file(&em::broker::new_id("w")); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+        let f = self.file(&em_broker::new_id("w")); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
         self.run(name, &format!("nc -U {}/broker.sock < {}", self.home(), f.display())).split('\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 }

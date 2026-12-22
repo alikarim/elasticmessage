@@ -50,7 +50,7 @@ A requirement that no program can show does not get an invented test. Each metho
 
 ### Checklist for error texts (`EM-IDN-022`)
 
-For somebody who did not write them. Read each text that `em` can answer with a refusal, in [broker.rs](../../crates/em/src/broker.rs), [server.rs](../../crates/em/src/server.rs) and [mcp.rs](../../crates/em/src/mcp.rs), and answer for each:
+For somebody who did not write them. Read each text that `em` can answer with a refusal, in [broker.rs](../../crates/broker/src/broker.rs), [server.rs](../../crates/broker/src/server.rs) and [mcp.rs](../../crates/em/src/mcp.rs), and answer for each:
 
 1. Does it say what was wrong, without knowing the protocol?
 2. Does it say what to do next? If nothing can be done, does it say so?

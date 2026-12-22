@@ -1,5 +1,6 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
-use em::{claude, client::{self, Client}, codex, mcp, server};
+use em::{claude, client::{self, Client}, codex, mcp};
+use em_broker::server;
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 

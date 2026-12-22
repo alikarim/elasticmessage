@@ -1,5 +1,5 @@
 //! One test per rule of specs/03 and specs/04, with time passed in.
-use em::broker::*;
+use em_broker::*;
 use em_protocol::{Kind, Part, REASONS, Timing};
 use serde_json::Value;
 

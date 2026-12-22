@@ -6,16 +6,12 @@ publish = false
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "Elastic Message broker, command and agent adapters"
+description = "The em command: a client app with the broker and the adapters built in"
 
 [dependencies]
+em-broker = { path = "../broker" }
 em-protocol = { path = "../protocol" }
 anyhow = "1.0.105"
 libc = "0.2"
-serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
-
-[dev-dependencies]
-rusqlite = { version = "0.37", features = ["bundled", "trace"] }

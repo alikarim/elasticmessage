@@ -75,7 +75,7 @@ Not covered: the exact limits of 8,000 characters and 24 levels, `file` and `url
 ## Run it
 
 ```
-cargo build --release -p em --example trace
+cargo build --release -p em-broker --example trace
 python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 1 200
 python3 tests/conform --driver "node tests/behaviour/second/broker.mjs"
 ```

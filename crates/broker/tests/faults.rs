@@ -1,5 +1,5 @@
 //! Circles of waiting, crashes in the middle of a write, and claims at the same moment. No model is used.
-use em::broker::*;
+use em_broker::*;
 use em_protocol::{Kind, Part, Timing};
 use std::{collections::HashSet, io::{BufRead, BufReader}, process::{Command, Stdio}};
 

@@ -1,5 +1,5 @@
 //! The driver of tests/behaviour for this broker: one JSON question per line in, one answer per line out.
-use em::broker::*;
+use em_broker::*;
 use em_protocol::Refusal;
 use serde_json::{Value, json};
 use std::{collections::HashMap, io::{BufRead, Write}};

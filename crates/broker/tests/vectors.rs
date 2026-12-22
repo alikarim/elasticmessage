@@ -4,7 +4,7 @@ use std::{path::Path, process::Command};
 #[test] fn every_vector_is_answered_as_recorded() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     // Built here: `cargo test --test vectors` alone would leave an old driver in place, and test that one.
-    let mut build = Command::new(env!("CARGO")); build.args(["build", "-q", "--offline", "-p", "em", "--example", "trace", "--message-format", "json"]).current_dir(&root);
+    let mut build = Command::new(env!("CARGO")); build.args(["build", "-q", "--offline", "-p", "em-broker", "--example", "trace", "--message-format", "json"]).current_dir(&root);
     if !cfg!(debug_assertions) { build.arg("--release"); }
     let built = build.output().unwrap(); assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
     // Cargo says where it put the program. The folders differ between its versions.

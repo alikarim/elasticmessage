@@ -225,7 +225,7 @@ impl Broker {
     }
 
     pub fn send(&self, who: &Caller, d: Draft, now: i64) -> R<Sent> {
-        let Caller::Agent { name: from, session: _ } = who else { return refuse("denied", "messages come from agents started with `em run`; speak to an agent in its own terminal") };
+        let Caller::Agent { name: from, session: _ } = who else { return refuse("denied", "messages come from agents that a client app started; speak to an agent in its own terminal") };
         self.tx(|| {
             // An answer goes to the other side, whatever `to` says.
             let to: &[String] = if d.kind.needs_target() { &[] } else { &d.to };

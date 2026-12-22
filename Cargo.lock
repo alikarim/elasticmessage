@@ -911,12 +911,23 @@ name = "em"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "em-broker",
+ "em-protocol",
+ "libc",
+ "serde_json",
+ "tungstenite 0.30.0",
+]
+
+[[package]]
+name = "em-broker"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
  "em-protocol",
  "libc",
  "rusqlite",
  "serde",
  "serde_json",
- "tungstenite 0.30.0",
 ]
 
 [[package]]

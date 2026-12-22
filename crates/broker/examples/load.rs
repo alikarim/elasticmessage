@@ -1,6 +1,6 @@
 //! How the broker behaves as its store grows. Closed history is written directly; what is measured goes through the broker.
 //! cargo run --release -p em --example load -- 1000 10000 100000 1000000
-use em::broker::*;
+use em_broker::*;
 use em_protocol::{Kind, Part, Timing};
 use std::time::Instant;
 fn draft(kind: Kind, to: &str, text: String, about: Option<String>) -> Draft { Draft { id: None, to: if to.is_empty() { vec![] } else { vec![to.into()] }, kind, parts: vec![Part::Text { text }], reply_to: about, timing: Timing::Soon, expires_in_s: None } }

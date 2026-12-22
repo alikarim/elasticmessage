@@ -1,6 +1,6 @@
 //! Simulated agents that forget, repeat, vanish and answer at random. After every step the guarantees of specs/11 are checked.
 //! EM_SEEDS=n runs more worlds, from EM_FIRST on; EM_SEED=n runs one of them again.
-use em::broker::*;
+use em_broker::*;
 use em_protocol::{Kind, Part, Timing};
 use std::collections::{HashMap, HashSet};
 

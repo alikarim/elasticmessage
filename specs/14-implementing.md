@@ -60,7 +60,7 @@ A [driver](../tests/behaviour/README.md) is a small program around your broker: 
 To find what the recorded questions do not cover, compare with our broker on generated ones, in this repository:
 
 ```
-cargo build --release -p em --example trace
+cargo build --release -p em-broker --example trace
 python3 tests/behaviour/compare.py random target/release/examples/trace "your driver" 0 300
 ```
 

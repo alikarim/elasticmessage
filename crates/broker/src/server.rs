@@ -7,7 +7,7 @@ use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawF
 struct State { b: Broker, waiters: HashMap<String, u64>, connections: usize }
 type Shared = Arc<(Mutex<State>, Condvar)>;
 fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 }
-/// With no agent running and nobody connected for this long, the broker leaves. The next `em run` starts it again.
+/// With no agent running and nobody connected for this long, the broker leaves. The next client starts it again.
 const LINGER: Duration = Duration::from_secs(60);
 
 pub fn serve(home: &Path) -> anyhow::Result<()> {
@@ -55,7 +55,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
     let who = g.b.caller(&peer.chain)?;
     // The person is at a terminal. A program without one, such as a detached helper, does not act for them.
     let person = || if peer.tty { Ok(()) } else { refuse("denied", "only the person can do this, in their own terminal") };
-    let sid = || if let Caller::Agent { session, .. } = &who { Ok(session.clone()) } else { refuse("denied", "this is for programs started with `em run`") };
+    let sid = || if let Caller::Agent { session, .. } = &who { Ok(session.clone()) } else { refuse("denied", "this is for programs that a client app started") };
     let id = || p["id"].as_str().unwrap_or("").to_string();
     let r = match method {
         "session.open" => { person()?; let first = peer.chain[0]; g.b.open_session(&who, &read(p)?, first, now())? }

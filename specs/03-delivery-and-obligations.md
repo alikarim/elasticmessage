@@ -2,7 +2,7 @@
 
 How it works and why. The exact rules, free of any host, are in [11](11-guarantees.md).
 
-Two records, kept apart. A message can be delivered and still owed an answer. Each rule here has a test in [broker.rs](../crates/em/tests/broker.rs) or [processes.rs](../crates/em/tests/processes.rs).
+Two records, kept apart. A message can be delivered and still owed an answer. Each rule here has a test in [broker.rs](../crates/broker/tests/broker.rs) or [processes.rs](../crates/em/tests/processes.rs).
 
 ## Consent comes first
 

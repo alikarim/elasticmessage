@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: cargo build --locked --release -p em -p em-protocol --examples
+      - run: cargo build --locked --release -p em-broker -p em-protocol --examples
       - run: python3 tests/conform/test.py
       - run: python3 tests/conform --strict --driver target/release/examples/trace --reader target/release/examples/messages
       - run: python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 0 100

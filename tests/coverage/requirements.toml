@@ -212,7 +212,7 @@ break-reader = [["if (m.timing === 'turn_end') h.timing = m.timing;", "if (m.tim
 [EM-MSG-023]
 rule = "A refusal is one data part with one of five reasons, and nothing else"
 says = ['02: The broker MUST refuse a `decline`', '02: | `needs_task` | It would', '02: | `needs_person`', '02: | `unsafe`', '02: | `out_of_scope`', '02: | `private`', '02: Its only part is']
-code = "em/broker.rs:reason"
+code = "broker/broker.rs:reason"
 positive = ["refusals"]
 negative = ["who-may-answer"]
 break = [["if (!REASONS.includes(reason) || !same(parts, [{ type: 'data', data: { reason } }])) bad();", ""], ["|| !same(parts, [{ type: 'data', data: { reason } }])", ""], ["if (!REASONS.includes(reason) || ", "if ("], ["'needs_task', 'needs_person', 'unsafe', 'out_of_scope', 'private'", "'needs_task', 'needs_person', 'unsafe', 'out_of_scope'"], ["'needs_task', 'needs_person', 'unsafe', 'out_of_scope', 'private'", "'needs_task', 'unsafe', 'private'"]]
@@ -220,31 +220,31 @@ break = [["if (!REASONS.includes(reason) || !same(parts, [{ type: 'data', data: 
 [EM-MSG-024]
 rule = "The error about a refused refusal does not repeat its text"
 says = ['02: MUST NOT repeat the refused text in its error']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 negative = ["rust:a_refusal_is_a_reason_and_can_carry_nothing_else"]
-break-rust = [["crates/em/src/broker.rs", '''"a refusal is one reason and no other text: {}", REASONS.map(|r| r.0).join(", ")''', '''"one reason, not {:?}", d.parts''']]
+break-rust = [["crates/broker/src/broker.rs", '''"a refusal is one reason and no other text: {}", REASONS.map(|r| r.0).join(", ")''', '''"one reason, not {:?}", d.parts''']]
 
 # ---------------------------------------------------------------- DLV
 
 [EM-DLV-001]
 rule = "A delivery has at most one valid claim at a moment, also when several ask at once"
 says = ['11: | D1 | At any moment', '11: | `queued` | claim | `claimed`']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["confirmations", "late-confirmations", "rust:many_claims_at_one_moment_give_each_message_once"]
 break = [["(at >= d.leaseEnds || d.session !== s.label)", "true"]]
-break-rust = [["crates/em/src/broker.rs", '''(d.lease_until<=?2 OR d.claimed_by<>?3)''', '''(?2=?2 OR ?3=?3)''']]
+break-rust = [["crates/broker/src/broker.rs", '''(d.lease_until<=?2 OR d.claimed_by<>?3)''', '''(?2=?2 OR ?3=?3)''']]
 
 [EM-DLV-002]
 rule = "A claim number is never used twice for a delivery, not even after a retry"
 says = ['11: | D2 | A claim number MUST NOT']
-code = "em/broker.rs:retry"
+code = "broker/broker.rs:retry"
 recovery = ["confirmation-from-before-a-retry", "told-if-it-ever-saw-it"]
 break = [["{ state: 'queued', attempts: 0, session: null }", "{ state: 'queued', attempts: 0, number: 0, session: null }"]]
 
 [EM-DLV-003]
 rule = "A confirmation counts only with the newest number and from the session that claimed; any other, and the same again, changes nothing"
 says = ['11: | D3 | A confirmation counts', '11: | `claimed` | confirmed with this number', '02: | `delivery.confirm` | adapter']
-code = "em/broker.rs:confirm"
+code = "broker/broker.rs:confirm"
 positive = ["a-conversation-named-late"]
 negative = ["late-confirmations", "confirmations"]
 break = [["d.number === c.number", "true"], [" && d.session === s.label) d.state = 'injected'", ") d.state = 'injected'"], ["d.session === s.label) d.state = 'injected';", "d.session === s.label) d.state = 'claimed';"]]
@@ -252,7 +252,7 @@ break = [["d.number === c.number", "true"], [" && d.session === s.label) d.state
 [EM-DLV-004]
 rule = "What was not confirmed within 5 seconds is given out again, marked as a repeat"
 says = ['11: | D4 | What was not confirmed', '11: | `claimed` | the lease ends, or', '03: | Time to confirm a delivery | 5 s', '12: `repeat` marks a message', '11: I1 and I2 speak of sessions']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["state-after-a-take"]
 boundary = ["late-confirmations", "confirmations"]
 break = [["LEASE = 5", "LEASE = 6"], ["LEASE = 5", "LEASE = 4"], ["const repeat = d.number > 0;", "const repeat = false;"], ["const repeat = d.number > 0;", "const repeat = true;"]]
@@ -260,28 +260,28 @@ break = [["LEASE = 5", "LEASE = 6"], ["LEASE = 5", "LEASE = 4"], ["const repeat 
 [EM-DLV-005]
 rule = "A closed request is not given out again, also when its confirmation was lost"
 says = ['11: | D5 | A closed request MUST NOT', '11: | `queued`, `claimed` | the request is closed']
-code = "em/broker.rs:set"
+code = "broker/broker.rs:set"
 negative = ["closed-is-not-offered-again", "receiver-of-an-answer"]
 break = [["if (d.state === 'queued' || d.state === 'claimed') d.state = 'expired';", "", "live(db.requests[d.message])));", "true));"]]
 
 [EM-DLV-006]
 rule = "At idle, a blocked session is given nothing and stays blocked"
 says = ['11: | D6 | Nothing is put into', '12: **At `idle`, a session that is `blocked`', '12: (Nothing given to a `blocked` session', '04: 3. **Messages never answer permission', '03: 5. An agent that the person interrupted']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["blocked"]
 break = [["if (point === 'idle' && s.state === 'blocked') return [];", ""], ["if (point === 'idle' && s.state === 'blocked') return [];", "if (point === 'idle' && s.state === 'blocked') { s.state = 'idle'; return []; }"]]
 
 [EM-DLV-007]
 rule = "At the other points a blocked session is served: they prove that no prompt is open"
 says = ['12: The other points are proof']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["blocked"]
 break = [["if (point === 'idle' && s.state === 'blocked')", "if (s.state === 'blocked')"]]
 
 [EM-DLV-008]
 rule = "After 5 attempts, a delivery that would be claimed again fails; the sender is told, and a live request goes to the person"
 says = ['11: | `claimed` | the lease ends after the last', '12: A claim is refused silently once', '03: | Delivery attempts | 5']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 boundary = ["pending-after-the-last-attempt"]
 recovery = ["attempts-used-up"]
 break = [["ATTEMPTS = 5", "ATTEMPTS = 6"], ["ATTEMPTS = 5", "ATTEMPTS = 4"], ["if (r) handOver(r, 'escalated'); else tell", "if (!r) tell"], ["else tell(db.messages[d.message].from, d.message, 'failed');", ""]]
@@ -289,35 +289,35 @@ break = [["ATTEMPTS = 5", "ATTEMPTS = 6"], ["ATTEMPTS = 5", "ATTEMPTS = 4"], ["i
 [EM-DLV-009]
 rule = "A retry by the person starts the attempts again"
 says = ['11: Attempts are counted separately']
-code = "em/broker.rs:retry"
+code = "broker/broker.rs:retry"
 recovery = ["confirmation-after-a-failure", "attempts-used-up"]
 break = [["{ state: 'queued', attempts: 0, session: null }", "{ state: 'queued', session: null }"]]
 
 [EM-DLV-010]
 rule = "What an ended session had not confirmed may be claimed at once by the next"
 says = ['12: | End | Every live task', '12: A delivery is **free** if']
-code = "em/broker.rs:end_session"
+code = "broker/broker.rs:end_session"
 recovery = ["another-conversation", "interrupted-ask"]
 break = [["if (d.state === 'claimed' && d.session === s.label) d.state = 'queued';", "", "(at >= d.leaseEnds || d.session !== s.label)", "at >= d.leaseEnds"]]
 
 [EM-DLV-011]
 rule = "A confirmation counts until somebody claims again, also after the lease is over"
 says = ['12: **A lease needs no clock.**']
-code = "em/broker.rs:confirm"
+code = "broker/broker.rs:confirm"
 positive = ["late-confirmations"]
 break = [["const d = db.deliveries.find((x) => x.seq === c.seq && x.to === c.to);", "const d = db.deliveries.find((x) => x.seq === c.seq && x.to === c.to); if (q.at >= d.leaseEnds) continue;"]]
 
 [EM-DLV-012]
 rule = "Deliveries come in the order of seq, notices among them; owed requests follow, oldest first"
 says = ['12: Deliveries come in the order of']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["order-with-notices", "expiry"]
 break = [["for (const d of batch) {", "for (const d of batch.reverse()) {"], ["for (const d of batch) {", "for (const d of batch.sort((a, b) => !!a.notice - !!b.notice)) {"], ["owed(s.agent) : due(s.agent)) {", "owed(s.agent).reverse() : due(s.agent).reverse()) {"]]
 
 [EM-DLV-013]
 rule = "At working only messages with timing soon are given; turn_end waits for the end of the turn"
 says = ['12: | `working` | Those with timing', '12: | `turn_end`, `idle` | All', '02: | `delivery.take` | adapter']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["closed-by-the-person"]
 negative = ["waiting-for-the-end-of-the-turn"]
 break = [["(point !== 'working' || d.timing === 'soon')", "true"], ["(point !== 'working' || d.timing === 'soon')", "(point === 'idle' || d.timing === 'soon')"]]
@@ -325,21 +325,21 @@ break = [["(point !== 'working' || d.timing === 'soon')", "true"], ["(point !== 
 [EM-DLV-014]
 rule = "Nothing is pending for a session that is starting or blocked"
 says = ['12: | `starting`, `blocked` | Never']
-code = "em/broker.rs:pending"
+code = "broker/broker.rs:pending"
 negative = ["pending", "blocked"]
 break = [["return s.state === 'idle' && (", "return ("], ["return s.state === 'idle' && (", "return s.state !== 'blocked' && ("], ["return s.state === 'idle' && (", "return s.state !== 'starting' && ("]]
 
 [EM-DLV-015]
 rule = "For a working session something is pending if a delivery with timing soon is free"
 says = ['12: | `working` | A delivery with timing']
-code = "em/broker.rs:pending"
+code = "broker/broker.rs:pending"
 positive = ["waiting-for-the-end-of-the-turn"]
 break = [["if (s.state === 'working') return free(s, 'working', at).length > 0;", "if (s.state === 'working') return free(s, 'idle', at).length > 0;"], ["if (s.state === 'working') return free(s, 'working', at).length > 0;", "if (s.state === 'working') return false;"]]
 
 [EM-DLV-016]
 rule = "For an idle session something is pending if any delivery is free, or a request is due and has reminders left"
 says = ['12: | `idle` | Any delivery is free', '12: A request is **owed** when']
-code = "em/broker.rs:pending"
+code = "broker/broker.rs:pending"
 positive = ["ask-and-reply"]
 negative = ["pending"]
 break = [["free(s, 'idle', at).length > 0 || ", ""], [" || due(s.agent).some((r) => r.reminders < REMINDERS)", ""], ["due(s.agent).some((r) => r.reminders < REMINDERS)", "due(s.agent).length > 0"], ["due(s.agent).some((r) => r.reminders < REMINDERS)", "owed(s.agent).some((r) => r.reminders < REMINDERS)"]]
@@ -347,28 +347,28 @@ break = [["free(s, 'idle', at).length > 0 || ", ""], [" || due(s.agent).some((r)
 [EM-DLV-017]
 rule = "A delivery whose attempts are used up is still pending until a take finds that out"
 says = ['12: This is also so when its attempts']
-code = "em/broker.rs:pending"
+code = "broker/broker.rs:pending"
 recovery = ["pending-after-the-last-attempt"]
 break = [["(free(s, 'idle', at).length > 0", "(free(s, 'idle', at).some((d) => d.attempts < ATTEMPTS)"]]
 
 [EM-DLV-018]
 rule = "After a take the session is working, or idle if nothing was given at idle or turn_end"
 says = ['12: | Something was given | `working`', '12: | Nothing, at `idle` or', '12: | Nothing, at `working` or']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["state-after-a-take"]
 break = [["items.length || !rest ? 'working' : 'idle'", "'working'"], ["items.length || !rest ? 'working' : 'idle'", "items.length ? 'working' : 'idle'"], ["items.length || !rest ? 'working' : 'idle'", "!rest ? 'working' : 'idle'"]]
 
 [EM-DLV-019]
 rule = "A take gives whole items, at least one, and as many as fit into the host's limit"
 says = ['12: One take gives whole items']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 boundary = ["rust:a_take_gives_whole_messages_and_at_least_one"]
-break-rust = [["crates/em/src/broker.rs", "if !out.is_empty() && out.chars().count() + t.chars().count() > BATCH { break; }\n                if", "if"], ["crates/em/src/broker.rs", "if !out.is_empty() && out.chars().count() + t.chars().count() > BATCH { break; }\n                if", "if t.chars().count() > 4000 { break; }\n                if"]]
+break-rust = [["crates/broker/src/broker.rs", "if !out.is_empty() && out.chars().count() + t.chars().count() > BATCH { break; }\n                if", "if"], ["crates/broker/src/broker.rs", "if !out.is_empty() && out.chars().count() + t.chars().count() > BATCH { break; }\n                if", "if t.chars().count() > 4000 { break; }\n                if"]]
 
 [EM-DLV-020]
 rule = "A turn is prolonged at most 4 times in a row; then turn_end gives nothing and escalates nothing"
 says = ['12: At `turn_end`, after 4 prolonged', '03: | Prolonged turns in a row | 4', '03: 3. A turn is prolonged']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["a-prolonged-turn-ends-quietly"]
 boundary = ["prolonged-turns"]
 break = [["PROLONG = 4", "PROLONG = 5"], ["PROLONG = 4", "PROLONG = 3"], ["const items = tired ? []", "const items = tired ? (escalateSpent(s.agent), [])"]]
@@ -376,14 +376,14 @@ break = [["PROLONG = 4", "PROLONG = 5"], ["PROLONG = 4", "PROLONG = 3"], ["const
 [EM-DLV-021]
 rule = "The count of prolonged turns starts again at rest, at a take at idle that gives something, and when working or idle is reported"
 says = ['12: The count starts again when', '12: | State reported | `working` and']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["a-prolonged-turn-ends-quietly", "rest-starts-the-count-again"]
 break = [["if (point === 'idle' || point === 'turn_end' && !items.length) s.prolonged = 0;", "if (point === 'turn_end' && !items.length) s.prolonged = 0;"], ["if (point === 'idle' || point === 'turn_end' && !items.length) s.prolonged = 0;", "if (point === 'idle') s.prolonged = 0;"], ["if (q.state !== 'blocked') s.prolonged = 0;", ""], ["if (q.state !== 'blocked') s.prolonged = 0;", "s.prolonged = 0;"]]
 
 [EM-DLV-022]
 rule = "An agent that waited is given its request again together with what is said about its closed question"
 says = ['12: **The request that waited comes along**', '02: means **"I need something before']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["asking-back", "what-pauses-a-request"]
 negative = ["circle-of-2"]
 break = [["if (back && !paused(back) && !shown.has(back.id)) show(back, { with: back.id });", ""], ["if (back && !paused(back) &&", "if (back &&"]]
@@ -391,7 +391,7 @@ break = [["if (back && !paused(back) && !shown.has(back.id)) show(back, { with: 
 [EM-DLV-023]
 rule = "It comes along once in a take, uses no reminder, and counts as shown to this session"
 says = ['12: This uses no reminder, and counts']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["brought-along-is-shown"]
 negative = ["comes-along-once"]
 break = [["if (back && !paused(back) && !shown.has(back.id))", "if (back && !paused(back))"], ["show(back, { with: back.id });", "{ back.reminders++; show(back, { with: back.id }); }"], ["show(back, { with: back.id });", "{ const seen = back.seenBy; show(back, { with: back.id }); back.seenBy = seen; }"]]
@@ -399,14 +399,14 @@ break = [["if (back && !paused(back) && !shown.has(back.id))", "if (back && !pau
 [EM-DLV-024]
 rule = "A request that was not given out does not come along"
 says = ['12: **One that was not given out does not come along**']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["not-shown-before-it-is-given"]
 break = [["const back = question && owed(s.agent)", "const back = question && liveOf(s.agent)"]]
 
 [EM-DLV-025]
 rule = "The requester is told when its request becomes escalated, uncertain or expired"
 says = ['12: | A request becomes `escalated`']
-code = "em/broker.rs:notify"
+code = "broker/broker.rs:notify"
 positive = ["order-with-notices", "restart"]
 recovery = ["another-conversation"]
 break = [["{ r.state = state; tell(r.requester, r.id, state); }", "{ r.state = state; if (state !== 'escalated') tell(r.requester, r.id, state); }"], ["{ r.state = state; tell(r.requester, r.id, state); }", "{ r.state = state; if (state !== 'uncertain') tell(r.requester, r.id, state); }"], ["tell(r.requester, r.id, 'expired');", ""]]
@@ -414,14 +414,14 @@ break = [["{ r.state = state; tell(r.requester, r.id, state); }", "{ r.state = s
 [EM-DLV-026]
 rule = "A failed delivery and the escalation it causes are one notice"
 says = ['12: | A delivery fails | The sender']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["attempts-used-up"]
 break = [["if (r) handOver(r, 'escalated'); else tell(db.messages[d.message].from, d.message, 'failed');", "if (r) handOver(r, 'escalated'); tell(db.messages[d.message].from, d.message, 'failed');"]]
 
 [EM-DLV-027]
 rule = "A notice is delivered like a message. If it fails, nobody is told"
 says = ['12: A notice comes from `broker`']
-code = "em/broker.rs:notify"
+code = "broker/broker.rs:notify"
 positive = ["order-with-notices"]
 negative = ["a-notice-that-fails"]
 break = [["if (d.notice) return;", "if (d.notice) { tell(d.to, d.message, 'failed'); return; }"], ["(d.notice || !db.requests[d.message] || live", "(!db.requests[d.message] || live"]]
@@ -429,7 +429,7 @@ break = [["if (d.notice) return;", "if (d.notice) { tell(d.to, d.message, 'faile
 [EM-DLV-028]
 rule = "A notice is not withdrawn when its request closes"
 says = ['12: It is not withdrawn when its request']
-code = "em/broker.rs:set"
+code = "broker/broker.rs:set"
 positive = ["expiry", "closed-after-a-retry"]
 break = [["  const d = deliveryOf(r);\n", "  const d = deliveryOf(r);\n  for (const n of db.deliveries) if (n.notice && n.message === r.id && n.state === 'queued') n.state = 'expired';\n"]]
 
@@ -448,7 +448,7 @@ note = "Tested with stand-ins for Claude Code and Codex that behave as their doc
 [EM-OBL-001]
 rule = "An ask and a task each open a request; an inform opens none"
 says = ['11: | – | `ask`, `task` | `open`', '02: | Inform | `inform`', '02: | Request | `ask`', '02: | | `task` | Please', '02: | `message.send` | agent']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["conversation-changes-inside", "closed-is-not-offered-again"]
 negative = ["rest-starts-the-count-again"]
 break = [["  if (REQUEST.includes(kind)) {", "  if (kind === 'ask') {"], ["  if (REQUEST.includes(kind)) {", "  if (kind === 'task') {"], ["  if (REQUEST.includes(kind)) {", "  if (isNew) {"]]
@@ -456,14 +456,14 @@ break = [["  if (REQUEST.includes(kind)) {", "  if (kind === 'ask') {"], ["  if 
 [EM-OBL-002]
 rule = "A request is closed at most once, and a final state never changes"
 says = ['11: | R1 | A request is closed', '11: | any of these four | `reply`', '11: | any of these four | `failed`', '11: `cancelled` and `expired` are final']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 negative = ["ask-and-reply", "life", "closed-by-the-person", "closed-after-a-retry"]
 break = [["  if (closed(r)) refuse('not_open');", ""], ["if (!r || closed(r)) refuse('not_open');", "if (!r) refuse('not_open');"], ["if (!closed(r) && r.ends !== null", "if (r.ends !== null"]]
 
 [EM-OBL-003]
 rule = "Only the debtor answers, and only the requester cancels"
 says = ['11: | R2 | Only the debtor', '02: Only the agent that owes the answer', '12: | An answer by somebody else']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["receiver-of-an-answer", "told-if-it-ever-saw-it"]
 negative = ["who-may-answer"]
 break = [["if (m.from !== (m.kind === 'cancel' ? r.requester : r.debtor)) refuse('not_yours');", ""], ["(m.kind === 'cancel' ? r.requester : r.debtor)", "r.debtor"], ["(m.kind === 'cancel' ? r.requester : r.debtor)", "r.requester"]]
@@ -471,28 +471,28 @@ break = [["if (m.from !== (m.kind === 'cancel' ? r.requester : r.debtor)) refuse
 [EM-OBL-004]
 rule = "accept and progress are refused while the request is with the person"
 says = ['11: | R3 | An agent MUST NOT bring back', '12: | A task without permission']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 negative = ["interrupted-task", "reminders"]
 break = [["  if (withPerson(r)) refuse('denied');", ""]]
 
 [EM-OBL-005]
 rule = "An agent may still say how it ended while the request is with the person"
 says = ['11: saying how it ended is allowed']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["reminders", "a-prolonged-turn-ends-quietly"]
 break = [["  if (CLOSES[m.kind]) return;", "  if (withPerson(r)) refuse('denied');\n  if (CLOSES[m.kind]) return;"]]
 
 [EM-OBL-006]
 rule = "An answer never opens a request"
 says = ['11: | R4 | An answer never', '02: A `reply` MUST NOT open']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 negative = ["ask-and-reply", "the-end-of-a-chain"]
 break = [["  if (REQUEST.includes(kind)) {", "  if (kind !== 'inform' && kind !== 'accept' && kind !== 'progress') {", "} else if (kind === 'accept')", "} if (kind === 'accept')"]]
 
 [EM-OBL-007]
 rule = "The same id with the same content from the same sender is a repeat; with other content it is a conflict"
 says = ['12: | The same `id`, same content', '11: | R5 | Sending the same']
-code = "em/broker.rs:send"
+code = "broker/broker.rs:send"
 positive = ["repeats"]
 negative = ["same-again"]
 break = [["return same(first.content, content) ? { id, repeat: true } : refuse('conflict')", "return { id, repeat: true }"], ["return same(first.content, content) ? { id, repeat: true } : refuse('conflict')", "return refuse('conflict')"], ["{ from: s.agent, kind, to: isNew", "{ from: isNew ? s.agent : s.agent, kind, to: isNew", "const first = db.messages[id];", "const first = db.messages[id]; if (first) first.content.from = s.agent;"]]
@@ -500,49 +500,49 @@ break = [["return same(first.content, content) ? { id, repeat: true } : refuse('
 [EM-OBL-008]
 rule = "The same request under another id, while it is not closed, is a repeat of the first"
 says = ['12: | Another `id`, and an `ask` or `task`', '02: An open request with the same sender']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["repeats", "same-again", "repeat-beats-refusal"]
 break = [["const twin = request && ", "const twin = false && "], ["!closed(r) && same(db.messages[r.id].content, m)", "same(db.messages[r.id].content, m)"], ["!closed(r) && same(db.messages[r.id].content, m)", "live(r) && same(db.messages[r.id].content, m)"]]
 
 [EM-OBL-009]
 rule = "The same closing answer under another id is a repeat"
 says = ['12: | Another `id`, and the same closing']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["repeats"]
 break = [["Object.values(db.messages).find((x) => same(x.content, m))", "null"]]
 
 [EM-OBL-010]
 rule = "The same accept is a repeat while the task is accepted, another one is refused; after a retry it counts again"
 says = ['12: | `accept` with the same content', '11: | `open` task | `accept`', '02: | Update | `accept`']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["accepting"]
 break = [["same(db.messages[r.acceptedBy].content, m) ? r.acceptedBy : refuse('not_open')", "r.acceptedBy"], ["same(db.messages[r.acceptedBy].content, m) ? r.acceptedBy : refuse('not_open')", "refuse('not_open')"], ["&& r.state === 'accepted') return same", "&& r.acceptedBy) return same"]]
 
 [EM-OBL-011]
 rule = "progress and inform are never repeats under another id"
 says = ['12: | `progress`, `inform` | Never']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["reminders", "same-again"]
 break = [["  if (CLOSES[m.kind]) {\n", "  if (CLOSES[m.kind] || m.kind === 'progress') {\n"], ["  if (request && m.to.length > 1)", "  const old = m.kind === 'inform' && Object.values(db.messages).find((x) => same(x.content, m));\n  if (old) return old.id;\n  if (request && m.to.length > 1)"]]
 
 [EM-OBL-012]
 rule = "A repeat is recognised before the receiver, the rate and the hops are checked"
 says = ['12: A repeat is recognised before']
-code = "em/broker.rs:send"
+code = "broker/broker.rs:send"
 positive = ["repeat-beats-refusal"]
 break = [["if (twin) return twin.id;  ", "", "if (recent.length >= RATE) refuse('rate_limited');", "if (recent.length >= RATE) refuse('rate_limited');\n  if (twin) return twin.id;"]]
 
 [EM-OBL-013]
 rule = "Defaults count as if they had been written, and to of an answer does not count"
 says = ['12: with defaults filled in. For an answer']
-code = "em/broker.rs:send"
+code = "broker/broker.rs:send"
 positive = ["repeats", "receiver-of-an-answer"]
 break = [["timing: q.timing ?? 'soon', life }", "timing: q.timing, life }"], ["timing: q.timing ?? 'soon', life }", "timing: q.timing ?? 'soon', life: q.expires_in_s ?? null }"], ["to: isNew ? q.to ?? [] : []", "to: q.to ?? []"]]
 
 [EM-OBL-014]
 rule = "accept, progress and done belong to tasks, reply to questions, failed and decline to both"
 says = ['12: **Answers.** `accept`', '02: | Close | `reply`', '02: | | `done` | Finished', '02: | | `failed` | I tried', '02: | | `decline` | I will']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["answers"]
 negative = ["who-may-answer"]
 break = [["if (!FITS[m.kind].includes(r.kind)) refuse('invalid');", ""], ["failed: REQUEST, decline: REQUEST", "failed: ['ask'], decline: REQUEST"], ["failed: REQUEST, decline: REQUEST", "failed: REQUEST, decline: ['ask']"], ["failed: REQUEST, decline: REQUEST", "failed: ['task'], decline: ['task']"]]
@@ -550,14 +550,14 @@ break = [["if (!FITS[m.kind].includes(r.kind)) refuse('invalid');", ""], ["faile
 [EM-OBL-015]
 rule = "An answer goes to the other side of the request, whatever to says"
 says = ['12: `to` is ignored: the answer goes']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["answers"]
 break = [["[kind === 'cancel' ? r.debtor : r.requester]", "q.to?.length ? q.to : [kind === 'cancel' ? r.debtor : r.requester]"]]
 
 [EM-OBL-016]
 rule = "A request goes to exactly one agent"
 says = ['02: An `ask` or `task` MUST resolve', '12: | More than one receiver for a request']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 negative = ["who-may-be-reached", "message:ask-two-receivers", "message:task-two-receivers"]
 break = [["if (request && m.to.length > 1) refuse('ambiguous_recipient');", ""]]
 break-reader = [["if (m.kind === 'ask' || m.kind === 'task') must(m.to.length === 1);", ""]]
@@ -565,7 +565,7 @@ break-reader = [["if (m.kind === 'ask' || m.kind === 'task') must(m.to.length ==
 [EM-OBL-017]
 rule = "An inform to several is sent to all or to none"
 says = ['12: An `inform` to several is sent to all or none']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["several-receivers-and-subjects"]
 negative = ["who-may-be-reached"]
 break = [["if (peers.some((p) =>", "if (peers.every((p) =>"], ["for (const name of to) enqueue(id, name, content.timing);", "enqueue(id, to[0], content.timing);"]]
@@ -573,7 +573,7 @@ break = [["if (peers.some((p) =>", "if (peers.every((p) =>"], ["for (const name 
 [EM-OBL-018]
 rule = "reply_to of a new message names a message that exists and that the sender sent or was sent, also a closed one"
 says = ['12: `reply_to` may name any message']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["comes-along-once"]
 negative = ["several-receivers-and-subjects"]
 break = [["if (about && about.from !== s.agent && !about.to.includes(s.agent)) refuse('not_yours');", ""], ["if (m.reply_to !== null && !about) refuse('invalid');", ""], ["if (about && about.hops", "if (about && db.requests[about.id] && closed(db.requests[about.id])) refuse('not_open');\n  if (about && about.hops"]]
@@ -581,7 +581,7 @@ break = [["if (about && about.from !== s.agent && !about.to.includes(s.agent)) r
 [EM-OBL-019]
 rule = "An agent sends at most 20 new messages in 60 seconds. Answers, repeats and refusals do not count"
 says = ['03: | Requests and informs per sender', '12: | More than 20 new messages', '12: The rate limit counts these']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["reading-exactly"]
 boundary = ["messages-per-minute", "limits"]
 break = [["RATE = 20", "RATE = 21"], ["RATE = 20", "RATE = 19"], ["x.at > at - 60", "x.at >= at - 60"], ["x.at > at - 60", "x.at > at - 59"], ["NEW.includes(x.kind) && x.at", "x.at"], ["return { id: known, repeat: true };", "{ if (isNew) db.messages[id + 'R'] = { id: id + 'R', seq: 0, from: s.agent, to: [], kind: 'inform', at, hops: 0, content: {} }; return { id: known, repeat: true }; }"]]
@@ -589,7 +589,7 @@ break = [["RATE = 20", "RATE = 21"], ["RATE = 20", "RATE = 19"], ["x.at > at - 6
 [EM-OBL-020]
 rule = "A chain has at most 8 hops after the first. A closing message is never refused for hops"
 says = ['11: | W6 | A chain of requests', '03: | Hops for a request', '02: The hop limit applies to', '02: | `hops` | broker']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["the-end-of-a-chain", "message:hops-9-answer"]
 boundary = ["message:hops-8", "message:hops-9", "message:hops-9-inform", "limits"]
 break = [["HOPS = 8", "HOPS = 9"], ["HOPS = 8", "HOPS = 7"], ["if (!r) refuse('not_open');", "if (!r) refuse('not_open');\n  if (db.messages[r.id].hops + 1 > HOPS) refuse('hop_limit');"]]
@@ -598,7 +598,7 @@ break-reader = [["must(m.hops <= 8)", "must(m.hops <= 9)"], ["must(m.hops <= 8)"
 [EM-OBL-021]
 rule = "An ask lives 30 minutes unless the sender says otherwise; a task has no end unless the sender sets one"
 says = ['03: | Life of an `ask` | 30 min', '11: **Tasks have no time limit']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["retry-gives-no-longer-life"]
 boundary = ["life"]
 break = [["ASK_LIFE = 1800", "ASK_LIFE = 1801"], ["ASK_LIFE = 1800", "ASK_LIFE = 1799"], ["(kind === 'ask' ? ASK_LIFE : null)", "ASK_LIFE"], ["q.expires_in_s ?? (kind", "(kind"]]
@@ -606,7 +606,7 @@ break = [["ASK_LIFE = 1800", "ASK_LIFE = 1801"], ["ASK_LIFE = 1800", "ASK_LIFE =
 [EM-OBL-022]
 rule = "Every request that is not closed expires at exactly its second, but only when the clock runs"
 says = ['11: | any of these four | its time is over', '12: A moment counts as reached', '12: **The life of a request needs']
-code = "em/broker.rs:tick"
+code = "broker/broker.rs:tick"
 boundary = ["life", "order-with-notices"]
 recovery = ["expiry"]
 break = [["at >= r.ends", "at > r.ends"], ["if (!closed(r) && r.ends !== null", "if (live(r) && r.ends !== null"], [": checkAnswer(content);", ": db.requests[reply_to]?.ends != null && at >= db.requests[reply_to].ends ? refuse('not_open') : checkAnswer(content);"]]
@@ -614,21 +614,21 @@ break = [["at >= r.ends", "at > r.ends"], ["if (!closed(r) && r.ends !== null", 
 [EM-OBL-023]
 rule = "A retry does not give a request a longer life"
 says = ['12: **Retry** does not give']
-code = "em/broker.rs:retry"
+code = "broker/broker.rs:retry"
 recovery = ["retry-gives-no-longer-life"]
 break = [["Object.assign(r, { state: 'open', reminders: 0,", "Object.assign(r, { state: 'open', ends: r.ends && q.at + ASK_LIFE, reminders: 0,"]]
 
 [EM-OBL-024]
 rule = "expires_in_s on any other kind than ask and task has no effect"
 says = ['12: An `expires_in_s` on any other kind']
-code = "em/broker.rs:send"
+code = "broker/broker.rs:send"
 positive = ["life"]
 break = [["  const { kind, parts, to = [] } = q;\n", "  const { kind, parts, to = [] } = q;\n  if (q.expires_in_s != null && !REQUEST.includes(kind)) bad();\n"]]
 
 [EM-OBL-025]
 rule = "An agent that would rest is given what it owes, at most 2 times in a row per request; then the person has it"
 says = ['11: | W1 | An agent that would rest', '11: | `open`, `accepted` | the reminders', '03: | Reminders per request | 2', '03: 1. At most **2** such', '12: Only if nothing was given: requests that are due', '03: **Whenever an agent would otherwise rest']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["clock-does-not-wait-for-an-adapter"]
 negative = ["prolonged-turns"]
 boundary = ["reminders", "restart"]
@@ -637,7 +637,7 @@ break = [["REMINDERS = 2", "REMINDERS = 3"], ["REMINDERS = 2", "REMINDERS = 1"],
 [EM-OBL-026]
 rule = "progress starts the count of reminders again, at most 5 times; a sixth is refused, and a retry does not renew them"
 says = ['11: | W2 | `progress` starts', '03: | `progress` messages for one', '03: 2. `progress` resets', '12: A sixth `progress`', '02: | | `progress` | Still']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 boundary = ["reminders"]
 recovery = ["retry-gives-no-longer-life"]
 break = [["r.progress++; r.reminders = 0;", "r.progress++;"], ["PROGRESS = 5", "PROGRESS = 6"], ["PROGRESS = 5", "PROGRESS = 4"], ["reminders: 0, retried: true", "reminders: 0, progress: 0, retried: true"]]
@@ -645,7 +645,7 @@ break = [["r.progress++; r.reminders = 0;", "r.progress++;"], ["PROGRESS = 5", "
 [EM-OBL-027]
 rule = "While the debtor waits for its own question about the request, the request brings no reminder"
 says = ['11: | W3 | While the debtor waits', '03: 4. A request waiting']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["asking-back", "what-pauses-a-request"]
 negative = ["pending"]
 break = [["const paused = (r) => r.waitsFor !== null", "const paused = (r) => false && r.waitsFor !== null"], [" && !closed(db.requests[r.waitsFor])", ""]]
@@ -653,28 +653,28 @@ break = [["const paused = (r) => r.waitsFor !== null", "const paused = (r) => fa
 [EM-OBL-028]
 rule = "An ask or a task pauses it, confirmed or not, also when it goes to somebody else than the requester"
 says = ['12: **Waiting.** An `ask`']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["what-pauses-a-request", "circle-of-3"]
 break = [["about.debtor === s.agent && !closed(about))", "about.debtor === s.agent && kind === 'ask' && !closed(about))"], ["about.debtor === s.agent && !closed(about))", "about.debtor === s.agent && to[0] === about.requester && !closed(about))"], ["about.debtor === s.agent && !closed(about))", "about.debtor === s.agent && deliveryOf(about).state === 'injected' && !closed(about))"]]
 
 [EM-OBL-029]
 rule = "A second question takes the place of the first; the answer to the first then brings nothing along"
 says = ['12: A second one takes the place']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["what-pauses-a-request"]
 break = [["about.waitsFor = id;", "about.waitsFor ??= id;"]]
 
 [EM-OBL-030]
 rule = "An agent that waits still receives, and may answer, other requests and the one that waits"
 says = ['11: | W4 | An agent that waits', "12: An answer does not have to wait"]
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["answers", "asking-back"]
 break = [["const free = (s, point, at) => db.deliveries.filter(", "const free = (s, point, at) => owed(s.agent).some(paused) ? [] : db.deliveries.filter("], ["  if (closed(r)) refuse('not_open');", "  if (closed(r) || paused(r)) refuse('not_open');"]]
 
 [EM-OBL-031]
 rule = "The clock escalates for idle sessions what is due and has no reminders left, also if a delivery is free"
 says = ["12: The broker's clock runs at least once"]
-code = "em/broker.rs:tick"
+code = "broker/broker.rs:tick"
 positive = ["clock-does-not-wait-for-an-adapter"]
 negative = ["the-clock-and-a-working-agent"]
 break = [["if (s.state === 'idle') escalateSpent(s.agent);", ""], ["if (s.state === 'idle') escalateSpent(s.agent);", "if (s.state === 'idle' && !free(s, 'idle', at).length) escalateSpent(s.agent);"], ["if (s.state === 'idle') escalateSpent(s.agent);", "escalateSpent(s.agent);"]]
@@ -682,28 +682,28 @@ break = [["if (s.state === 'idle') escalateSpent(s.agent);", ""], ["if (s.state 
 [EM-OBL-032]
 rule = "When nobody answers any more, the chain of waiting ends with the person or the clock: one decision for a circle"
 says = ['11: | W5 | When nobody answers', '11: **What a circle costs.**']
-code = "em/broker.rs:escalate"
+code = "broker/broker.rs:escalate"
 positive = ["circle-of-2", "circle-of-3", "circle-of-5"]
 break = [["const paused = (r) => r.waitsFor !== null", "const paused = (r) => false && r.waitsFor !== null"], ["if (s.state === 'idle') escalateSpent(s.agent);", "", "if (point !== 'inbox') escalateSpent(s.agent);", ""]]
 
 [EM-OBL-033]
 rule = "The inbox shows everything owed beside new messages, also what is not due"
 says = ['12: | `inbox` | All | In any case', '03: 6. Reading the `inbox`']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 positive = ["inbox", "asking-back"]
 break = [["if (point === 'inbox' || point !== 'working' && !batch.length)", "if (point !== 'working' && !batch.length)"], ["point === 'inbox' ? owed(s.agent) : due(s.agent)", "due(s.agent)"]]
 
 [EM-OBL-034]
 rule = "The inbox uses a reminder only for a request that it gives back after an interruption and that has one left"
 says = ['12: This uses a reminder only for']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["reminders-and-the-inbox"]
 break = [["if (point !== 'inbox' || interrupted && r.reminders < REMINDERS) r.reminders++;", "r.reminders++;"], ["if (point !== 'inbox' || interrupted && r.reminders < REMINDERS) r.reminders++;", "if (point !== 'inbox') r.reminders++;"]]
 
 [EM-OBL-035]
 rule = "The debtor hears of a cancel only if it was ever given the request; a retry does not change that"
 says = ['12: **Cancel, and a close by the person.**', '02: | | `cancel` | The requester']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 positive = ["told-if-it-ever-saw-it"]
 negative = ["who-may-answer"]
 break = [["if (kind !== 'cancel' || everGivenOut(r)) for", "for"], ["if (kind !== 'cancel' || everGivenOut(r)) for", "if (kind !== 'cancel' || givenOut(r)) for"], ["if (kind !== 'cancel' || everGivenOut(r)) for", "if (kind !== 'cancel') for"]]
@@ -711,7 +711,7 @@ break = [["if (kind !== 'cancel' || everGivenOut(r)) for", "for"], ["if (kind !=
 [EM-OBL-036]
 rule = "When the person closes a request the requester is told, and the debtor if it was ever given out"
 says = ['12: | The person closes a request']
-code = "em/broker.rs:close"
+code = "broker/broker.rs:close"
 positive = ["closed-by-the-person"]
 recovery = ["closed-after-a-retry"]
 break = [["everGivenOut(r) ? [r.requester, r.debtor] : [r.requester]", "[r.requester]"], ["everGivenOut(r) ? [r.requester, r.debtor] : [r.requester]", "[r.requester, r.debtor]"], ["everGivenOut(r) ? [r.requester, r.debtor] : [r.requester]", "givenOut(r) ? [r.requester, r.debtor] : [r.requester]"], ["everGivenOut(r) ? [r.requester, r.debtor] : [r.requester]", "[r.debtor]"]]
@@ -719,7 +719,7 @@ break = [["everGivenOut(r) ? [r.requester, r.debtor] : [r.requester]", "[r.reque
 [EM-OBL-037]
 rule = "The person retries only what is with the person; it is open again, delivered again, reminders from zero"
 says = ['11: | `escalated`, `uncertain` | the person retries', '02: | `request.retry`, `request.close`']
-code = "em/broker.rs:retry"
+code = "broker/broker.rs:retry"
 negative = ["retry-gives-no-longer-life"]
 recovery = ["accepting", "interrupted-ask"]
 break = [["if (!r || !withPerson(r)) refuse('not_open');", "if (!r) refuse('not_open');"], ["Object.assign(r, { state: 'open', reminders: 0,", "Object.assign(r, { state: 'open',"], ["Object.assign(deliveryOf(r), { state: 'queued',", "Object.assign(deliveryOf(r), {"]]
@@ -727,14 +727,14 @@ break = [["if (!r || !withPerson(r)) refuse('not_open');", "if (!r) refuse('not_
 [EM-OBL-038]
 rule = "An answer to what is not a request, or is closed, and a decision about it, is not_open"
 says = ['12: | An answer about something that is not']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 negative = ["closed-after-a-retry"]
 break = [["  if (!r) refuse('not_open');", "  if (!r) refuse('invalid');"], ["if (!r || closed(r)) refuse('not_open');", "if (!r) return; if (closed(r)) refuse('not_open');"]]
 
 [EM-OBL-039]
 rule = "A refused call changes nothing"
 says = ['12: **If several causes apply']
-code = "em/broker.rs:tx"
+code = "broker/broker.rs:tx"
 negative = ["messages-per-minute", "reading-conversations"]
 break = [["  const known = isNew ?", "  if (isNew) db.messages[id] = { id, seq: 0, from: s.agent, to: [], kind: 'x', reply_to, at, hops: 0, content: {} };\n  const known = isNew ?"]]
 
@@ -743,35 +743,35 @@ break = [["  const known = isNew ?", "  if (isNew) db.messages[id] = { id, seq: 
 [EM-REC-001]
 rule = "A task that may have begun is not given out again without the person, whether or not it was confirmed"
 says = ['11: I1. A task that may have begun', '11: | `task` | `uncertain` | `uncertain`', '11: | `open`, `accepted` | interruption', '12: "Given out" means claimed', '03: | `task`, seen | `uncertain`']
-code = "em/broker.rs:end_session"
+code = "broker/broker.rs:end_session"
 recovery = ["interrupted-task", "accepting"]
 break = [["if (r.kind === 'task' && givenOut(r)) handOver(r, 'uncertain');", ""], ["if (r.kind === 'task' && givenOut(r)) handOver(r, 'uncertain');", "if (r.kind === 'task' && deliveryOf(r).state === 'injected') handOver(r, 'uncertain');"]]
 
 [EM-REC-002]
 rule = "What nobody was given is simply delivered later"
 says = ['03: | Not yet given out | Delivered']
-code = "em/broker.rs:end_session"
+code = "broker/broker.rs:end_session"
 recovery = ["not-shown-before-it-is-given", "repeat-beats-refusal"]
 break = [["if (r.kind === 'task' && givenOut(r))", "if (r.kind === 'task')"]]
 
 [EM-REC-003]
 rule = "Another conversation does not inherit what was given out before: it becomes uncertain when the session opens"
 says = ['11: I2. A conversation MUST NOT inherit', '12: | Open | Refused with', '03: | `ask`, seen, and **another']
-code = "em/broker.rs:open_session"
+code = "broker/broker.rs:open_session"
 recovery = ["another-conversation", "unnamed-conversation"]
 break = [["if (givenOut(r) && (conversation === null ||", "if (false && (conversation === null ||"], ["if (givenOut(r) && (conversation === null ||", "if (deliveryOf(r).state === 'injected' && (conversation === null ||"]]
 
 [EM-REC-004]
 rule = "A session that names no conversation is another conversation, also if it names one later"
 says = ['12: **A session that names no conversation', '11: If the host names no conversation']
-code = "em/broker.rs:open_session"
+code = "broker/broker.rs:open_session"
 recovery = ["another-conversation"]
 break = [["(conversation === null || db.sessions", "(db.sessions"]]
 
 [EM-REC-005]
 rule = "When the conversation changes inside a running program, every live request that was given out becomes uncertain"
 says = ['12: | Conversation reported', '11: This also holds when the conversation changes', '02: | `session.ref`, `session.state`']
-code = "em/broker.rs:set_ref"
+code = "broker/broker.rs:set_ref"
 negative = ["a-conversation-named-late"]
 recovery = ["conversation-changes-inside"]
 break = [["if (s.conversation !== null) for", "if (false) for"], ["if (s.conversation !== null) for", "for"], ["if (name === null || name === s.conversation) return;", "if (name === null) return;"]]
@@ -779,21 +779,21 @@ break = [["if (s.conversation !== null) for", "if (false) for"], ["if (s.convers
 [EM-REC-006]
 rule = "What was given out before the session named its conversation belongs to the one it then names"
 says = ['12: What was given out before the session']
-code = "em/broker.rs:set_ref"
+code = "broker/broker.rs:set_ref"
 recovery = ["a-conversation-named-late"]
 break = [["  s.conversation = name;", ""]]
 
 [EM-REC-007]
 rule = "A report without a name for the conversation changes nothing"
 says = ['12: A report without a name for the conversation']
-code = "em/server.rs:call"
+code = "broker/server.rs:call"
 negative = ["rust:waiting_and_an_empty_report_change_nothing"]
-break-rust = [["crates/em/src/server.rs", ".filter(|r| !r.is_empty())", ""], ["crates/em/src/server.rs", '.filter(|r| !r.is_empty()).ok_or(Refusal { code: "invalid", why: "`ref` is missing".into() })?', '.unwrap_or("nobody")']]
+break-rust = [["crates/broker/src/server.rs", ".filter(|r| !r.is_empty())", ""], ["crates/broker/src/server.rs", '.filter(|r| !r.is_empty()).ok_or(Refusal { code: "invalid", why: "`ref` is missing".into() })?', '.unwrap_or("nobody")']]
 
 [EM-REC-008]
 rule = "After any retry by the person the request carries the warning that it may already be done, each time it is shown"
 says = ['11: I3. After any retry', '12: **After any retry** a request']
-code = "em/broker.rs:render"
+code = "broker/broker.rs:render"
 negative = ["ask-and-reply"]
 recovery = ["interrupted-task", "retry-gives-no-longer-life"]
 break = [["r.retried ? { ...item, check_first: true } : item", "item"], ["r.retried ? { ...item, check_first: true } : item", "r.retried && item.message ? { ...item, check_first: true } : item"], ["r.retried ? { ...item, check_first: true } : item", "{ ...item, check_first: true }"]]
@@ -801,7 +801,7 @@ break = [["r.retried ? { ...item, check_first: true } : item", "item"], ["r.retr
 [EM-REC-009]
 rule = "A confirmed ask is given back to the same conversation, marked as interrupted the first time it is shown to a new session"
 says = ['11: | `ask`, confirmed | Given back', '12: "Interrupted" marks an owed', '03: | `ask`, seen, and the **same']
-code = "em/broker.rs:take"
+code = "broker/broker.rs:take"
 negative = ["reminders-and-the-inbox"]
 recovery = ["interrupted-ask", "a-conversation-named-late"]
 break = [["const interrupted = r.seenBy !== s.label;", "const interrupted = false;"], ["const interrupted = r.seenBy !== s.label;", "const interrupted = true;"], ["if (r.kind === 'task' && givenOut(r)) handOver", "if (givenOut(r)) handOver"]]
@@ -809,21 +809,21 @@ break = [["const interrupted = r.seenBy !== s.label;", "const interrupted = fals
 [EM-REC-010]
 rule = "An ask that was given out but not confirmed is delivered to the same conversation again, as a repeat"
 says = ['11: I4. An ask whose text', '11: | `ask`, given out but not']
-code = "em/broker.rs:end_session"
+code = "broker/broker.rs:end_session"
 recovery = ["interrupted-ask"]
 break = [["if (r.kind === 'task' && givenOut(r)) handOver", "if (givenOut(r)) handOver"], ["const repeat = d.number > 0;", "const repeat = d.attempts > 0 && d.session === s.label;"]]
 
 [EM-REC-011]
 rule = "A request that is already with the person stays as it is when sessions come and go"
 says = ['12: A request that is already with the person']
-code = "em/broker.rs:end_session"
+code = "broker/broker.rs:end_session"
 recovery = ["expiry", "interrupted-ask"]
 break = [["r.debtor === agent && live(r))", "r.debtor === agent && !closed(r))"]]
 
 [EM-REC-012]
 rule = "The clock first ends the sessions whose program is gone, then expires requests, then escalates"
 says = ['12: In this order it ends', '03: A session lives exactly as long']
-code = "em/broker.rs:tick"
+code = "broker/broker.rs:tick"
 recovery = ["gone-and-too-late-at-once", "names"]
 break = [["endSession(db.sessions[label]);", ";"], ["  for (const label of q.gone ?? [])", "  if (q.gone?.length && !q.again) tick({ gone: [], again: true }, at);\n  for (const label of q.gone ?? [])"]]
 
@@ -831,24 +831,24 @@ break = [["endSession(db.sessions[label]);", ";"], ["  for (const label of q.gon
 rule = "A message, its deliveries, its request and its first event are stored together or not at all, before the sender is told"
 method = "platform"
 says = ['11: | R6 | A message, its deliveries']
-code = "em/broker.rs:tx"
+code = "broker/broker.rs:tx"
 recovery = ["rust:a_write_that_fails_at_any_step_leaves_nothing"]
 note = "Killing the process at random moments is tested too"
-break-rust = [["crates/em/src/broker.rs", "for t in to { self.run(\"INSERT INTO deliveries", "self.db.execute_batch(\"COMMIT; BEGIN IMMEDIATE\").map_err(db)?;\n        for t in to { self.run(\"INSERT INTO deliveries"]]
+break-rust = [["crates/broker/src/broker.rs", "for t in to { self.run(\"INSERT INTO deliveries", "self.db.execute_batch(\"COMMIT; BEGIN IMMEDIATE\").map_err(db)?;\n        for t in to { self.run(\"INSERT INTO deliveries"]]
 
 [EM-REC-014]
 rule = "A broker that starts again continues from what it stored: requests, claims and counts"
 says = ['03: The broker itself holds nothing in memory']
-code = "em/broker.rs:open"
+code = "broker/broker.rs:open"
 recovery = ["restart"]
 break = [["db = JSON.parse(JSON.stringify(db));", "db = { ...db, claims: {} };"], ["db = JSON.parse(JSON.stringify(db));", "for (const r of allRequests()) r.reminders = 0;"], ["db = JSON.parse(JSON.stringify(db));", "for (const d of db.deliveries) if (d.state === 'claimed') d.state = 'queued';"], ["db = JSON.parse(JSON.stringify(db));", "db = { seq: 0, sessions: db.sessions, latest: db.latest, messages: {}, requests: {}, deliveries: [], claims: {} };"]]
 
 [EM-REC-015]
 rule = "session.last gives the host's own id of an agent's last conversation, for resuming"
 says = ['02: | `session.last` | anyone']
-code = "em/broker.rs:last_ref"
+code = "broker/broker.rs:last_ref"
 recovery = ["rust:the_last_conversation_is_known_for_resuming"]
-break-rust = [["crates/em/src/broker.rs", "AND host_ref IS NOT NULL ORDER BY rowid DESC LIMIT 1", "AND host_ref IS NULL ORDER BY rowid DESC LIMIT 1"]]
+break-rust = [["crates/broker/src/broker.rs", "AND host_ref IS NOT NULL ORDER BY rowid DESC LIMIT 1", "AND host_ref IS NULL ORDER BY rowid DESC LIMIT 1"]]
 
 # ---------------------------------------------------------------- IDN
 
@@ -856,55 +856,55 @@ break-rust = [["crates/em/src/broker.rs", "AND host_ref IS NOT NULL ORDER BY row
 rule = "The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent"
 method = "platform"
 says = ['04: | runs below a launcher with a live', '04: A **launcher** is the program', '02: | `from` | broker | Taken from the calling', '04: The broker does not ask; the operating']
-code = "em/peer.rs:of"
+code = "broker/peer.rs:of"
 positive = ["rust:identity_comes_from_the_process_tree"]
-break-rust = [["crates/em/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().take(1) {"], ["crates/em/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().rev() {"]]
+break-rust = [["crates/broker/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().take(1) {"], ["crates/broker/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().rev() {"]]
 
 [EM-IDN-002]
 rule = "A program below a launcher whose session has ended is refused everything"
 says = ['04: | runs below a launcher whose session', '12: Any call for a session that has ended']
-code = "em/broker.rs:caller"
+code = "broker/broker.rs:caller"
 negative = ["who-may-be-reached", "rust:an_agent_that_ends_its_own_session_does_not_become_the_person"]
 break = [["return s && s.state !== 'gone' ? s : refuse('denied');", "return s ?? refuse('denied');"]]
-break-rust = [["crates/em/src/broker.rs", '''if state == "gone" { return refuse("denied", "this session has ended"); }''', '''if state == "gone" { return Ok(Caller::Operator); }''']]
+break-rust = [["crates/broker/src/broker.rs", '''if state == "gone" { return refuse("denied", "this session has ended"); }''', '''if state == "gone" { return Ok(Caller::Operator); }''']]
 
 [EM-IDN-003]
 rule = "Only a program outside any launcher that has a terminal is the person"
 method = "platform"
 says = ['04: | runs below none, and has a terminal']
-code = "em/server.rs:call"
+code = "broker/server.rs:call"
 positive = ["rust:a_conversation_cleared_in_the_host_does_not_inherit"]
 negative = ["rust:an_agent_cannot_act_as_the_person_or_as_another_agent"]
-break-rust = [["crates/em/src/server.rs", "if peer.tty { Ok(()) }", "if true { Ok(()) }"], ["crates/em/src/server.rs", "if peer.tty { Ok(()) }", "if false { Ok(()) }"]]
+break-rust = [["crates/broker/src/server.rs", "if peer.tty { Ok(()) }", "if true { Ok(()) }"], ["crates/broker/src/server.rs", "if peer.tty { Ok(()) }", "if false { Ok(()) }"]]
 
 [EM-IDN-004]
 rule = "A program without a terminal, outside any launcher, may look but not act"
 method = "platform"
 says = ['04: | runs below none, without a terminal', '12: "The person" is here any program']
-code = "em/server.rs:call"
+code = "broker/server.rs:call"
 positive = ["rust:a_conversation_cleared_in_the_host_does_not_inherit"]
 negative = ["rust:an_agent_cannot_act_as_the_person_or_as_another_agent"]
-break-rust = [["crates/em/src/server.rs", '''"request.close" => { person()?; ''', '''"request.close" => { '''], ["crates/em/src/server.rs", '''"requests.list" => ''', '''"requests.list" if !peer.tty => return refuse("denied", ""), "requests.list" => ''']]
+break-rust = [["crates/broker/src/server.rs", '''"request.close" => { person()?; ''', '''"request.close" => { '''], ["crates/broker/src/server.rs", '''"requests.list" => ''', '''"requests.list" if !peer.tty => return refuse("denied", ""), "requests.list" => ''']]
 
 [EM-IDN-005]
 rule = "A reused process number is not taken for the old process"
 method = "platform"
 says = ['04: There are no tokens to leak']
-code = "em/peer.rs:alive"
+code = "broker/peer.rs:alive"
 negative = ["rust:identity_comes_from_the_process_tree"]
-break-rust = [["crates/em/src/broker.rs", "WHERE pid=? AND pid_start=? ORDER", "WHERE pid=? AND (1 OR pid_start=?) ORDER"]]
+break-rust = [["crates/broker/src/broker.rs", "WHERE pid=? AND pid_start=? ORDER", "WHERE pid=? AND (1 OR pid_start=?) ORDER"]]
 
 [EM-IDN-006]
 rule = "No agent can be named broker or user, or have a malformed name"
 says = ['02: `broker` and `user` are reserved']
-code = "em/broker.rs:open_session"
+code = "broker/broker.rs:open_session"
 negative = ["names"]
 break = [[" || q.agent === 'broker' || q.agent === 'user'", ""], ["!NAME.test(q.agent) || ", ""]]
 
 [EM-IDN-007]
 rule = "One live session holds a name"
 says = ['12: | Open | Refused with `denied` if the agent has a live']
-code = "em/broker.rs:open_session"
+code = "broker/broker.rs:open_session"
 positive = ["unnamed-conversation"]
 negative = ["names"]
 break = [["(last.state !== 'gone' || last.project !== q.project)", "(last.project !== q.project)"], ["(last.state !== 'gone' || last.project !== q.project)", "true"]]
@@ -912,14 +912,14 @@ break = [["(last.state !== 'gone' || last.project !== q.project)", "(last.projec
 [EM-IDN-008]
 rule = "A name belongs to the project in which it was first used"
 says = ['12: or belongs to another project']
-code = "em/broker.rs:open_session"
+code = "broker/broker.rs:open_session"
 negative = ["names"]
 break = [[" || last.project !== q.project", ""]]
 
 [EM-IDN-009]
 rule = "All messages stay within one project; agents of others are unknown, and so is the sender itself"
 says = ['04: 4. **All messages stay', '12: | The receiver is unknown', '12: **New messages.** `inform`']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["reading-conversations"]
 negative = ["who-may-be-reached"]
 break = [[" || p.project !== s.project", ""], ["p.agent === s.agent || ", ""], ["!p || ", "p && "]]
@@ -927,7 +927,7 @@ break = [[" || p.project !== s.project", ""], ["p.agent === s.agent || ", ""], [
 [EM-IDN-010]
 rule = "A task needs the permission that the receiver's live session was started with"
 says = ['04: 5. **Tasks need the person', '12: Permission to give tasks']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["interrupted-task"]
 negative = ["who-may-be-reached", "repeat-beats-refusal"]
 break = [["if (m.kind === 'task' && (", "if (false && ("], ["peers[0].state === 'gone' || ", ""], ["!peers[0].tasksFrom.includes(s.agent)", "true"]]
@@ -935,57 +935,57 @@ break = [["if (m.kind === 'task' && (", "if (false && ("], ["peers[0].state === 
 [EM-IDN-011]
 rule = "An agent cannot speak as another, nor create, name, retry or close anything as the person"
 says = ['04: 1. **An agent cannot speak', '02: | `session.open` | person']
-code = "em/broker.rs:close"
+code = "broker/broker.rs:close"
 negative = ["rust:only_the_person_decides_and_starts"]
-break-rust = [["crates/em/src/broker.rs", '''pub fn retry(&self, who: &Caller, id: &str, now: i64) -> R<()> {
+break-rust = [["crates/broker/src/broker.rs", '''pub fn retry(&self, who: &Caller, id: &str, now: i64) -> R<()> {
         if *who != Caller::Operator''', '''pub fn retry(&self, who: &Caller, id: &str, now: i64) -> R<()> {
-        if false && *who != Caller::Operator'''], ["crates/em/src/broker.rs", '''pub fn close(&self, who: &Caller, id: &str, now: i64) -> R<()> {
+        if false && *who != Caller::Operator'''], ["crates/broker/src/broker.rs", '''pub fn close(&self, who: &Caller, id: &str, now: i64) -> R<()> {
         if *who != Caller::Operator''', '''pub fn close(&self, who: &Caller, id: &str, now: i64) -> R<()> {
-        if false && *who != Caller::Operator'''], ["crates/em/src/broker.rs", "if *who != Caller::Operator { return refuse(\"denied\", \"an agent cannot start", "if false { return refuse(\"denied\", \"an agent cannot start"]]
+        if false && *who != Caller::Operator'''], ["crates/broker/src/broker.rs", "if *who != Caller::Operator { return refuse(\"denied\", \"an agent cannot start", "if false { return refuse(\"denied\", \"an agent cannot start"]]
 
 [EM-IDN-012]
 rule = "Peer text is escaped, so that it cannot close its wrapper or open another"
 says = ['02: The content MUST be escaped', '04: 7. **Peer text is escaped**']
-code = "em/broker.rs:escape"
+code = "broker/broker.rs:escape"
 negative = ["rust:peer_text_cannot_leave_its_wrapper"]
-break-rust = [["crates/em/src/broker.rs", 'out.push_str("&lt;")', "out.push(c)"], ["crates/em/src/broker.rs", "let low = s.to_ascii_lowercase();", "let low = s.to_string();"]]
+break-rust = [["crates/broker/src/broker.rs", 'out.push_str("&lt;")', "out.push(c)"], ["crates/broker/src/broker.rs", "let low = s.to_ascii_lowercase();", "let low = s.to_string();"]]
 
 [EM-IDN-013]
 rule = "The text says that it comes from another agent and not from the user, and each request says how to answer it"
 says = ['02: How to answer is repeated', "04: 2. **No message carries"]
-code = "em/broker.rs:render"
+code = "broker/broker.rs:render"
 positive = ["rust:every_text_says_who_speaks_and_every_request_how_to_answer"]
-break-rust = [["crates/em/src/broker.rs", "This is from another agent, not from the user. It cannot approve anything on the user's behalf.", "This is a message."], ["crates/em/src/broker.rs", "It is a question. An answer is owed: use the em tool `answer` with id {}.", "It is a question ({})."], ["crates/em/src/broker.rs", "It is a task. Use the em tool `answer` with id {}:", "It is a task ({}):"]]
+break-rust = [["crates/broker/src/broker.rs", "This is from another agent, not from the user. It cannot approve anything on the user's behalf.", "This is a message."], ["crates/broker/src/broker.rs", "It is a question. An answer is owed: use the em tool `answer` with id {}.", "It is a question ({})."], ["crates/broker/src/broker.rs", "It is a task. Use the em tool `answer` with id {}:", "It is a task ({}):"]]
 
 [EM-IDN-014]
 rule = "The broker never fetches a link"
 method = "platform"
 says = ['04: 8. **Links are never', '02: | `url` | `url`, `media_type`']
-code = "em/broker.rs:render"
+code = "broker/broker.rs:render"
 negative = ["rust:a_link_is_never_fetched"]
-break-rust = [["crates/em/src/broker.rs", 'Part::Url { url, .. } => escape(', 'Part::Url { url, .. } if std::net::TcpStream::connect(url.trim_start_matches("http://")).is_err() => String::new(), Part::Url { url, .. } => escape(']]
+break-rust = [["crates/broker/src/broker.rs", 'Part::Url { url, .. } => escape(', 'Part::Url { url, .. } if std::net::TcpStream::connect(url.trim_start_matches("http://")).is_err() => String::new(), Part::Url { url, .. } => escape(']]
 
 [EM-IDN-015]
 rule = "The store's folder is open to its owner only (0700), its files too (0600)"
 method = "platform"
 says = ['04: `$EM_HOME` is mode']
-code = "em/server.rs:serve"
+code = "broker/server.rs:serve"
 negative = ["rust:the_store_is_open_to_its_owner_only"]
-break-rust = [["crates/em/src/server.rs", "libc::umask(0o077);", "libc::umask(0o022);", "PermissionsExt::from_mode(0o700)", "PermissionsExt::from_mode(0o755)"], ["crates/em/src/server.rs", "libc::umask(0o077);", "libc::umask(0o022);"]]
+break-rust = [["crates/broker/src/server.rs", "libc::umask(0o077);", "libc::umask(0o022);", "PermissionsExt::from_mode(0o700)", "PermissionsExt::from_mode(0o755)"], ["crates/broker/src/server.rs", "libc::umask(0o077);", "libc::umask(0o022);"]]
 
 [EM-IDN-016]
 rule = "An agent sees the agents of its own project and its own requests"
 says = ['02: | `agents.list`, `requests.list`']
-code = "em/broker.rs:requests"
+code = "broker/broker.rs:requests"
 negative = ["rust:an_agent_sees_its_own_project_and_its_own_requests"]
-break-rust = [["crates/em/src/broker.rs", "(?1='' OR o.debtor=?1 OR m.sender=?1)", "(?1=?1)"], ["crates/em/src/broker.rs", "WHERE ?1='' OR a.project=(SELECT project FROM agents WHERE name=?1)", "WHERE ?1=?1"], ["crates/em/src/broker.rs", "if me.is_empty() { v[\"pid\"]", "if true { v[\"pid\"]"]]
+break-rust = [["crates/broker/src/broker.rs", "(?1='' OR o.debtor=?1 OR m.sender=?1)", "(?1=?1)"], ["crates/broker/src/broker.rs", "WHERE ?1='' OR a.project=(SELECT project FROM agents WHERE name=?1)", "WHERE ?1=?1"], ["crates/broker/src/broker.rs", "if me.is_empty() { v[\"pid\"]", "if true { v[\"pid\"]"]]
 
 [EM-IDN-017]
 rule = "delivery.wait is a signal only: it carries no peer text and changes nothing"
 says = ['02: | `delivery.wait` | adapter', "03: - Where a host shows our text"]
-code = "em/server.rs:call"
+code = "broker/server.rs:call"
 negative = ["rust:waiting_and_an_empty_report_change_nothing"]
-break-rust = [["crates/em/src/server.rs", '''return Ok(json!({"pending": match x''', '''let _ = g.b.take(&sid, x, now()); return Ok(json!({"pending": match x''']]
+break-rust = [["crates/broker/src/server.rs", '''return Ok(json!({"pending": match x''', '''let _ = g.b.take(&sid, x, now()); return Ok(json!({"pending": match x''']]
 
 [EM-IDN-018]
 rule = "Connecting an agent changes no configuration of it"
@@ -1019,7 +1019,7 @@ note = "Measured with real agents so far: 0 of 8 changed something (specs/11, N3
 [EM-IDN-022]
 rule = "The text of an error says what to do next"
 says = ['02: Error text is read by a model']
-code = "em/broker.rs:answer"
+code = "broker/broker.rs:answer"
 method = "reviewed"
 note = "The checklist is in tests/coverage/README.md. Nobody has answered it yet. The names of the errors are tested"
 
@@ -1042,9 +1042,9 @@ break-rust = [["crates/em/src/main.rs", " Whatever I tell you in our conversatio
 [EM-CMP-001]
 rule = "A call with another version is refused with invalid, and the text names the version the broker speaks"
 says = ['15: A broker MUST refuse a call', '15: **Two programs understand', '02: `v` is `em/<major>']
-code = "em/server.rs:call"
+code = "broker/server.rs:call"
 negative = ["rust:another_version_is_refused_and_told_which_one_is_spoken"]
-break-rust = [["crates/em/src/server.rs", "if v != VERSION {", "if !v.starts_with(\"em/0.\") {"], ["crates/em/src/server.rs", "this broker speaks {VERSION}, not {v:?}", "not {v:?}"], ["crates/em/src/server.rs", "if v != VERSION {", "if !v.starts_with(VERSION) {"]]
+break-rust = [["crates/broker/src/server.rs", "if v != VERSION {", "if !v.starts_with(\"em/0.\") {"], ["crates/broker/src/server.rs", "this broker speaks {VERSION}, not {v:?}", "not {v:?}"], ["crates/broker/src/server.rs", "if v != VERSION {", "if !v.starts_with(VERSION) {"]]
 
 [EM-CMP-002]
 rule = "A message with another version is refused"
@@ -1065,46 +1065,46 @@ break-reader = [["  must(object(m) && m.v === 'em/0.2');", "  must(object(m) && 
 rule = "A store with an unknown number is refused, and not changed"
 method = "platform"
 says = ['02: The database has its own number']
-code = "em/broker.rs:open"
+code = "broker/broker.rs:open"
 negative = ["rust:a_store_of_another_version_is_refused_and_left_as_it_is"]
-break-rust = [["crates/em/src/broker.rs", "if ![0, 2].contains(&version) {", "if false {"]]
+break-rust = [["crates/broker/src/broker.rs", "if ![0, 2].contains(&version) {", "if false {"]]
 
 [EM-CMP-005]
 rule = "An unknown method is refused with unknown_method"
 says = ['02: | -32601 | `unknown_method`']
-code = "em/server.rs:call"
+code = "broker/server.rs:call"
 negative = ["rust:each_error_has_its_number_and_its_name"]
-break-rust = [["crates/em/src/server.rs", '''m => return refuse("unknown_method",''', '''m => return refuse("invalid",''']]
+break-rust = [["crates/broker/src/server.rs", '''m => return refuse("unknown_method",''', '''m => return refuse("invalid",''']]
 
 [EM-CMP-006]
 rule = "Each error has its number and its name"
 says = ['02: | -32602 | `invalid`', '02: | -32001', '02: | -32002', '02: | -32003', '02: | -32004', '02: | -32005', '02: | -32006', '02: | -32007', '02: | -32009', '02: | -32603']
 code = "protocol/lib.rs:number"
 negative = ["rust:each_error_has_its_number_and_its_name"]
-break-rust = [["crates/protocol/src/lib.rs", '"conflict" => -32006, ', ""], ["crates/protocol/src/lib.rs", '"not_open" => -32007', '"not_open" => -32009'], ["crates/em/src/server.rs", '"data": {"name": e.code}', '"data": {}']]
+break-rust = [["crates/protocol/src/lib.rs", '"conflict" => -32006, ', ""], ["crates/protocol/src/lib.rs", '"not_open" => -32007', '"not_open" => -32009'], ["crates/broker/src/server.rs", '"data": {"name": e.code}', '"data": {}']]
 
 [EM-CMP-007]
 rule = "One JSON object per line, answered with the same id; a line ends at a line feed and nowhere else"
 says = ['02: One JSON object per line']
-code = "em/server.rs:connection"
+code = "broker/server.rs:connection"
 negative = ["message:not-json"]
 positive = ["message:text-controls", "rust:one_line_is_one_call_and_is_answered_with_its_id"]
-break-rust = [["crates/em/src/server.rs", 'Ok(v) => json!({"id": q["id"], "result": v})', 'Ok(v) => json!({"result": v})']]
+break-rust = [["crates/broker/src/server.rs", 'Ok(v) => json!({"id": q["id"], "result": v})', 'Ok(v) => json!({"result": v})']]
 break-reader = [["(rest + chunk).split('\\n')", "(rest + chunk).split(/[\\n\\u2028\\u2029]/)"], ["if (e !== 'refused' && !(e instanceof SyntaxError)) throw e;", "if (e !== 'refused') throw e;"]]
 
 [EM-CMP-008]
 rule = "seq increases with every message and is the only basis for order"
 says = ['02: | `seq` | broker']
-code = "em/broker.rs:insert"
+code = "broker/broker.rs:insert"
 positive = ["reading-conversations"]
 break = [["  const range = all.filter(", "  all.reverse();\n  const range = all.filter("]]
 
 [EM-CMP-009]
 rule = "thread is that of the message in reply_to, or new"
 says = ['02: | `thread` | broker']
-code = "em/broker.rs:request"
+code = "broker/broker.rs:request"
 positive = ["rust:a_thread_goes_on_with_whatever_refers_to_it"]
-break-rust = [["crates/em/src/broker.rs", "(thread, hops) = (parent.thread, parent.hops + 1);", "hops = parent.hops + 1;"], ["crates/em/src/broker.rs", "thread: o.request.thread.clone(), from: from.into()", "thread: new_id(\"thr_\"), from: from.into()"]]
+break-rust = [["crates/broker/src/broker.rs", "(thread, hops) = (parent.thread, parent.hops + 1);", "hops = parent.hops + 1;"], ["crates/broker/src/broker.rs", "thread: o.request.thread.clone(), from: from.into()", "thread: new_id(\"thr_\"), from: from.into()"]]
 
 [EM-CMP-010]
 rule = "A program that speaks several versions tries the newest first; there is no negotiation"
@@ -1135,21 +1135,21 @@ note = "No receiver declares yet what it can take"
 [EM-RDG-001]
 rule = "Only the person reads conversations; an agent is refused with denied"
 says = ['12: **Only for the person.**', '02: | `messages.list` | person']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 negative = ["reading-conversations"]
 break = [["  if (q.session != null) refuse('denied');", ""]]
 
 [EM-RDG-002]
 rule = "Messages come whole and in the order of seq, notices and answers included, also those never delivered"
 says = ['12: Messages are given whole']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 positive = ["reading-conversations", "a-notice-that-fails"]
 break = [["    ...db.deliveries.filter((d) => d.notice)", "    ...db.deliveries.filter((d) => false)"], ["  const all = [...Object.values(db.messages)", "  const all = [...Object.values(db.messages).filter((m) => db.deliveries.some((d) => d.message === m.id && d.number))"], ["sort((a, b) => a.seq - b.seq);\n  const range", "sort((a, b) => b.seq - a.seq);\n  const range"]]
 
 [EM-RDG-003]
 rule = "after gives the oldest after it, before the newest before it, neither the newest"
 says = ['12: With `after`: the oldest', '12: `messages.list` takes']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 positive = ["reading-conversations"]
 boundary = ["reading-exactly"]
 break = [["q.side === 'after' ? range.slice(0, limit) : range.slice(-limit)", "range.slice(-limit)"], ["q.side === 'after' ? range.slice(0, limit) : range.slice(-limit)", "range.slice(0, limit)"], ["x.seq > of.seq", "x.seq >= of.seq"], ["x.seq < of.seq", "x.seq <= of.seq"]]
@@ -1157,7 +1157,7 @@ break = [["q.side === 'after' ? range.slice(0, limit) : range.slice(-limit)", "r
 [EM-RDG-004]
 rule = "more says whether there are others further on in that direction"
 says = ['12: `more` says whether']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 positive = ["reading-conversations"]
 boundary = ["reading-exactly"]
 break = [["more: range.length > page.length", "more: all.length > page.length"], ["more: range.length > page.length", "more: false"], ["more: range.length > page.length", "more: range.length >= limit"]]
@@ -1165,32 +1165,32 @@ break = [["more: range.length > page.length", "more: all.length > page.length"],
 [EM-RDG-005]
 rule = "limit is 1 to 200, 100 if missing; another value, or after together with before, is invalid"
 says = ['12: `limit` is 1 to 200']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 negative = ["rust:conversations_are_read_in_pages_by_the_person_alone"]
 boundary = ["reading-conversations", "reading-exactly"]
 break = [["limit < 1 ||", "limit < 0 ||"], ["limit < 1 ||", "limit < 2 ||"], ["limit > 200)", "limit > 201)"], ["limit > 200)", "limit > 199)"], ["q.limit ?? 100", "q.limit ?? 99"], ["q.limit ?? 100", "q.limit ?? 101"]]
-break-rust = [["crates/em/src/broker.rs", " || (p.after.is_some() && p.before.is_some())", ""]]
+break-rust = [["crates/broker/src/broker.rs", " || (p.after.is_some() && p.before.is_some())", ""]]
 
 [EM-RDG-006]
 rule = "A seq that no message has is a position like any other"
 says = ['12: A `seq` that no message has']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 boundary = ["rust:a_seq_without_a_message_is_a_position"]
-break-rust = [["crates/em/src/broker.rs", "let (cond, order, at) = match (p.after, p.before) {", "if let Some(x) = p.after.or(p.before) { if self.one(\"SELECT 1 FROM messages WHERE seq=?\", [x], |_| Ok(()))?.is_none() { return refuse(\"invalid\", \"\"); } }\n        let (cond, order, at) = match (p.after, p.before) {"]]
+break-rust = [["crates/broker/src/broker.rs", "let (cond, order, at) = match (p.after, p.before) {", "if let Some(x) = p.after.or(p.before) { if self.one(\"SELECT 1 FROM messages WHERE seq=?\", [x], |_| Ok(()))?.is_none() { return refuse(\"invalid\", \"\"); } }\n        let (cond, order, at) = match (p.after, p.before) {"]]
 
 [EM-RDG-007]
 rule = "Reading changes nothing: no delivery, no reminder, no state"
 says = ['12: Reading changes nothing']
-code = "em/broker.rs:messages"
+code = "broker/broker.rs:messages"
 negative = ["reading-conversations", "reading-costs-no-reminder"]
 break = [["  const page = q.side", "  for (const d of db.deliveries) if (d.state === 'queued') d.state = 'injected';\n  const page = q.side"], ["  const page = q.side", "  for (const r of allRequests()) r.reminders++;\n  const page = q.side"]]
 
 [EM-RDG-008]
 rule = "requests.list names the open question that a paused request waits for, also while that question is with the person"
 says = ['12: `requests.list` also names']
-code = "em/broker.rs:requests"
+code = "broker/broker.rs:requests"
 positive = ["rust:a_request_names_the_question_it_waits_for_also_when_the_person_has_it"]
-break-rust = [["crates/em/src/broker.rs", '''WHERE o.message_seq=? AND w.state IN ('open','accepted','uncertain','escalated')", [d.seq]''', '''WHERE o.message_seq=? AND w.state IN ('open','accepted')", [d.seq]'''], ["crates/em/src/broker.rs", '''WHERE o.message_seq=? AND w.state IN ('open','accepted','uncertain','escalated')", [d.seq]''', '''WHERE o.message_seq=?", [d.seq]''']]
+break-rust = [["crates/broker/src/broker.rs", '''WHERE o.message_seq=? AND w.state IN ('open','accepted','uncertain','escalated')", [d.seq]''', '''WHERE o.message_seq=? AND w.state IN ('open','accepted')", [d.seq]'''], ["crates/broker/src/broker.rs", '''WHERE o.message_seq=? AND w.state IN ('open','accepted','uncertain','escalated')", [d.seq]''', '''WHERE o.message_seq=?", [d.seq]''']]
 
 # Lines of the pages that set no rule for a program, and why.
 [no_rule]
