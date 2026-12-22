@@ -31,11 +31,13 @@ use std::{collections::BTreeMap, process::Command};
 #[test] fn the_ordinary_program_has_no_test_clock() {
     let program = std::fs::read(env!("CARGO_BIN_EXE_em")).unwrap(); let word = b"EM_TEST_CLOCK"; assert!(!program.windows(word.len()).any(|w| w == word));
 }
-/// With debug assertions switched on as well: they say nothing about who will use a program.
+/// Debug assertions say nothing about who will use a program, and the flags for the compiler can optimise in any profile.
 #[test] fn an_optimised_or_released_build_refuses_the_test_clock() {
-    let check = |more: &[&str]| { let o = Command::new(env!("CARGO")).args(["check", "--offline", "--locked", "-p", "em-clock", "--target-dir", concat!(env!("CARGO_TARGET_TMPDIR"), "/refused")]).args(more).current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap(); (o.status.success(), String::from_utf8_lossy(&o.stderr).into_owned()) };
+    let check = |n: usize, more: &[&str], flags: &str| { let o = Command::new(env!("CARGO")).args(["check", "--offline", "--locked", "-p", "em-clock", "--target-dir", &format!("{}/refused-{n}", env!("CARGO_TARGET_TMPDIR"))]).args(more).env_remove("CARGO_ENCODED_RUSTFLAGS").env("RUSTFLAGS", flags).current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap(); (o.status.success(), String::from_utf8_lossy(&o.stderr).into_owned()) };
     let (release, set) = ("--release", ["--features", "test-clock"]); let all = |x: &[&'static str]| [x, &set].concat();
-    for (more, ok) in [(vec![release], true), (all(&[]), true), (all(&[release]), false), (all(&[release, "--config", "profile.release.debug-assertions=true"]), false), (all(&[release, "--config", "profile.release.opt-level=0"]), false), (all(&["--config", "profile.dev.opt-level=2"]), false)] {
-        let (built, said) = check(&more); assert_eq!(built, ok, "{more:?}: {said}"); assert_eq!(said.contains("is for tests"), !ok, "{more:?}: {said}");
-    }
+    let mut cases = vec![(vec![release], "", true), (vec![], "-O", true), (all(&[]), "", true), (all(&[]), "-C opt-level=0 -g", true), (all(&[release]), "", false), (all(&[release, "--config", "profile.release.debug-assertions=true"]), "", false), (all(&[release, "--config", "profile.release.opt-level=0"]), "", false), (all(&["--config", "profile.dev.opt-level=2"]), "", false)];
+    for flags in ["-O", "-gO", "-C opt-level=3", "-Copt-level=s", "-C opt_level=1", "--codegen opt-level=2", "--codegen=opt-level=z"] { cases.push((all(&[]), flags, false)); }
+    std::thread::scope(|s| for (n, (more, flags, ok)) in cases.iter().enumerate() { let check = &check; s.spawn(move || {
+        let (built, said) = check(n, more, flags); assert_eq!(built, *ok, "{more:?} {flags}: {said}"); assert_eq!(said.contains("is for tests"), !ok, "{more:?} {flags}: {said}");
+    }); });
 }
