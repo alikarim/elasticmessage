@@ -1,5 +1,5 @@
 //! How the broker behaves as its store grows. Closed history is written directly; what is measured goes through the broker.
-//! cargo run --release -p em --example load -- 1000 10000 100000 1000000
+//! cargo run --release -p em-broker --example load -- 1000 10000 100000 1000000
 use em_broker::*;
 use em_protocol::{Kind, Part, Timing};
 use std::time::Instant;

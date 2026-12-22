@@ -99,7 +99,7 @@ b → broker   message.send   kind reply, reply_to msg_1, text &quot;Yes, it ret
 </code></pre>
 <p>A <a href="traces.html">driver</a> is a small program around your broker: it reads a call per line and prints the answer. A <a href="messages.html">reader</a> reads a message per line and prints its hash. You need only the one that fits what you built.</p>
 <p>To find what the recorded questions do not cover, compare with our broker on generated ones, in this repository:</p>
-<pre><code>cargo build --release -p em --example trace
+<pre><code>cargo build --release -p em-broker --example trace
 python3 tests/behaviour/compare.py random target/release/examples/trace &quot;your driver&quot; 0 300
 </code></pre>
 <p><strong>If our broker contradicts these pages, the pages are right</strong> and we want to hear of it. A second broker, written from these pages alone, found <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">eleven such defects</a>.</p>

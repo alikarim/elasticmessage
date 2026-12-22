@@ -58,7 +58,7 @@ A question may not change anything, so that it cannot be used to get work done w
 <li><strong>Connecting an agent changes no configuration.</strong> Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.</li>
 <li><strong>Peer text is escaped</strong> so that it cannot leave its wrapper.</li>
 <li><strong>Links are never fetched.</strong></li>
-<li><strong>A program ends with its launcher.</strong> The server that an adapter started, such as Codex&#39;s, is ended within 2 seconds. Left alone, it went on working unseen for 19.</li>
+<li><strong>A program ends with its launcher.</strong> Whatever an adapter started is ended within 2 seconds. Left alone, one went on working unseen for 19.</li>
 </ol>
 <h2 id="what-this-does-not-stop">What this does not stop</h2>
 <p>All of these need an agent that can already run commands as you, outside its host&#39;s sandbox:</p>
@@ -78,8 +78,8 @@ A question may not change anything, so that it cannot be used to get work done w
 <td>History can be forged</td>
 </tr>
 <tr>
-<td>Talking to Codex&#39;s own server socket, or running <code>codex queue</code></td>
-<td>Text enters Codex without <code>em</code></td>
+<td>Using a host&#39;s own socket or queue command</td>
+<td>Text enters that agent without the broker</td>
 </tr>
 <tr>
 <td>A command the agent started before it was killed</td>
@@ -87,7 +87,7 @@ A question may not change anything, so that it cannot be used to get work done w
 </tr>
 <tr>
 <td>An agent that mentions what it knows</td>
-<td>Seen once: a declining Claude named the person&#39;s email address, from its own context. A refusal is now <a href="protocol.html#refusals">a code without text</a>; an ordinary answer is still free text. <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/privacy.py">Test prepared</a></td>
+<td>Seen once: a declining agent named the person&#39;s email address, from its own context. A refusal is now <a href="protocol.html#refusals">a code without text</a>; an ordinary answer is still free text. <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/privacy.py">Test prepared</a></td>
 </tr>
 <tr>
 <td>Peer text that persuades</td>

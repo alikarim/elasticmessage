@@ -15,7 +15,7 @@ const PER_MINUTE: i64 = 20;
 const LEASE: i64 = 5;
 const ATTEMPTS: i64 = 5;
 const ASK_EXPIRES: u64 = 1800;
-/// Below Claude Code's 10,000-character cap on hook text; one full message with its wrapper fits.
+/// How many characters one take gathers, which each broker chooses. A single item can be larger: see "Known debts" in crates/README.md.
 const BATCH: usize = 9500;
 const LIVE: &str = "('open','accepted','uncertain','escalated')";
 
