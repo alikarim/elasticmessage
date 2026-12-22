@@ -71,6 +71,12 @@ fn id(s: &str) -> String { s.split('.').next().unwrap().into() }
     for (m, p) in [("messages.list", json!({})), ("requests.list", json!({})), ("request.close", json!({"id": id}))] { let r = ask(m, p); assert!(r.contains("-32005"), "{m} after the end: {r}"); }
     assert_eq!(w.status()["requests"][0]["state"], "open");
 }
+#[test] fn another_version_is_refused_and_told_which_one_is_spoken() {
+    let mut w = World::new(); w.start("a", &[]);
+    let ask = |v: &str| w.run("a", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": v, "id": 1, "method": "agents.list", "params": {}}), w.home()));
+    assert!(ask("em/0.2").contains("result"));
+    for v in ["em/0.3", "em/0.1", "em/0.20", "em/1.0", ""] { let r = ask(v); assert!(r.contains("-32602") && r.contains("em/0.2"), "{v}: {r}"); }
+}
 #[test] fn a_broker_without_its_socket_makes_room_for_another() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "Which port?"})); let first = w.broker();
     std::fs::remove_file(w.dir.join("h/broker.sock")).unwrap();

@@ -39,7 +39,7 @@
 
 | # | Decision | Proposal |
 |---|---|---|
-| D3 | License | Open |
+| D3 | License | Apache-2.0 for code, pages, schema and vectors: anybody may use it, also in closed products, and contributors grant their patents. Waits for the owner |
 | D4 | Command name | `em`; check that it is free |
 | D7 | How are agents on other machines authenticated? | Not designed. Needed before any network use |
 | D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |

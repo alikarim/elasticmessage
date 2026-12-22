@@ -50,7 +50,8 @@ fn read<T: serde::de::DeserializeOwned>(p: Value) -> Result<T, Refusal> { serde_
 fn hung_up(c: &UnixStream) -> bool { let mut b = 0u8; unsafe { libc::recv(c.as_raw_fd(), (&raw mut b).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) == 0 } }
 
 fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p: Value) -> Result<Value, Refusal> {
-    if !v.starts_with("em/0.") { return refuse("invalid", format!("this broker speaks {VERSION}")); }
+    // While the major is 0 a minor version may change what something means.
+    if v != VERSION { return refuse("invalid", format!("this broker speaks {VERSION}, not {v:?}. Use the same version on both sides")); }
     let mut g = s.0.lock().unwrap();
     let who = g.b.caller(&peer.chain)?;
     // The person is at a terminal. A program without one, such as a detached helper, does not act for them.

@@ -17,8 +17,7 @@
   ],
   "properties": {
     "v": {
-      "type": "string",
-      "pattern": "^em/0\\.[0-9]+$"
+      "const": "em/0.2"
     },
     "id": {
       "type": "string",

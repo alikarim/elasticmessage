@@ -108,4 +108,4 @@ I1 and I2 speak of sessions and conversations that end or change. Within one, D4
 
 ## For another implementation
 
-Read [02](02-protocol.md) (messages, methods, errors), [03](03-delivery-and-obligations.md) (limits) and [12](12-broker.md) with this. [Behaviour traces](../tests/behaviour/README.md) put the same questions to any broker and compare the answers. A second broker, written from these pages alone, was tested with them: [result](../probes/SECOND-BROKER.md).
+Start with [14](14-implementing.md). Read [02](02-protocol.md) (messages, methods, errors), [03](03-delivery-and-obligations.md) (limits) and [12](12-broker.md) with this. [Behaviour traces](../tests/behaviour/README.md) put the same questions to any broker and compare the answers. A second broker, written from these pages alone, was tested with them: [result](../probes/SECOND-BROKER.md).

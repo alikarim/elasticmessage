@@ -1,0 +1,33 @@
+# Contributing
+
+Elastic Message is a protocol first and a program second. Useful contributions, the most useful first:
+
+1. **An exchange that goes wrong,** as a [trace](tests/behaviour/README.md) or as steps to repeat it.
+2. **A page that made you guess.** Say what you guessed. That is a defect of the page.
+3. **An implementation of your own:** [how](specs/14-implementing.md). Tell us, and we link to it.
+4. **An adapter** for another agent program. Say for each claim whether you [saw it or read it](specs/adapters/README.md#evidence-marks).
+5. Code for our broker.
+
+## Rules
+
+- **Protocol before code.** A change of behaviour starts with an issue, then the page, then a vector, then the broker: [how the protocol changes](specs/15-versioning.md#how-the-protocol-changes).
+- **A rule counts only when a test fails without it.** Try it: take the rule out and see the test fail.
+- Nothing in the protocol names an editor, a model or a vendor. What concerns one agent program stays in its adapter.
+- Nothing changes a person's configuration, answers a permission prompt or types into a terminal.
+- Write short sentences. State what was measured, and what was not.
+- No new dependency without a reason in the pull request.
+
+## Test
+
+```
+cargo test
+cargo build --release -p em --example trace
+python3 tests/behaviour/compare.py vectors target/release/examples/trace
+python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 0 100
+```
+
+You need Rust, Python 3 and Node 22, on macOS. No test uses a model or your account. The scripts in `probes/` do; they are not needed.
+
+After a change in `specs/`, `schemas/` or the vectors, build the website again: [website/README.md](website/README.md).
+
+Security problems do not belong in an issue: [SECURITY.md](SECURITY.md).

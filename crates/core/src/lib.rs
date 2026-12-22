@@ -99,7 +99,7 @@ impl Message {
 
     pub fn validate(&self) -> Result<(), Refusal> {
         let bad = |w: &str| refuse("invalid", w);
-        if !self.v.strip_prefix("em/0.").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) { return bad("unknown version"); }
+        if self.v != VERSION { return bad("unknown version"); }
         if self.seq == 0 { return bad("seq starts at 1"); }
         if !id_ok(&self.id, "msg_") { return bad("id"); }
         if !id_ok(&self.thread, "thr_") { return bad("thread"); }

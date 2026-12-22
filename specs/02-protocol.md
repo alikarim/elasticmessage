@@ -104,7 +104,7 @@ A refusal says one thing and nothing else. Its only part is `{"type": "data", "d
 
 The broker MUST refuse a `decline` with any text, other field, unknown code or media type, and MUST NOT repeat the refused text in its error. Reason: agents explained their refusals freely, and one named the person's email address ([measured](../probes/STAGE3.md)). This limits refusals only. An answer or a later message can still say too much.
 
-A new code is a minor version.
+A new code is a new version.
 
 ## Streaming (*later*)
 
@@ -183,14 +183,8 @@ The content MUST be escaped so that it cannot close the wrapper early. How to an
 
 ## Evolution
 
-`v` is `em/<major>.<minor>`, on every message and every call.
+`v` is `em/<major>.<minor>`, on every message and every call. **While the major is 0, both sides need the same version:** a call or message with another one is refused. The full rules, also for later: [versions](15-versioning.md).
 
-| Change | Allowed in |
-|---|---|
-| New optional field, method, error or limit | a minor version |
-| New `kind` or part type; changing or removing the meaning of anything | a new major version |
-
-- Unknown fields are ignored. Unknown kinds and majors are refused, because guessing whether a kind opens an obligation is unsafe.
-- While the major is 0, a minor version may break. The broker, adapters and tools are one binary, so they cannot disagree with each other.
+- Unknown fields are ignored. Unknown kinds are refused, because guessing whether a kind opens an obligation is unsafe.
 - The database has its own number (`user_version`). The broker refuses a file whose number it does not know.
 - A rule of this protocol counts only when a test fails without it.

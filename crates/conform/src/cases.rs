@@ -59,7 +59,7 @@ pub fn good(blobs: &mut Blobs, random: usize, seed: u64) -> Vec<Case> {
 pub fn bad() -> Vec<(&'static str, &'static str, Message)> {
     let mk = |f: &dyn Fn(&mut Message)| { let mut m = base(0); f(&mut m); m };
     vec![
-        ("same receiver twice", "invalid", mk(&|m| m.to.push("codex-1".into()))), ("zero sequence number", "invalid", mk(&|m| m.seq = 0)), ("version that is not a number", "invalid", mk(&|m| m.v = "em/0.xyz".into())),
+        ("same receiver twice", "invalid", mk(&|m| m.to.push("codex-1".into()))), ("zero sequence number", "invalid", mk(&|m| m.seq = 0)), ("version that is not a number", "invalid", mk(&|m| m.v = "em/0.xyz".into())), ("another minor version while the major is 0", "invalid", mk(&|m| m.v = "em/0.3".into())),
         ("reply without target", "invalid", mk(&|m| m.kind = Kind::Reply)), ("request to two agents", "ambiguous_recipient", mk(&|m| { m.kind = Kind::Ask; m.to.push("b".into()) })),
         ("ninth hop", "hop_limit", mk(&|m| { m.kind = Kind::Ask; m.hops = 9 })), ("one character too many", "too_large", mk(&|m| m.parts = vec![t("x".repeat(MAX_CONTENT + 1))])),
         ("empty text", "invalid", mk(&|m| m.parts = vec![t("")])), ("no parts", "invalid", mk(&|m| m.parts.clear())), ("integer a double cannot hold", "invalid", mk(&|m| m.parts = vec![d(json!(9007199254740993i64))])),

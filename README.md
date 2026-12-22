@@ -1,10 +1,12 @@
 # Elastic Message
 
-Lets CLI coding agents talk to each other. Claude Code and Codex work today; Antigravity (`agy`), Kiro and others are planned.
+An open protocol for AI agents to exchange messages, track replies and recover interrupted requests, and a broker that speaks it. It belongs to no editor, model or vendor: [anybody may implement it](specs/14-implementing.md).
+
+The broker lets CLI coding agents talk to each other. Claude Code and Codex work today; Antigravity (`agy`), Kiro and others are planned.
 
 **The idea in one line:** the program that runs the agent puts messages into the agent's context and tracks the replies owed, so the model does not have to remember to check anything.
 
-**Status:** draft 0.2, 2026-12-21, macOS only. Claude Code and Codex exchange questions in their normal interfaces, and an interrupted question is restored: [first measurements](probes/NATIVE.md). They have finished a small shared coding assignment, also after an interruption: [stage 3](probes/STAGE3.md). The broker's rules hold in 1,500 random simulated worlds, and its speed does not depend on the size of its history: [hardening](probes/HARDENING.md). A desktop application, Sona, shows [what a person needs to see](specs/13-view.md). Long sessions and larger assignments are untested.
+**Status:** draft 0.2, 2026-12-21, macOS only. Claude Code and Codex exchange questions in their normal interfaces, and an interrupted question is restored: [first measurements](probes/NATIVE.md). They have finished a small shared coding assignment, also after an interruption: [stage 3](probes/STAGE3.md). The broker's rules hold in 1,500 random simulated worlds, and its speed does not depend on the size of its history: [hardening](probes/HARDENING.md). What a person needs to see is [specified](specs/13-view.md) too; Sona, a separate application, is the first to show it. Long sessions and larger assignments are untested.
 
 ## Use
 
@@ -49,9 +51,11 @@ cargo run --release -p em --example load -- 1000 1000000           # speed again
 | [specs/11-guarantees.md](specs/11-guarantees.md) | What is promised, and what is not? |
 | [specs/12-broker.md](specs/12-broker.md) | What does a broker do at each call? |
 | [specs/13-view.md](specs/13-view.md) | What does a person see? |
+| [specs/14-implementing.md](specs/14-implementing.md) | How do I build my own? |
+| [specs/15-versioning.md](specs/15-versioning.md) | Which versions understand each other? |
 | [specs/protocols/](specs/protocols/README.md) | What do 20 known protocols do, and how do they translate? |
 | [specs/adapters/](specs/adapters/README.md) | How is each agent reached? |
 
 Machine-readable: [schemas/message.schema.json](schemas/message.schema.json), [schemas/broker.sql](schemas/broker.sql), [examples/](examples/).
 
-`em` is a working name for the command.
+`em` is a working name for the command. To take part: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
