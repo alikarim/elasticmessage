@@ -109,18 +109,24 @@ def failed_traces(cmd, only=None):
         if ask(cmd, [json.dumps(l["ask"]) for l in q]) != [l["answer"] for l in q]: out.add(name)
     return out
 def failed_messages(cmd, only=None): return {f"message:{m['case']}" for m, a in zip(MESSAGES, ask(cmd, [m["message"] for m in MESSAGES])) if a != m["answer"]}
+def cargo(root, target, limit, *args): return subprocess.run(["cargo", "test", "--offline", "--locked", *args], cwd=root, env=os.environ | {"CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=limit)
+WHY = {} # what a Rust test that failed in the repository itself said
 def failed_rust(root, tests, target):
     """Runs the named tests, or all, and returns those that did not pass."""
     where = rust_tests(); names = tests or list(where); out = set()
     groups = {}
     for t in names: groups.setdefault(where[t], []).append(t)
     for (crate, file), ts in groups.items():
-        package = crate if crate == "em" else f"em-{crate}"
-        try: p = subprocess.run(["cargo", "test", "--offline", "--locked", "-p", package, "--test", file, "--", "--exact", *ts], cwd=root, env=os.environ | {"CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=300); text = p.stdout + p.stderr
-        except subprocess.TimeoutExpired: text = ""
-        if "error: could not compile" in text: raise SystemExit(f"a broken rule does not compile:\n{text[-1500:]}")
+        which = ["-p", crate if crate == "em" else f"em-{crate}", "--test", file]
+        # Built first, with a limit of its own: a slow computer is not a failed test, nor a noticed break.
+        try: p = cargo(root, target, 1500, *which, "--no-run")
+        except subprocess.TimeoutExpired: raise SystemExit(f"{file} of {crate} was not built within 25 minutes")
+        if p.returncode: raise SystemExit(f"{file} of {crate} does not build:\n{p.stderr[-1500:]}")
+        try: p = cargo(root, target, 300, *which, "--", "--exact", *ts); text = p.stdout + p.stderr
+        except subprocess.TimeoutExpired as e: text = (e.stdout or b"").decode("utf-8", "replace") + "\nstopped after 5 minutes"
         # Every test of these files is one line. What a test prints may stand between the name and `ok`.
-        out |= {f"rust:{t}" for t in ts if not re.search(rf"^test {t} \.\.\. ok$", text, re.M)}
+        bad = {f"rust:{t}" for t in ts if not re.search(rf"^test {t} \.\.\. ok$", text, re.M)}; out |= bad
+        if tests is None: WHY.update({t: text[-3000:] for t in bad})
     return out
 
 SLOW = [] # how long each break took

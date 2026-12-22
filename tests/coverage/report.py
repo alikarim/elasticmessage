@@ -30,6 +30,7 @@ def write(d, R, pages, unused):
     for id, t in idle: print(f"{id}: {t} notices nothing that is broken here")
     for who, l in failed.items():
         for t in sorted(l): print(f"{who}: {t} fails")
+    for why in dict.fromkeys(c.WHY.values()): print(why)
     ours = sum(t.startswith("rust:") for t in unused); print(f"{ours} more tests of our own programs belong to no single requirement", *[f"\n{t} belongs to no requirement" for t in unused if not t.startswith("rust:")])
     print("Slowest:", ", ".join(f"{id} {key} {s:.0f} s" for s, id, key in sorted(c.SLOW, reverse=True)[:5]))
     return int(bool(quiet or idle or any(failed.values())))
