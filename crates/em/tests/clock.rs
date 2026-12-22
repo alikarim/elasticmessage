@@ -29,9 +29,10 @@ impl Timed {
         assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker"); self.settled();
     }
     /// A call as this agent, straight to the broker.
-    fn call(&self, who: &str, method: &str, params: Value) -> Value {
+    fn call(&self, who: &str, method: &str, params: Value) -> Value { let r = self.reply(who, method, params); assert!(r["error"].is_null(), "{r}"); r["result"].clone() }
+    fn reply(&self, who: &str, method: &str, params: Value) -> Value {
         let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
-        let r: Value = serde_json::from_str(&self.w.run(who, &format!("nc -U {}/broker.sock < {}", self.w.home(), f.display()))).unwrap(); assert!(r["error"].is_null(), "{r}"); r["result"].clone()
+        serde_json::from_str(&self.w.run(who, &format!("nc -U {}/broker.sock < {}", self.w.home(), f.display()))).unwrap()
     }
     fn send(&self, kind: &str, text: &str, life: Option<u32>) -> String { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": text}]}); if let Some(l) = life { p["expires_in_s"] = json!(l); } self.call("a", "message.send", p)["id"].as_str().unwrap().into() }
     fn take(&self) -> Value { self.call("b", "delivery.take", json!({"point": "inbox"})) }
@@ -66,8 +67,24 @@ impl Timed {
     assert!((0..10).any(|_| { t.pass(31); t.jump(-31); until(3, || !said().is_empty()) }));
     let r: Value = serde_json::from_str(&said()).unwrap(); assert_eq!(r["result"], json!({"pending": null}), "{r}");
 }
-/// Known defect: a clock that is set back gives everything a longer life. The expectation is the right one, so this has to
-/// be changed together with the program.
-#[test] #[should_panic(expected = "the clock went back and the request lives on")] fn a_clock_that_goes_back_does_not_lengthen_a_request() {
-    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(-3600); t.pass(61); assert!(t.state(&q) == "expired", "the clock went back and the request lives on");
+/// The computer's clock is set back an hour. Everything still lasts as long as it says, to the second.
+#[test] fn a_clock_that_goes_back_does_not_lengthen_a_request() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(-3600); t.pass(59); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+#[test] fn a_clock_that_goes_back_does_not_hold_an_unconfirmed_message() {
+    let mut t = Timed::new(); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.jump(-3600); t.pass(4); assert!(t.take().is_null()); t.pass(1); assert!(t.take()["text"].as_str().unwrap().contains("hello"));
+}
+#[test] fn a_clock_that_goes_back_does_not_silence_a_sender() {
+    let mut t = Timed::new(); for _ in 0..20 { t.send("inform", "x", None); } t.jump(-3600);
+    let more = |t: &Timed| t.reply("a", "message.send", json!({"kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "x"}]}))["error"]["data"]["name"].clone(); t.pass(59); assert_eq!(more(&t), "rate_limited"); t.pass(1); assert_eq!(more(&t), Value::Null);
+}
+/// The broker cannot know how long it was off. It counts on from the latest moment that it stored, and from there exactly.
+#[test] fn a_clock_that_went_back_while_the_broker_was_off() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.restart(-3600); assert_eq!(t.state(&q), "open");
+    t.pass(5); assert!(t.take()["text"].as_str().unwrap().contains("hello")); t.pass(54); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// Back, and then right again: the hour is not counted twice, nor lost when the computer sleeps after it.
+#[test] fn back_and_forth_counts_once() {
+    let mut t = Timed::new(); let (short, long) = (t.send("ask", "x", Some(60)), t.send("ask", "y", Some(600))); t.jump(-3600); t.pass(30); t.jump(3600); t.pass(29); assert_eq!(t.state(&short), "open"); t.pass(1); assert_eq!(t.state(&short), "expired");
+    t.jump(539); t.pass(1); assert_eq!(t.state(&long), "expired");
 }

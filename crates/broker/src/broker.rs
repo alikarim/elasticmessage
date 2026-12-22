@@ -104,6 +104,10 @@ impl Broker {
         if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}COMMIT;"))?; } else { db.execute_batch(PROCESS_INDEX)?; }
         Ok(Broker { db })
     }
+    /// The latest moment that the store knows of, or 0.
+    pub fn latest(&self) -> anyhow::Result<i64> {
+        Ok(self.db.query_row("SELECT MAX(COALESCE((SELECT MAX(received_at) FROM messages),0),COALESCE((SELECT MAX(at) FROM obligation_events),0),COALESCE((SELECT MAX(lease_until) FROM deliveries),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?.max(0))
+    }
     /// Everything a call changes is written together or not at all.
     fn tx<T>(&self, f: impl FnOnce() -> R<T>) -> R<T> {
         self.db.execute_batch("BEGIN IMMEDIATE").map_err(db)?;
