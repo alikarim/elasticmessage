@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Versions — Elastic Message</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="current">Versions</a><a href="traces.html" class="">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Versions and compatibility</h1>
+<p><strong>Four things have their own number.</strong> Only the first concerns other implementations.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Number</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The protocol</td>
+<td><code>em/0.2</code></td>
+<td>On every message and every call</td>
+</tr>
+<tr>
+<td>Our program</td>
+<td><code>0.2.0</code>, in <code>Cargo.toml</code></td>
+<td>Changes with every release. The first two numbers are those of the protocol it speaks</td>
+</tr>
+<tr>
+<td>Our database</td>
+<td><code>user_version</code></td>
+<td><a href="protocol.html#evolution">Evolution</a>. Of no concern to others</td>
+</tr>
+<tr>
+<td>The behaviour vectors</td>
+<td>Their date</td>
+<td>A new vector shows a rule that already held. It is not a new version</td>
+</tr>
+</tbody></table>
+<h2 id="today-em-0-x">Today: <code>em/0.x</code></h2>
+<p><strong>Two programs understand each other only if their versions are equal.</strong> <code>em/0.2</code> and <code>em/0.3</code> may differ in meaning, and guessing whether something opens a request is unsafe.</p>
+<ul>
+<li>A broker MUST refuse a call with another version with <code>invalid</code>, and its text MUST name the version it speaks. Nothing is stored.</li>
+<li>A gateway MUST refuse a message with another version.</li>
+<li>There is no negotiation. A program that speaks several versions tries the newest first.</li>
+</ul>
+<h2 id="from-em-1-0">From <code>em/1.0</code></h2>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Allowed in</th>
+<th>An older program</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A new optional field</td>
+<td>Minor</td>
+<td>Ignores it. Therefore the sender may not depend on it</td>
+</tr>
+<tr>
+<td>A new method, error, refusal reason or limit</td>
+<td>Minor</td>
+<td>Refuses or does not know it. The error says so</td>
+</tr>
+<tr>
+<td>A new kind or part type</td>
+<td>Major</td>
+<td>Refuses it</td>
+</tr>
+<tr>
+<td>Another meaning, a removed field, a new duty</td>
+<td>Major</td>
+<td>Refuses every call</td>
+</tr>
+</tbody></table>
+<ul>
+<li>Programs of the same major version MUST understand each other.</li>
+<li>A broker MUST accept every minor version of its major, also a newer one.</li>
+<li>A field is marked as deprecated for at least one minor version before a major version removes it.</li>
+</ul>
+<p><code>em/1.0</code> comes when three things are true: two brokers and two adapters exist that we did not write together, long sessions have been <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">measured</a>, and the version before it went three months without a change of meaning.</p>
+<h2 id="how-the-protocol-changes">How the protocol changes</h2>
+<ol>
+<li>An issue describes the problem, with an exchange that goes wrong today.</li>
+<li>The pages change first, then the vectors, then our broker. A rule counts only when a test fails without it.</li>
+<li>The change is listed below.</li>
+</ol>
+<p>Correcting a page so that it says what the vectors already demand is not a new version.</p>
+<h2 id="changes">Changes</h2>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>em/0.2</code></td>
+<td>2026-12-21</td>
+<td>First version meant for others</td>
+</tr>
+</tbody></table>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

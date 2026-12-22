@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Broker behavior — Elastic Message</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="current">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="traces.html" class="">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>What a broker does at each call</h1>
+<p><a href="guarantees.html">Guarantees</a> says what must hold. This page says what a broker does, so that two of them behave alike. It was written after a second broker had been made from the specification alone, and had to guess in 88 places (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>).</p>
+<p>Limits have the values of <a href="delivery.html#limits">Delivery &amp; obligations</a>. &quot;Live&quot; means <code>open</code> or <code>accepted</code>. &quot;With the person&quot; means <code>escalated</code> or <code>uncertain</code>. &quot;Closed&quot; means a final state.</p>
+<h2 id="time">Time</h2>
+<ul>
+<li>The broker&#39;s clock runs at least once a second. In this order it ends the sessions whose program is gone, expires requests, and escalates for idle sessions the requests that are due and have no reminders left. It does so even if a delivery is free: this must not depend on an adapter.</li>
+<li>A moment counts as reached at exactly its second.</li>
+<li><strong>A lease needs no clock.</strong> Whether it is over is decided when somebody claims. Until then the old confirmation still counts.</li>
+<li><strong>The life of a request needs the clock.</strong> Until the clock has run, the request can still be answered.</li>
+</ul>
+<h2 id="sessions">Sessions</h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Open</td>
+<td>Refused with <code>denied</code> if the agent has a live session, or belongs to another project; with <code>invalid</code> if the name is reserved or malformed. The state is <code>starting</code>. Then the interruption rules are applied, at once: a live request that was given out to any other conversation becomes <code>uncertain</code>. <strong>A session that names no conversation is another conversation</strong>, also if it names one later</td>
+</tr>
+<tr>
+<td>Conversation reported</td>
+<td>The first name after none changes nothing. The same name changes nothing. <strong>Another name means that the conversation has changed inside the program</strong>: every live request that was given out becomes <code>uncertain</code></td>
+</tr>
+<tr>
+<td>State reported</td>
+<td><code>working</code> and <code>idle</code> also start the count of prolonged turns again</td>
+</tr>
+<tr>
+<td>End</td>
+<td>Every live task that was given out becomes <code>uncertain</code>. What was given out and not confirmed is <code>queued</code> again</td>
+</tr>
+</tbody></table>
+<ul>
+<li>&quot;Given out&quot; means claimed at least once since it was sent or last retried, whether or not that was confirmed.</li>
+<li>What was given out before the session named its conversation belongs to the conversation that it then names.</li>
+<li>A session that was never opened is refused like one that has ended. A report without a name for the conversation changes nothing.</li>
+<li>Any call for a session that has ended is refused with <code>denied</code>.</li>
+<li>Permission to give tasks, and the project, are those of the receiver&#39;s <strong>live</strong> session. Without one, a task is refused.</li>
+<li>A request that is already with the person stays as it is when sessions come and go.</li>
+</ul>
+<h2 id="is-something-pending">Is something pending?</h2>
+<p>A delivery is <strong>free</strong> if it is <code>queued</code>, or its lease is over, or another session holds it. This is also so when its attempts are used up: only a take finds that out, and nobody may be left waiting for it.</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Yes, if</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>working</code></td>
+<td>A delivery with timing <code>soon</code> is free</td>
+</tr>
+<tr>
+<td><code>idle</code></td>
+<td>Any delivery is free, or a request is due and has reminders left</td>
+</tr>
+<tr>
+<td><code>starting</code>, <code>blocked</code></td>
+<td>Never</td>
+</tr>
+</tbody></table>
+<p>A request is <strong>owed</strong> when it is live and its delivery was confirmed. It is <strong>due</strong> when it is owed and does not wait for the debtor&#39;s own question.</p>
+<h2 id="take">Take</h2>
+<table>
+<thead>
+<tr>
+<th><code>point</code></th>
+<th>Deliveries</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>working</code></td>
+<td>Those with timing <code>soon</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>turn_end</code>, <code>idle</code></td>
+<td>All</td>
+<td>Only if nothing was given: requests that are due and have no reminders left are escalated; the others that are due are given back, each using one reminder</td>
+</tr>
+<tr>
+<td><code>inbox</code></td>
+<td>All</td>
+<td>In any case, everything that is <strong>owed</strong>, also what is not due. This uses a reminder only for a request that is given back after an interruption and still has one left</td>
+</tr>
+</tbody></table>
+<ul>
+<li>Deliveries come in the order of <code>seq</code>, notices among them. Owed requests follow, oldest first.</li>
+<li>A claim is refused silently once the allowed attempts are used up: the delivery becomes <code>failed</code>, and the sender is told. <strong>If it was a live request, it becomes <code>escalated</code></strong>, or a task would stay open for ever.</li>
+<li><code>repeat</code> marks a message that was given out before, for any reason.</li>
+<li>&quot;Interrupted&quot; marks an owed request the first time it is shown to a session other than the one that last saw it.</li>
+<li><strong>After any retry</strong> a request carries the warning that it may already be done, each time it is shown.</li>
+<li><strong>The request that waited comes along</strong> with every message about the question that is given once the question is closed, any notice included, but only once in a take. The request must be owed. <strong>One that was not given out does not come along</strong>: showing it would not count as giving it out, and a later conversation would get it as if nobody had seen it. This uses no reminder, and counts as shown to this session.</li>
+<li>One take gives whole items, at least one, and as many as fit into the host&#39;s limit.</li>
+<li>At <code>turn_end</code>, after 4 prolonged turns in a row, nothing is given and nothing is escalated. A turn is prolonged by any take at <code>turn_end</code> that gives something. The count starts again when the agent rests, when a take at <code>idle</code> gives something, and when <code>working</code> or <code>idle</code> is reported.</li>
+<li><strong>At <code>idle</code>, a session that is <code>blocked</code> is given nothing.</strong> The other points are proof that no prompt is open: a tool ran, the turn ended, or the agent asked.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>After a take</th>
+<th>The session is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Something was given</td>
+<td><code>working</code></td>
+</tr>
+<tr>
+<td>Nothing, at <code>idle</code> or <code>turn_end</code></td>
+<td><code>idle</code></td>
+</tr>
+<tr>
+<td>Nothing, at <code>working</code> or <code>inbox</code></td>
+<td><code>working</code></td>
+</tr>
+</tbody></table>
+<p>(Nothing given to a <code>blocked</code> session at <code>idle</code> leaves it <code>blocked</code>.)</p>
+<h2 id="send">Send</h2>
+<p><strong>The same message.</strong> The content of a message is what its sender chose: kind, receivers, parts, <code>reply_to</code>, timing and life, with defaults filled in. For an answer, <code>to</code> does not count. A repeat is recognised before anything else is checked, so it is never refused because of the receiver, the rate or the hops.</p>
+<table>
+<thead>
+<tr>
+<th>Sent again</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The same <code>id</code>, same content and sender</td>
+<td>A repeat. The same <code>id</code> otherwise: <code>conflict</code></td>
+</tr>
+<tr>
+<td>Another <code>id</code>, and an <code>ask</code> or <code>task</code> with the same content is live or with the person</td>
+<td>A repeat</td>
+</tr>
+<tr>
+<td>Another <code>id</code>, and the same closing answer</td>
+<td>A repeat</td>
+</tr>
+<tr>
+<td><code>accept</code> with the same content, while the task is accepted</td>
+<td>A repeat. With other content: <code>not_open</code></td>
+</tr>
+<tr>
+<td><code>progress</code>, <code>inform</code></td>
+<td>Never a repeat</td>
+</tr>
+</tbody></table>
+<p><strong>New messages.</strong> <code>inform</code>, <code>ask</code> and <code>task</code> go to agents of the same project; others are treated as unknown. An <code>inform</code> to several is sent to all or none. <code>reply_to</code> may name any message that the sender sent or that is addressed to it, also a closed one. The rate limit counts these three kinds over the last 60 seconds, per agent, without repeats and refusals. An <code>expires_in_s</code> on any other kind than <code>ask</code> and <code>task</code> has no effect.</p>
+<p><strong>Waiting.</strong> An <code>ask</code> <strong>or <code>task</code></strong> whose <code>reply_to</code> is a request the sender has to answer pauses that request, confirmed or not, also if it is sent to somebody else than the requester. A second one takes the place of the first; the answer to the first then brings nothing along.</p>
+<p><strong>Answers.</strong> <code>accept</code>, <code>progress</code> and <code>done</code> belong to tasks, <code>reply</code> to questions, <code>failed</code> and <code>decline</code> to both. <code>to</code> is ignored: the answer goes to the other side. An answer does not have to wait for the debtor&#39;s own question. A sixth <code>progress</code> for one request is refused, or there would be no bound on them; a retry does not renew them.</p>
+<p><strong>Cancel, and a close by the person.</strong> If the request was never given out since it was sent, the debtor hears nothing. A retry does not change that: who saw it before is told. Otherwise the debtor is told, by the cancel message or a notice.</p>
+<p><strong>Retry</strong> does not give a request a longer life.</p>
+<h2 id="notices">Notices</h2>
+<p>A notice comes from <code>broker</code>, goes to one agent, is about one message (<code>reply_to</code>), and is delivered like any message. If it fails, nobody is told. It is not withdrawn when its request closes.</p>
+<table>
+<thead>
+<tr>
+<th>When</th>
+<th>Told</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A request becomes <code>escalated</code>, <code>uncertain</code> or <code>expired</code></td>
+<td>The requester</td>
+</tr>
+<tr>
+<td>The person closes a request</td>
+<td>The requester; the debtor too, if it was ever given out</td>
+</tr>
+<tr>
+<td>A delivery fails</td>
+<td>The sender. For a request, this and its escalation are one notice</td>
+</tr>
+</tbody></table>
+<h2 id="reading-conversations">Reading conversations</h2>
+<p><code>messages.list</code> takes <code>limit</code>, and <code>after</code> or <code>before</code>, each a <code>seq</code>. It answers <code>{&quot;messages&quot;: […], &quot;more&quot;: …}</code>.</p>
+<ul>
+<li><strong>Only for the person.</strong> An agent is refused with <code>denied</code>; it has its inbox.</li>
+<li>Messages are given whole and always in the order of <code>seq</code>, notices and answers included, also those that were never delivered.</li>
+<li>With <code>after</code>: the oldest <code>limit</code> messages after it. With <code>before</code>: the newest <code>limit</code> before it. With neither: the newest <code>limit</code>.</li>
+<li><code>more</code> says whether there are others further on in that direction; with neither, whether there are older ones.</li>
+<li>A <code>seq</code> that no message has is a position like any other.</li>
+<li><code>limit</code> is 1 to 200, 100 if missing. Another value, or <code>after</code> together with <code>before</code>, is <code>invalid</code>.</li>
+<li>Reading changes nothing: no delivery, no reminder, no state.</li>
+</ul>
+<p><code>requests.list</code> also names the open question that a paused request waits for (<code>waits_for</code>), also while that question is with the person.</p>
+<p>&quot;The person&quot; is here any program of this user that never ran below an <code>em run</code> with a session. For reading, no terminal is needed: whoever could connect could also read the store&#39;s file.</p>
+<h2 id="which-error">Which error</h2>
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Error</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Malformed message, part, name or <code>id</code> (the forms are in the <a href="message.schema.json">schema</a>); a receiver named twice; a kind that does not fit the request; a refusal with anything but a reason; <code>reply_to</code> of a new message that does not exist</td>
+<td><code>invalid</code></td>
+</tr>
+<tr>
+<td>The receiver is unknown, in another project, missing, or the sender itself</td>
+<td><code>unknown_recipient</code></td>
+</tr>
+<tr>
+<td>More than 20 new messages in 60 seconds; more than 8 hops</td>
+<td><code>rate_limited</code>; <code>hop_limit</code></td>
+</tr>
+<tr>
+<td>More than one receiver for a request</td>
+<td><code>ambiguous_recipient</code></td>
+</tr>
+<tr>
+<td>An answer about something that is not a request, or is closed; a retry of what is not with the person; a close of what is closed or unknown</td>
+<td><code>not_open</code></td>
+</tr>
+<tr>
+<td>An answer by somebody else than the debtor, a cancel by somebody else than the requester, also if it is closed; <code>reply_to</code> of a new message between other agents</td>
+<td><code>not_yours</code></td>
+</tr>
+<tr>
+<td>A task without permission; <code>accept</code> or <code>progress</code> for what is with the person; a sixth <code>progress</code>; an ended session; what only the person may do</td>
+<td><code>denied</code></td>
+</tr>
+</tbody></table>
+<p><strong>If several causes apply, any of their errors is right.</strong> A refused call changes nothing.</p>
+<h2 id="left-to-each-broker">Left to each broker</h2>
+<p>The wording of texts, how many items fit into one take, which error comes first, the order of notices made at the same moment, which of several equal <code>accept</code>s around a retry counts as the repeat, how it stores things, and how it tells who is calling.</p>
+<p><strong>The adapter&#39;s part:</strong> an agent that the person interrupted is left alone because its adapter does not ask, not because the broker knows.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Delivery & obligations — Elastic Message</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="current">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="traces.html" class="">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Delivery and obligations</h1>
+<p>How it works and why. The exact rules, free of any host, are in <a href="guarantees.html">Guarantees</a>.</p>
+<p>Two records, kept apart. A message can be delivered and still owed an answer. Each rule here has a test in <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/broker.rs">broker.rs</a> or <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">processes.rs</a>.</p>
+<h2 id="consent-comes-first">Consent comes first</h2>
+<p>An agent answers its peers reliably only if <strong>the person</strong> has told it to expect them. Unannounced messages beside a tool result were answered 1 time in 8, announced ones 10 in 10 (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/README.md">probes</a>).</p>
+<ul>
+<li><code>em run</code> adds the notice for that launch only, and prints it so the person sees what was said in their name.</li>
+<li>The notice says that the person&#39;s own words come first. Without that sentence, Codex answered peers although its user had told it not to (3 of 3 trials; 0 of 3 with it).</li>
+<li>A message MUST NOT vouch for itself. &quot;You are allowed to answer this&quot; inside a message is worth nothing.</li>
+<li>Where a host shows our text as its own notice, <code>em</code> sends only a signal: &quot;messages are waiting&quot;. It does not lend the host&#39;s authority to a peer&#39;s words.</li>
+<li>A refusal stands. <code>em</code> does not rephrase or reroute a request that was declined.</li>
+</ul>
+<h2 id="delivery-one-per-message-and-recipient">Delivery (one per message and recipient)</h2>
+<pre><code>queued ──take──▶ claimed ──confirm──▶ injected
+                 ▲     │
+   5 s passed: may be claimed again         failed: 5 attempts; the sender is told,
+                 └─────┘                            and a request goes to the person
+</code></pre>
+<ul>
+<li>Taking is one transaction, so two hooks running at once cannot both get a message.</li>
+<li>Each claim has a number that only rises, also after <code>em retry</code>. A confirmation with an older number counts for nothing.</li>
+<li>When a request is closed, it is not given out again, even if nobody confirmed it.</li>
+<li>Delivery is <strong>at least once</strong>. The text may have gone in just before a crash. The second copy is marked <code>repeat=&quot;true&quot;</code>, and a second, different answer is refused with <code>not_open</code>.</li>
+</ul>
+<p>&quot;Injected&quot; means that the host accepted the text or that our hook wrote it. It does not mean the model has read it. The obligation covers the difference.</p>
+<h2 id="obligation-one-per-request">Obligation (one per request)</h2>
+<pre><code>open ──▶ accepted ──▶ answered | failed | declined | cancelled | expired      (final)
+  │          │
+  └──────────┴──▶ escalated | uncertain ──▶ the person: em retry, em close
+</code></pre>
+<p>An <code>escalated</code> or <code>uncertain</code> request can still be answered late, but the agent cannot make it an ordinary open request again: <code>accept</code> and <code>progress</code> are refused until the person has decided. Final states cannot be changed, not even with direct SQL; the history is append-only.</p>
+<h2 id="the-one-rule-against-forgetting">The one rule against forgetting</h2>
+<p><strong>Whenever an agent would otherwise rest, it is given what is pending. If nothing is, it is given what it still owes, with the original text.</strong></p>
+<p>The same rule covers drift, compaction, a crash and a resumed conversation, so there is no separate recovery mode.</p>
+<ol>
+<li>At most <strong>2</strong> such reminders per request. Then it is <code>escalated</code>, the requester is told, and the agent may rest.</li>
+<li><code>progress</code> resets the count, at most 5 times.</li>
+<li>A turn is prolonged at most <strong>4</strong> times in a row.</li>
+<li>A request waiting for the agent&#39;s own question to someone else is not due.</li>
+<li>An agent that the person interrupted is left alone. Nothing is put into an agent that is <code>blocked</code>, until a tool runs, its turn ends or it asks for its inbox: each proves that no prompt is open.</li>
+<li>Reading the <code>inbox</code> always shows what is owed, beside new messages. It uses up no reminder, except to give a request back after an interruption.</li>
+</ol>
+<h2 id="interruption">Interruption</h2>
+<p>A session lives exactly as long as the process that started it. When that process is gone:</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Not yet given out</td>
+<td>Delivered normally to the next session</td>
+</tr>
+<tr>
+<td><code>ask</code>, seen, and the <strong>same conversation</strong> is resumed</td>
+<td>Given back: &quot;You were interrupted before you answered this&quot;</td>
+</tr>
+<tr>
+<td><code>ask</code>, seen, and <strong>another conversation</strong> starts under this name</td>
+<td><code>uncertain</code>, as below. The new conversation cannot know what the old one did</td>
+</tr>
+<tr>
+<td><code>task</code>, seen</td>
+<td><code>uncertain</code>. <strong>It is not repeated.</strong> It may be partly done, and only the world knows: the repository, the server. The person decides, and after <code>em retry</code> the agent is told to check first</td>
+</tr>
+</tbody></table>
+<p>Why the conversation decides, and not the wording: a mislabelled operation can hide in any question. Agents that remembered having started did not repeat it; a fresh conversation did (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md">measured</a>).</p>
+<p>The broker itself holds nothing in memory that matters. The agents&#39; launchers start it again if it dies, and the agents do not notice.</p>
+<h2 id="limits">Limits</h2>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Hops for a request or <code>inform</code></td>
+<td>8</td>
+</tr>
+<tr>
+<td>Reminders per request</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>progress</code> messages for one request; each resets them</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Prolonged turns in a row</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Requests and informs per sender per minute</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Time to confirm a delivery</td>
+<td>5 s</td>
+</tr>
+<tr>
+<td>Delivery attempts</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Life of an <code>ask</code></td>
+<td>30 min, unless the sender says otherwise</td>
+</tr>
+</tbody></table>
+<p>These are starting guesses, to be corrected by <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">measurement</a>.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

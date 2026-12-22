@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"build":"node generate.mjs"},"devDependencies":{"marked":"16.4.2"}}

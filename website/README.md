@@ -1,0 +1,17 @@
+# elasticmessage.com
+
+Static protocol reference. Serve only the public directory. The homepage and examples are in public/index.html and public/site.js. The site makes no runtime requests to the broker or external services.
+
+After changing the specification, schema or behavior vectors, regenerate the reference pages from this directory with Node 22 or later and zip installed.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+python3 -m http.server 8080 --bind 127.0.0.1 --directory public
+```
+
+The generator reads trusted repository Markdown. Review generated HTML before publishing. Check that the GitHub repository and main branch are public before launch: many links lead there.
+
+## Hosting
+
+Any host for static files will do: publish `public`, no build step. `public/_headers` sets security headers on Cloudflare Pages, which fits because the domain is already managed at Cloudflare; another host needs the same headers in its own way. `404.html` is needed there too, or every wrong address shows the homepage.

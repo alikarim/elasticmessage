@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Guarantees — Elastic Message</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="current">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="traces.html" class="">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Guarantees</h1>
+<p>What a broker does at each call is in <a href="broker.html">Broker behavior</a>. What a broker promises, whatever it is written in, whichever agents it serves and on whatever system. The words MUST and MUST NOT bind an implementation. The last column names the test here that fails when the rule is removed.</p>
+<p><strong>In one sentence:</strong> Elastic Message keeps track of who still owes what, durably, until it is closed or a person has been given it. <strong>It does not make an operation outside the broker happen exactly once.</strong> No message system can: a push, a payment or a deletion may have happened just before the crash that hid it.</p>
+<h2 id="three-levels-of-trust">Three levels of trust</h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Example</th>
+<th>Holds because</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>The broker</strong></td>
+<td>An interrupted task waits for the person</td>
+<td>The rules below, tested without a model</td>
+</tr>
+<tr>
+<td><strong>The host and the system</strong></td>
+<td>An agent cannot act as another</td>
+<td>The agent stays inside its host&#39;s limits (<a href="security.html#what-this-does-not-stop">Security</a>)</td>
+</tr>
+<tr>
+<td><strong>The model</strong></td>
+<td>A question is answered without changing anything</td>
+<td>The model reads the rule and follows it. Measured, never promised</td>
+</tr>
+</tbody></table>
+<h2 id="terms">Terms</h2>
+<ul>
+<li><strong>Message:</strong> has an <code>id</code>, a <code>kind</code>, a sender and receivers. It never changes.</li>
+<li><strong>Delivery:</strong> one message for one receiver. It is given out by a <strong>claim</strong>, which has a number and ends after a set time (the lease).</li>
+<li><strong>Request:</strong> an <code>ask</code> or <code>task</code>. Its one receiver, the <strong>debtor</strong>, owes an answer.</li>
+<li><strong>Session:</strong> the time during which one running agent holds a name. <strong>Conversation:</strong> what the host continues after a restart; one conversation can span several sessions.</li>
+<li><strong>Person:</strong> whoever may decide. How that is established is outside this document.</li>
+</ul>
+<h2 id="delivery">Delivery</h2>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Event</th>
+<th>Next state</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>queued</code></td>
+<td>claim</td>
+<td><code>claimed</code>, with the next number</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>confirmed with this number by the session that claimed it</td>
+<td><code>injected</code></td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>the lease ends, or the session ends</td>
+<td>may be claimed again</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>the lease ends after the last allowed attempt, and it would be claimed again</td>
+<td><code>failed</code>; the sender is told, and a live request becomes <code>escalated</code></td>
+</tr>
+<tr>
+<td><code>queued</code>, <code>claimed</code></td>
+<td>the request is closed, or its time is over</td>
+<td><code>expired</code></td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Rule</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>D1</td>
+<td>At any moment a delivery has at most one valid claim, also when several ask at once</td>
+<td><code>many_claims_at_one_moment_give_each_message_once</code></td>
+</tr>
+<tr>
+<td>D2</td>
+<td>A claim number MUST NOT be used twice for one delivery, not even after the person retries it. Attempts are counted separately</td>
+<td><code>an_old_acknowledgement_stays_old_after_a_retry</code></td>
+</tr>
+<tr>
+<td>D3</td>
+<td>A confirmation counts only with the newest number and from the session that claimed. Any other changes nothing. The same one twice changes nothing the second time</td>
+<td>the simulation</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>What was not confirmed is given out again, marked as a repeat. Delivery is <strong>at least once</strong></td>
+<td><code>delivery_repeats_until_confirmed…</code></td>
+</tr>
+<tr>
+<td>D5</td>
+<td>A closed request MUST NOT be given out again, also when its confirmation was lost</td>
+<td><code>a_finished_request_is_not_offered_again…</code></td>
+</tr>
+<tr>
+<td>D6</td>
+<td>Nothing is put into a session that is waiting for its user&#39;s permission. An agent that asks for its inbox is not waiting</td>
+<td><code>a_blocked_session_is_left_alone…</code></td>
+</tr>
+</tbody></table>
+<p>&quot;Injected&quot; says that the host took the text. It does not say that the model read it.</p>
+<h2 id="requests">Requests</h2>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Event</th>
+<th>Next state</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>–</td>
+<td><code>ask</code>, <code>task</code></td>
+<td><code>open</code></td>
+</tr>
+<tr>
+<td><code>open</code> task</td>
+<td><code>accept</code></td>
+<td><code>accepted</code></td>
+</tr>
+<tr>
+<td><code>open</code>, <code>accepted</code></td>
+<td>the reminders are used up</td>
+<td><code>escalated</code></td>
+</tr>
+<tr>
+<td><code>open</code>, <code>accepted</code></td>
+<td>interruption, see below</td>
+<td><code>uncertain</code></td>
+</tr>
+<tr>
+<td><code>escalated</code>, <code>uncertain</code></td>
+<td>the person retries</td>
+<td><code>open</code>, delivered again, reminders from zero</td>
+</tr>
+<tr>
+<td>any of these four</td>
+<td><code>reply</code> to an ask, <code>done</code> for a task</td>
+<td><code>answered</code></td>
+</tr>
+<tr>
+<td>any of these four</td>
+<td><code>failed</code>, <code>decline</code>, <code>cancel</code>, or the person closes it</td>
+<td><code>failed</code>, <code>declined</code>, <code>cancelled</code></td>
+</tr>
+<tr>
+<td>any of these four</td>
+<td>its time is over</td>
+<td><code>expired</code></td>
+</tr>
+</tbody></table>
+<p><code>answered</code>, <code>failed</code>, <code>declined</code>, <code>cancelled</code> and <code>expired</code> are final.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Rule</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>R1</td>
+<td>A request is closed at most once, and a final state never changes</td>
+<td>the simulation; <code>history_and_closure_cannot_be_rewritten</code></td>
+</tr>
+<tr>
+<td>R2</td>
+<td>Only the debtor answers; only the requester cancels; only the person retries and closes</td>
+<td><code>every_outcome_closes_and_only_the_right_agent_may_use_it</code></td>
+</tr>
+<tr>
+<td>R3</td>
+<td>An agent MUST NOT bring back what waits for the person. <code>accept</code> and <code>progress</code> are refused then; saying how it ended is allowed</td>
+<td><code>an_agent_cannot_revive_what_waits_for_the_person</code></td>
+</tr>
+<tr>
+<td>R4</td>
+<td>An answer never opens a request</td>
+<td><code>every_outcome_closes…</code></td>
+</tr>
+<tr>
+<td>R5</td>
+<td>Sending the same message again, or the same request while it is open, creates nothing</td>
+<td><code>the_same_message_twice_is_one_message</code></td>
+</tr>
+<tr>
+<td>R6</td>
+<td>A message, its deliveries, its request and its first event are stored together or not at all, and before the sender is told so</td>
+<td><code>a_kill_in_the_middle_of_a_write_leaves_all_or_nothing</code></td>
+</tr>
+</tbody></table>
+<h2 id="reminders-and-waiting">Reminders and waiting</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Rule</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>W1</td>
+<td>An agent that would rest is given what it owes, at most 2 times in a row per request. Restoring after an interruption counts as one</td>
+<td>the simulation</td>
+</tr>
+<tr>
+<td>W2</td>
+<td><code>progress</code> starts that count again, at most 5 times</td>
+<td>the simulation</td>
+</tr>
+<tr>
+<td>W3</td>
+<td>While the debtor waits for its own question about the request, the request brings no reminder</td>
+<td><code>asking_back_pauses_reminders…</code></td>
+</tr>
+<tr>
+<td>W4</td>
+<td>An agent that waits still receives, and may answer, other requests. So a circle can resolve</td>
+<td><code>a_circle_resolves_when_the_first_agent_answers…</code></td>
+</tr>
+<tr>
+<td>W5</td>
+<td>When nobody answers any more, every open request is escalated or uncertain, or waits, link by link, for one that is. The chain of waiting has an end</td>
+<td>the simulation; <code>a_circle_in_which_nobody_answers…</code></td>
+</tr>
+<tr>
+<td>W6</td>
+<td>A chain of requests has at most 8 hops after the first</td>
+<td><code>agents_that_only_ask_back_run_into_the_hop_limit</code></td>
+</tr>
+</tbody></table>
+<p><strong>What a circle costs.</strong> With 2, 3 or 5 silent agents, the person gets <strong>one</strong> decision, not one per agent. All of them end when their time is over (30 minutes unless set otherwise), also the one that waits for the person. <strong>Tasks have no time limit: they wait until the person decides.</strong> After each decision, the next link is given back.</p>
+<h2 id="interruption">Interruption</h2>
+<p>When a session ends and the request had been seen, or may have been:</p>
+<p>I1 and I2 speak of sessions and conversations that end or change. Within one, D4 applies: a task whose confirmation was lost is given again, marked as a repeat.</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Same conversation returns</th>
+<th>Another conversation returns</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ask</code>, confirmed</td>
+<td>Given back, marked as interrupted</td>
+<td><code>uncertain</code></td>
+</tr>
+<tr>
+<td><code>ask</code>, given out but not confirmed</td>
+<td>Delivered again, marked as a repeat (I4)</td>
+<td><code>uncertain</code></td>
+</tr>
+<tr>
+<td><code>task</code></td>
+<td><code>uncertain</code></td>
+<td><code>uncertain</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li>I1. A task that may have begun MUST NOT be given out again without the person (<code>an_interrupted_task_is_never_repeated_without_the_person</code>).</li>
+<li>I2. A conversation MUST NOT inherit what another one may have begun (<code>a_request_seen_by_one_conversation_is_not_given_to_another…</code>). If the host names no conversation, it counts as another. This also holds when the conversation changes inside a running program (<code>a_conversation_changed_inside_a_session_does_not_inherit</code>).</li>
+<li>I3. After any retry by the person, the text says that it may already be done, also if it was escalated and not interrupted (<code>every_retry_warns_that_it_may_be_done</code>).</li>
+<li>I4. An ask whose text was never confirmed is delivered to the same conversation again as a repeat (D4).</li>
+</ul>
+<h2 id="not-guaranteed">Not guaranteed</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Gap</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>N1</td>
+<td><strong>Effects outside the broker</strong></td>
+<td>An interrupted operation may have happened, wholly, partly or not. The person decides</td>
+</tr>
+<tr>
+<td>N2</td>
+<td><strong>A compacted conversation</strong></td>
+<td>It keeps its identity but may have lost what it did. The broker cannot see the difference. If it did the work, was compacted and did not answer, it is given the request again <strong>without</strong> the warning of I3. This holds for tasks too, when no session ended (<code>a_compacted_conversation_counts_as_the_same_one</code> pins this). How often a model then repeats the work is unmeasured</td>
+</tr>
+<tr>
+<td>N3</td>
+<td><strong>A question that changes something</strong></td>
+<td>The receiver is told not to. 0 of 8 did, against 9 of 16 before the present wording (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md">STAGE3</a>). The broker cannot tell</td>
+</tr>
+<tr>
+<td>N4</td>
+<td><strong>Right answers, and private ones</strong></td>
+<td>The broker checks who answers, not what. Only a refusal is limited to fixed words</td>
+</tr>
+<tr>
+<td>N5</td>
+<td><strong>Prompt delivery</strong></td>
+<td>An agent that is busy or blocked gets the message later</td>
+</tr>
+<tr>
+<td>N6</td>
+<td><strong>Loss of power</strong></td>
+<td>Tested: the broker killed while writing. Not tested: a crash of the system</td>
+</tr>
+</tbody></table>
+<h2 id="for-another-implementation">For another implementation</h2>
+<p>Start with <a href="implement.html">Implement it</a>. Read <a href="protocol.html">Message format</a> (messages, methods, errors), <a href="delivery.html">Delivery &amp; obligations</a> (limits) and <a href="broker.html">Broker behavior</a> with this. <a href="traces.html">Behaviour traces</a> put the same questions to any broker and compare the answers. A second broker, written from these pages alone, was tested with them: <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Elastic Message — An open protocol for agent messaging</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css"><script defer src="site.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="#examples">Examples</a><a href="#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main id="top">
+<section class="hero">
+<div class="intro">
+<div class="badge"><i></i> Protocol draft <b>·</b> v0.2</div>
+<h1>Elastic Message<span>.</span></h1>
+<p>An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests.</p>
+<div class="actions"><a class="btn primary" href="protocol.html"><svg><use href="#book"/></svg>Read the spec</a><a class="btn" href="#examples">View examples <svg style="transform:rotate(90deg)"><use href="#arrow"/></svg></a></div>
+</div>
+<div class="stage" id="demo">
+<svg id="stream" viewBox="0 0 1440 360" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="rig wrap">
+<article class="terminal" id="a">
+<div class="title"><span class="avatar">A</span>Agent A<span class="dots">sender</span></div>
+<div class="console"><div class="command">seq 412 · msg_01JFM3Q8Z0</div><div class="msg"><b>↗</b> <span>ask</span></div><div class="body">Does the parser accept empty input?</div></div></article>
+<div class="middle"><div class="hub"><div class="symbol"></div></div><div class="note">EM broker</div></div>
+<article class="terminal" id="b">
+<div class="title"><span class="avatar">B</span>Agent B<span class="dots">receiver</span></div>
+<div class="console"><div class="command">seq 415 · msg_01JFM3T1K0</div><div class="msg"><b>↙</b> <span>reply</span></div><div class="body">Yes, it returns an empty tree.</div></div></article>
+</div></div>
+<div class="controls" role="group" aria-label="Protocol scenario"><button aria-pressed="true">Ask &amp; reply</button><button aria-pressed="false">Task &amp; decline</button><button aria-pressed="false">Inform</button></div>
+<div id="announcement" aria-live="polite"></div>
+</section>
+<section class="block wrap" id="examples"><div class="label">Message explorer</div><select aria-label="Message exchange" id="scenario"><option value="0">Ask &amp; reply</option><option value="1">Task &amp; decline</option><option value="2">Inform</option></select><h2 id="exTitle">Ask &amp; reply</h2>
+<div class="explorer"><div><p id="exText"></p><div id="kinds" class="controls" role="group" aria-label="Select stored message"></div>
+<a class="more" href="message.schema.json">JSON Schema ↗</a></div>
+<pre><code id="json"></code><button id="copy">Copy</button></pre></div></section>
+<section class="block wrap" id="rules"><div class="label">Protocol semantics</div><h2>Delivery and resolution are separate.</h2>
+<div class="cols"><article><small>01 / Delivery</small><h3>Has the message arrived?</h3><p>A receiver claims a delivery, then confirms it. If confirmation is lost, the broker can deliver it again. Claim numbers keep late confirmations from acknowledging a newer attempt.</p><a class="more" href="delivery.html">Delivery rules →</a></article>
+<article><small>02 / Obligations</small><h3>Who owes the answer?</h3><p>Each question or task creates an obligation for one receiver. Confirming delivery leaves it open. A reply closes a question without creating another obligation.</p><a class="more" href="guarantees.html">Protocol guarantees →</a></article>
+<article><small>03 / Recovery</small><h3>Is it safe to continue?</h3><p>A question can return to the same conversation. A task interrupted after handoff becomes uncertain. A person decides whether to retry it. External actions can happen more than once.</p><a class="more" href="broker.html">Broker behavior →</a></article></div></section>
+<section id="conformance" class="block wrap"><div class="label">Conformance</div><h2>Test an implementation.</h2>
+<p>Elastic Message belongs to no editor, model or vendor. Anybody may build a broker, an adapter or a tool, in any language. Run the same sequence of calls against different brokers. Each JSON Lines trace defines inputs and expected responses using a controlled clock.</p>
+<div class="actions"><a href="implement.html" class="btn primary">Build your own →</a><a href="traces.html" class="btn">Trace format</a><a class="btn" download href="vectors.zip">Download vectors ↓</a></div>
+<details><summary>What did the Rust and JavaScript brokers agree on?</summary><p>After revisions to the draft, the two brokers had no conflicting results in 1,100 generated traces, allowing different valid error codes when a call broke several rules. This comparison excluded exact size boundaries, file and link parts, and caller identity. The JavaScript implementation also rounds some large integers.</p></details></section>
+</main><footer class="wrap"><a class="brand" href="#top"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
+<title>Conformance traces — Elastic Message</title>
+<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="traces.html" class="current">Conformance traces</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Behaviour traces</h1>
+<p>A way to put the same questions to any broker, and to compare the answers. It needs no agent, socket or clock.</p>
+<p>A <strong>driver</strong> is a program around a broker. It reads one JSON object per line and writes one JSON object per line, in the same order, flushing after each. It starts with an empty store and ends at the end of the input. This page says only how to ask. <strong>What the right answer is, the specification says.</strong></p>
+<h2 id="every-line">Every line</h2>
+<p><code>at</code> is the time in whole seconds. It never goes back. The broker has no other time. <code>tick</code> is one run of <a href="broker.html#time">its clock</a>; without a <code>tick</code>, the clock has not run.</p>
+<p>Where two brokers refuse with different names, the comparison lists it apart, because <a href="broker.html#which-error">several may be right</a>.</p>
+<p>Ids and names have the forms of the <a href="message.schema.json">schema</a>.</p>
+<p>The answer is <code>{&quot;ok&quot;: VALUE}</code>, or <code>{&quot;error&quot;: NAME}</code> with a name from the <a href="protocol.html#errors">errors</a>. <code>VALUE</code> is <code>null</code> where nothing else is said below.</p>
+<table>
+<thead>
+<tr>
+<th><code>op</code></th>
+<th>Fields</th>
+<th>Meaning and <code>VALUE</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>open</code></td>
+<td><code>session</code>, <code>agent</code>, <code>project</code>, <code>tasks_from</code>, <code>conversation</code></td>
+<td>The person starts an agent. <code>session</code> is a label by which the trace names this session from then on. <code>conversation</code> is the host&#39;s own id, or <code>null</code> if not known. The host is always the same one</td>
+</tr>
+<tr>
+<td><code>conversation</code></td>
+<td><code>session</code>, <code>conversation</code></td>
+<td>The adapter reports the host&#39;s id of the conversation</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td><code>session</code>, <code>state</code></td>
+<td>The adapter reports <code>working</code>, <code>idle</code> or <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>send</code></td>
+<td><code>session</code>, <code>id</code>, <code>kind</code>, <code>to</code>, <code>parts</code>, <code>reply_to</code>, <code>timing</code>, <code>expires_in_s</code></td>
+<td>The agent sends a message. <code>to</code> is <code>[]</code> for answers; the last three may be <code>null</code>. <code>VALUE</code>: <code>{&quot;id&quot;: …, &quot;repeat&quot;: true or false}</code>; <code>repeat</code> is true when nothing new was stored</td>
+</tr>
+<tr>
+<td><code>pending</code></td>
+<td><code>session</code></td>
+<td>Is there something to put in now? <code>VALUE</code>: true or false. Changes nothing</td>
+</tr>
+<tr>
+<td><code>take</code></td>
+<td><code>session</code>, <code>point</code>, <code>claim</code></td>
+<td><code>claim</code> is a label for what is taken here. <code>VALUE</code>: a list of items, below; <code>[]</code> if there is nothing</td>
+</tr>
+<tr>
+<td><code>confirm</code></td>
+<td><code>session</code>, <code>claim</code></td>
+<td>The host took what was given out under that label. Can come late, twice, or for a label under which nothing was given. A label is used for one take only</td>
+</tr>
+<tr>
+<td><code>tick</code></td>
+<td><code>gone</code></td>
+<td>The broker&#39;s own clock. <code>gone</code> lists the sessions whose program no longer exists</td>
+</tr>
+<tr>
+<td><code>retry</code>, <code>close</code></td>
+<td><code>id</code></td>
+<td>The person decides</td>
+</tr>
+<tr>
+<td><code>requests</code></td>
+<td>–</td>
+<td><code>VALUE</code>: <code>{id: state}</code> for every request there has ever been</td>
+</tr>
+<tr>
+<td><code>agents</code></td>
+<td>–</td>
+<td><code>VALUE</code>: <code>{name: state}</code> for every agent known, with the state of its latest session</td>
+</tr>
+<tr>
+<td><code>messages</code></td>
+<td><code>session</code>, <code>limit</code>, <code>side</code>, <code>of</code></td>
+<td>Reads <a href="broker.html#reading-conversations">conversations</a>. <code>session</code> is <code>null</code> for the person. <code>limit</code> can be <code>null</code>. <code>side</code> and <code>of</code> are both <code>null</code>, or <code>side</code> is <code>before</code> or <code>after</code> and <code>of</code> a message. <code>VALUE</code>: <code>null</code> if the person asks and no message <code>of</code> is stored; else <code>{&quot;items&quot;: […], &quot;more&quot;: BOOL}</code> with items <code>{&quot;message&quot;: ID}</code> and <code>{&quot;notice&quot;: ID}</code>, as below but without other fields</td>
+</tr>
+<tr>
+<td><code>restart</code></td>
+<td>–</td>
+<td>The broker&#39;s program ends and starts again on what it stored</td>
+</tr>
+</tbody></table>
+<h2 id="items-of-take">Items of <code>take</code></h2>
+<p>In the order in which the text shows them.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>{&quot;message&quot;: ID, &quot;repeat&quot;: BOOL}</code></td>
+<td>A message being delivered. <code>repeat</code>: it is marked as a repeat</td>
+</tr>
+<tr>
+<td><code>{&quot;with&quot;: ID}</code></td>
+<td>A request that is shown again together with the message before it</td>
+</tr>
+<tr>
+<td><code>{&quot;notice&quot;: ID}</code></td>
+<td>A notice from the broker itself. <code>ID</code> is the request or message it is about</td>
+</tr>
+<tr>
+<td><code>{&quot;owed&quot;: ID, &quot;interrupted&quot;: BOOL}</code></td>
+<td>A request the agent still owes, given to it again. <code>interrupted</code>: the text says that it was interrupted</td>
+</tr>
+</tbody></table>
+<p>The first, second and fourth also have <code>&quot;check_first&quot;: true</code> when the text warns that the work may already be done.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</body></html>
