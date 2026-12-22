@@ -1,0 +1,2 @@
+{"v": "em/0.2", "id": "msg_01JFM4A0B1", "seq": 420, "thread": "thr_01JFM4A000", "from": "codex-1", "to": ["kiro-1"], "kind": "task", "reply_to": null, "expires_in_s": null, "hops": 0, "created_at": "2026-12-21T10:20:00Z", "parts": [{"type": "text", "text": "Add tests for whitespace-only input."}]}
+{"v": "em/0.2", "id": "msg_01JFM4C2D3", "seq": 421, "thread": "thr_01JFM4A000", "from": "kiro-1", "to": ["codex-1"], "kind": "decline", "reply_to": "msg_01JFM4A0B1", "hops": 1, "created_at": "2026-12-21T10:20:30Z", "parts": [{"type": "data", "data": {"reason": "needs_person"}}]}

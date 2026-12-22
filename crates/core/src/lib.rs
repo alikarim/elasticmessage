@@ -1,0 +1,171 @@
+//! The `em/0.2` message: shape, validation, canonical form and hash.
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+
+pub const VERSION: &str = "em/0.2";
+pub const MAX_CONTENT: usize = 8000;
+pub const MAX_DEPTH: usize = 24;
+pub const MAX_HOPS: u32 = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind { Inform, Ask, Task, Accept, Progress, Reply, Done, Failed, Decline, Cancel }
+impl Kind {
+    pub const ALL: [Kind; 10] = [Kind::Inform, Kind::Ask, Kind::Task, Kind::Accept, Kind::Progress, Kind::Reply, Kind::Done, Kind::Failed, Kind::Decline, Kind::Cancel];
+    pub fn is_request(self) -> bool { matches!(self, Kind::Ask | Kind::Task) }
+    pub fn needs_target(self) -> bool { !matches!(self, Kind::Inform | Kind::Ask | Kind::Task) }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Timing { #[default] Soon, TurnEnd }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Part {
+    Text { text: String },
+    Data { data: Value, #[serde(default, skip_serializing_if = "Option::is_none")] media_type: Option<String> },
+    File {
+        #[serde(default, skip_serializing_if = "Option::is_none")] path: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")] blob: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")] media_type: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")] lines: Option<String>,
+    },
+    Url { url: String, #[serde(default, skip_serializing_if = "Option::is_none")] media_type: Option<String> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Origin { pub protocol: String, pub source: String, pub id: String }
+
+fn is_soon(t: &Timing) -> bool { *t == Timing::Soon }
+
+/// Defaults are left out when written, so "absent" and "default" have one form.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    pub v: String,
+    pub id: String,
+    pub seq: u64,
+    pub thread: String,
+    pub from: String,
+    pub to: Vec<String>,
+    pub kind: Kind,
+    pub parts: Vec<Part>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub reply_to: Option<String>,
+    #[serde(default, skip_serializing_if = "is_soon")] pub timing: Timing,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub expires_in_s: Option<u64>,
+    pub hops: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub origin: Option<Origin>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")] pub meta: Map<String, Value>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Refusal { pub code: &'static str, pub why: String }
+impl std::fmt::Display for Refusal { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "{}: {}", self.code, self.why) } }
+impl std::error::Error for Refusal {}
+pub fn refuse<T>(code: &'static str, why: impl Into<String>) -> Result<T, Refusal> { Err(Refusal { code, why: why.into() }) }
+
+pub fn canonical(v: &Value) -> Vec<u8> { serde_json_canonicalizer::to_vec(v).expect("canonical JSON") }
+pub fn sha(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
+
+fn check_value(v: &Value, depth: usize) -> Result<(), Refusal> {
+    if depth > MAX_DEPTH { return refuse("invalid", format!("nested deeper than {MAX_DEPTH}")); }
+    match v {
+        Value::Number(n) if !n.is_f64() => {
+            // An integer must survive being read as a double, as JavaScript and protobuf do.
+            let back = String::from_utf8(canonical(&Value::from(n.as_f64().unwrap()))).unwrap();
+            if back != n.to_string() { return refuse("invalid", format!("{n} is not exact as a double; send it as a string")); }
+            Ok(())
+        }
+        Value::Array(a) => a.iter().try_for_each(|x| check_value(x, depth + 1)),
+        Value::Object(o) => o.values().try_for_each(|x| check_value(x, depth + 1)),
+        _ => Ok(()),
+    }
+}
+fn id_ok(s: &str, prefix: &str) -> bool {
+    s.strip_prefix(prefix).is_some_and(|r| (10..=26).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_uppercase()))
+}
+fn name_ok(s: &str) -> bool {
+    s.len() <= 32 && s.starts_with(|c: char| c.is_ascii_lowercase()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+pub fn blob_ok(s: &str) -> bool { s.strip_prefix("sha256:").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))) }
+
+impl Message {
+    pub fn value(&self) -> Value { serde_json::to_value(self).expect("message to JSON") }
+    pub fn hash(&self) -> String { sha(&canonical(&self.value())) }
+
+    pub fn validate(&self) -> Result<(), Refusal> {
+        let bad = |w: &str| refuse("invalid", w);
+        if !self.v.strip_prefix("em/0.").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) { return bad("unknown version"); }
+        if self.seq == 0 { return bad("seq starts at 1"); }
+        if !id_ok(&self.id, "msg_") { return bad("id"); }
+        if !id_ok(&self.thread, "thr_") { return bad("thread"); }
+        if !name_ok(&self.from) { return bad("from"); }
+        if self.to.is_empty() || !self.to.iter().all(|t| name_ok(t.strip_prefix(['@', '#']).unwrap_or(t))) { return bad("to"); }
+        if self.to.iter().enumerate().any(|(i, t)| self.to[..i].contains(t)) { return bad("the same receiver twice"); }
+        if self.kind.is_request() && self.to.len() != 1 { return refuse("ambiguous_recipient", "a request goes to exactly one agent"); }
+        match &self.reply_to {
+            Some(r) if !id_ok(r, "msg_") => return bad("reply_to"),
+            None if self.kind.needs_target() => return bad("this kind needs reply_to"),
+            _ => {}
+        }
+        if !self.kind.needs_target() && self.hops > MAX_HOPS { return refuse("hop_limit", "chain too long"); }
+        if self.expires_in_s == Some(0) { return bad("expires_in_s"); }
+        if self.parts.is_empty() { return bad("no parts"); }
+        let mut size = 0;
+        for p in &self.parts {
+            match p {
+                Part::Text { text } => {
+                    if text.is_empty() { return bad("empty text part"); }
+                    size += text.chars().count();
+                }
+                Part::Data { data, .. } => { check_value(data, 1)?; size += data.to_string().chars().count(); }
+                Part::File { path, blob, lines, .. } => {
+                    if path.is_some() == blob.is_some() { return bad("a file has a path or a blob, not both"); }
+                    if path.as_deref() == Some("") { return bad("empty path"); }
+                    if blob.as_deref().is_some_and(|b| !blob_ok(b)) { return bad("blob"); }
+                    if lines.as_deref().is_some_and(|l| l.is_empty() || !l.split('-').all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit())) || l.split('-').count() > 2) { return bad("lines"); }
+                }
+                Part::Url { url, .. } => if !(url.starts_with("https://") || url.starts_with("http://")) { return bad("only http and https links"); },
+            }
+        }
+        if size > MAX_CONTENT { return refuse("too_large", format!("{size} characters; the limit is {MAX_CONTENT}. Send a file")); }
+        for (k, v) in &self.meta {
+            let dotted = k.contains('.') && k.split('.').all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-'));
+            if !(dotted || k == "traceparent" || k == "tracestate") { return bad("meta names are lower-case and dotted"); }
+            check_value(v, 1)?;
+        }
+        Ok(())
+    }
+}
+
+/// Bytes too large or not text, addressed by their own hash.
+#[derive(Default, Clone)]
+pub struct Blobs(pub HashMap<String, Vec<u8>>);
+impl Blobs {
+    pub fn put(&mut self, b: Vec<u8>) -> String { let k = format!("sha256:{}", sha(&b)); self.0.insert(k.clone(), b); k }
+    pub fn b64(&self, k: &str) -> Result<String, Refusal> {
+        self.0.get(k).map(|b| STANDARD.encode(b)).ok_or(Refusal { code: "unknown_blob", why: k.into() })
+    }
+    /// The reference is computed from the bytes received, never taken from the sender.
+    pub fn take_b64(&mut self, s: &str) -> anyhow::Result<String> { Ok(self.put(STANDARD.decode(s)?)) }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Seen { New, Duplicate, Conflict }
+/// Turns at-least-once delivery into one acceptance per message.
+#[derive(Default)]
+pub struct Inbox(HashMap<String, String>);
+impl Inbox {
+    pub fn accept(&mut self, m: &Message) -> Seen {
+        let h = m.hash();
+        match self.0.get(&m.id) {
+            None => { self.0.insert(m.id.clone(), h); Seen::New }
+            Some(o) if *o == h => Seen::Duplicate,
+            Some(_) => Seen::Conflict,
+        }
+    }
+}

@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/em", "crates/conform"]
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 1
+debug = false

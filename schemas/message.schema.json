@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Elastic Message em/0.2 stored message",
+  "$comment": "The broker also enforces what a schema cannot: total text and data size, who may close an obligation, and which kind may answer which.",
+  "type": "object",
+  "required": [
+    "v",
+    "id",
+    "seq",
+    "thread",
+    "from",
+    "to",
+    "kind",
+    "parts",
+    "hops",
+    "created_at"
+  ],
+  "properties": {
+    "v": {
+      "type": "string",
+      "pattern": "^em/0\\.[0-9]+$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^msg_[0-9A-Z]{10,26}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "thread": {
+      "type": "string",
+      "pattern": "^thr_[0-9A-Z]{10,26}$"
+    },
+    "from": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "to": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[@#]?[a-z][a-z0-9-]{0,31}$"
+      }
+    },
+    "kind": {
+      "enum": [
+        "inform",
+        "ask",
+        "task",
+        "accept",
+        "progress",
+        "reply",
+        "done",
+        "failed",
+        "decline",
+        "cancel"
+      ]
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/part"
+      }
+    },
+    "reply_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^msg_[0-9A-Z]{10,26}$"
+    },
+    "timing": {
+      "enum": [
+        "soon",
+        "turn_end"
+      ]
+    },
+    "expires_in_s": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "hops": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "origin": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "source",
+        "id"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(traceparent|tracestate|[a-z0-9_-]+(\\.[a-z0-9_-]+)+)$"
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "accept",
+              "progress",
+              "reply",
+              "done",
+              "failed",
+              "decline",
+              "cancel"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "reply_to"
+        ],
+        "properties": {
+          "reply_to": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "ask",
+              "task"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "to": {
+            "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "inform",
+              "ask",
+              "task"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "hops": {
+            "maximum": 8
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "part": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 8000,
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "data"
+          ],
+          "properties": {
+            "type": {
+              "const": "data"
+            },
+            "data": true,
+            "media_type": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "file"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "blob": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "media_type": {
+              "type": "string"
+            },
+            "lines": {
+              "type": "string",
+              "pattern": "^[0-9]+(-[0-9]+)?$"
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "blob"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "url"
+          ],
+          "properties": {
+            "type": {
+              "const": "url"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https?://"
+            },
+            "media_type": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+# Built or generated: `cargo run -p em-conform` writes report/ again
+/target
+/report
+__pycache__/
+.DS_Store
+# Pictures of the IDE, kept with Sona
+/Sona-Icons
