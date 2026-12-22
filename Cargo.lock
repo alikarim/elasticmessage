@@ -969,6 +969,9 @@ dependencies = [
 [[package]]
 name = "em-clock"
 version = "0.2.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "em-interop"

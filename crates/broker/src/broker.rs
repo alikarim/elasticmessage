@@ -8,6 +8,8 @@ use std::path::Path;
 const SCHEMA: &str = include_str!("../../../schemas/broker.sql");
 /// Added after the first stores of version 2 were written. An index changes nothing that is stored.
 const PROCESS_INDEX: &str = "CREATE INDEX IF NOT EXISTS sessions_process ON sessions(pid, pid_start);";
+/// Added later, as the index: an older program does not look at it.
+const AHEAD: &str = "CREATE TABLE IF NOT EXISTS clock_ahead(one INTEGER PRIMARY KEY CHECK(one=1), seconds INTEGER NOT NULL);";
 pub const REMINDERS: i64 = 2;
 const PROGRESS: i64 = 5;
 const CONTINUATIONS: i64 = 4;
@@ -101,13 +103,16 @@ impl Broker {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
-        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}COMMIT;"))?; } else { db.execute_batch(PROCESS_INDEX)?; }
+        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{AHEAD}COMMIT;"))?; } else { db.execute_batch(&format!("{PROCESS_INDEX}{AHEAD}"))?; }
         Ok(Broker { db })
     }
-    /// The latest moment that the store knows of, or 0.
-    pub fn latest(&self) -> anyhow::Result<i64> {
-        Ok(self.db.query_row("SELECT MAX(COALESCE((SELECT MAX(received_at) FROM messages),0),COALESCE((SELECT MAX(at) FROM obligation_events),0),COALESCE((SELECT MAX(lease_until) FROM deliveries),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?.max(0))
+    /// The latest moment that the store knows of, or 0. Time never goes back, so the last rows and the open claims hold it.
+    pub fn latest(&self) -> R<i64> {
+        let t = self.one("SELECT MAX(COALESCE((SELECT received_at FROM messages ORDER BY seq DESC LIMIT 1),0),COALESCE((SELECT at FROM obligation_events ORDER BY n DESC LIMIT 1),0),COALESCE((SELECT MAX(lease_until) FROM deliveries WHERE state='claimed' AND state IN ('queued','claimed')),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?; Ok(t.unwrap_or(0).max(0))
     }
+    /// How far the broker's time is ahead of the computer's clock, in seconds.
+    pub fn ahead(&self) -> R<i64> { Ok(self.one("SELECT seconds FROM clock_ahead WHERE one=1", [], |r| r.get(0))?.unwrap_or(0)) }
+    pub fn set_ahead(&self, s: i64) -> R<()> { self.run("INSERT INTO clock_ahead(one,seconds) VALUES(1,?) ON CONFLICT(one) DO UPDATE SET seconds=excluded.seconds", [s]).map(drop) }
     /// Everything a call changes is written together or not at all.
     fn tx<T>(&self, f: impl FnOnce() -> R<T>) -> R<T> {
         self.db.execute_batch("BEGIN IMMEDIATE").map_err(db)?;

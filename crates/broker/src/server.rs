@@ -6,13 +6,26 @@ use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawF
 
 struct State { b: Broker, time: Time, waiters: HashMap<String, u64>, connections: usize }
 type Shared = Arc<(Mutex<State>, Condvar)>;
-/// The broker's time. It follows the time of day forward, so sleep counts, and never goes back: when the computer's clock is
-/// set back, it goes on by the time that has passed. Otherwise every lease, limit and life would last longer by that much.
-struct Time { last: Duration, seen: Duration }
+impl State {
+    fn now(&mut self) -> i64 {
+        let t = self.time.step(em_clock::wall(), em_clock::elapsed());
+        if let Some(a) = self.time.changed() { if let Err(e) = self.b.set_ahead(a) { eprintln!("the clock was set, and this could not be kept: {e}"); } }
+        t
+    }
+}
+/// The broker's time. It follows the time of day forward and never goes back: when the computer's clock is set back, it goes
+/// on by the time that has passed, asleep or not, and is ahead of the clock from then on. Otherwise every lease, limit and
+/// life would last longer by that much. How far it is ahead is kept, for the next start.
+struct Time { last: Duration, seen: Duration, wall: Duration, kept: i64 }
 impl Time {
-    /// `known`: the latest moment in the store. How much time passed since then nobody knows if the clock shows less.
-    fn new(known: i64) -> Time { Time { last: Duration::from_secs(known.max(0) as u64), seen: em_clock::elapsed() } }
-    fn now(&mut self) -> i64 { let e = em_clock::elapsed(); self.last = em_clock::wall().max(self.last + e.saturating_sub(self.seen)); self.seen = e; self.last.as_secs() as i64 }
+    /// `latest`: the latest moment in the store. The clock may have been set back while no broker ran; then nobody knows
+    /// how much time has passed since. `ahead`: what the last broker kept.
+    fn new(latest: i64, ahead: i64, wall: Duration, elapsed: Duration) -> Time {
+        let s = |x: i64| Duration::from_secs(x.max(0) as u64); Time { last: s(latest).max(wall + s(ahead)), seen: elapsed, wall, kept: ahead }
+    }
+    fn step(&mut self, wall: Duration, elapsed: Duration) -> i64 { self.last = wall.max(self.last + elapsed.saturating_sub(self.seen)); self.seen = elapsed; self.wall = wall; self.last.as_secs() as i64 }
+    /// How far it is ahead, if that has changed by more than two clocks differ in a day.
+    fn changed(&mut self) -> Option<i64> { let a = (self.last - self.wall).as_secs() as i64; if (a - self.kept).abs() < 2 { return None; } self.kept = a; Some(a) }
 }
 /// With no agent running and nobody connected for this long, the broker leaves. The next client starts it again.
 const LINGER: Duration = Duration::from_secs(60);
@@ -23,16 +36,16 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     let lock = std::fs::File::create(home.join("broker.lock"))?;
     if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return Ok(()); } // another broker is already here
     let sock = home.join("broker.sock"); let _ = std::fs::remove_file(&sock);
-    let b = Broker::open(&home.join("em.db"))?; let time = Time::new(b.latest()?);
+    let b = Broker::open(&home.join("em.db"))?; let time = Time::new(b.latest()?, b.ahead()?, em_clock::wall(), em_clock::elapsed());
     let s: Shared = Arc::new((Mutex::new(State { b, time, waiters: HashMap::new(), connections: 0 }), Condvar::new()));
-    { let mut g = s.0.lock().unwrap(); let now = g.time.now(); g.b.tick(now, peer::alive)?; }
+    { let mut g = s.0.lock().unwrap(); let now = g.now(); g.b.tick(now, peer::alive)?; }
     let l = UnixListener::bind(&sock)?;
     std::fs::write(home.join("broker.pid"), std::process::id().to_string())?;
     let file = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok(); let mine = file(&sock);
     let t = s.clone();
     std::thread::spawn(move || { let mut quiet = em_clock::elapsed(); loop {
         em_clock::sleep(Duration::from_secs(1));
-        let mut g = t.0.lock().unwrap(); let now = g.time.now();
+        let mut g = t.0.lock().unwrap(); let now = g.now();
         // Somebody deleted or replaced the socket. Nobody can reach this broker, and its lock would keep out the next one.
         if file(&sock) != mine { eprintln!("the socket is gone; leaving"); std::process::exit(0); }
         if let Err(e) = g.b.tick(now, peer::alive) { eprintln!("tick: {e}"); }
@@ -59,7 +72,7 @@ fn hung_up(c: &UnixStream) -> bool { let mut b = 0u8; unsafe { libc::recv(c.as_r
 fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p: Value) -> Result<Value, Refusal> {
     // While the major is 0 a minor version may change what something means.
     if v != VERSION { return refuse("invalid", format!("this broker speaks {VERSION}, not {v:?}. Use the same version on both sides")); }
-    let mut g = s.0.lock().unwrap(); let now = g.time.now();
+    let mut g = s.0.lock().unwrap(); let now = g.now();
     let who = g.b.caller(&peer.chain)?;
     // The person is at a terminal. A program without one, such as a detached helper, does not act for them.
     let person = || if peer.tty { Ok(()) } else { refuse("denied", "only the person can do this, in their own terminal") };
@@ -84,7 +97,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
             let mine = { let n = g.waiters.entry(sid.clone()).or_default(); *n += 1; *n };
             loop {
                 if g.waiters[&sid] != mine { return Ok(json!({"pending": null, "replaced": true})); }
-                let now = g.time.now();
+                let now = g.now();
                 if let Some(x) = g.b.pending(&sid, only_idle, now)? { return Ok(json!({"pending": match x { Point::Idle => "idle", _ => "working" }})); }
                 if em_clock::elapsed() >= until || hung_up(c) { return Ok(json!({"pending": null})); }
                 g = s.1.wait_timeout(g, Duration::from_secs(1)).unwrap().0;
@@ -99,4 +112,37 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
     };
     drop(g); s.1.notify_all();
     Ok(r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The computer's clock is set back or forward, the computer sleeps, the broker stops and starts, in any order. The
+    /// broker's time is never behind what has really passed, and ahead of it only as far as the clock was set forward. The
+    /// one thing that it cannot know is a clock set back while no broker ran: that costs what passed since the last moment
+    /// in the store, once, and not again with each start.
+    #[test] fn time_is_kept_through_any_order_of_events() {
+        for seed in 1..=20_000u64 {
+            let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15); let mut pick = |n: i64| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x % n as u64) as i64 };
+            let s = |n: i64| Duration::from_secs(n as u64); const T: i64 = 1_000_000;
+            // `real` is what truly passes. The store knows `latest` and `kept`; `lost` is what nobody can know, `early` how far the clock was set forward.
+            let (mut real, mut wall, mut boot) = (0, T, 500); let mut t = Time::new(0, 0, s(wall), s(boot)); let (mut latest, mut kept, mut lost, mut early) = (T, 0, 0, 0); let mut before = T; let mut log = vec![];
+            for _ in 0..12 {
+                let (what, n) = (pick(6), 1 + pick(5000)); log.push((what, n));
+                match what {
+                    0 => wall -= n,
+                    1 => { wall += n; early += n; }
+                    2 | 3 => { wall += n; real += n; boot += n; } // asleep or awake: the clock counts both
+                    4 => latest = before, // a message is stored
+                    _ => { // off for a while; the computer may restart, and its clock may be set back meanwhile
+                        let back = if pick(2) == 0 { pick(5000) } else { 0 }; wall += n - back; real += n; boot = if pick(2) == 0 { 0 } else { boot + n };
+                        if back > 0 { lost += (before - latest) + n; before = latest; } t = Time::new(latest, kept, s(wall), s(boot));
+                    }
+                }
+                let now = t.step(s(wall), s(boot)); if let Some(a) = t.changed() { kept = a; }
+                assert!(now >= before, "seed {seed}: it went back. {log:?}"); assert!(now - T >= real - lost - 12, "seed {seed}: {} s passed, {} counted, {lost} cannot be known. {log:?}", real, now - T); assert!(now - T <= real + early + 12, "seed {seed}: {real} s passed, {} counted. {log:?}", now - T);
+                before = now;
+            }
+        }
+    }
 }

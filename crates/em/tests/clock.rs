@@ -6,26 +6,28 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use world::*;
 
-struct Timed { w: World, file: PathBuf, wall: i64, passed: i64 }
+struct Timed { w: World, file: PathBuf, wall: i64, passed: i64, awake: i64 }
 impl Timed {
     /// Two agents. The clock stands still.
     fn new() -> Timed {
         let mut w = World::new(); let file = w.file("clock"); w.vars.push(("EM_TEST_CLOCK", file.clone()));
-        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 1000 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
+        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
     }
-    fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {}", self.wall * 1000, self.passed * 1000)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
-    /// The computer slept, or somebody corrected its clock: only the time of day changes.
+    fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {} {}", self.wall * 1000, self.passed * 1000, self.awake * 1000)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
+    /// Somebody sets the computer's clock: only the time of day changes.
     fn jump(&mut self, s: i64) { self.wall += s; self.write(); }
+    /// The computer sleeps: time passes, and no program runs.
+    fn sleep(&mut self, s: i64) { self.settled(); self.wall += s; self.passed += s; self.write(); }
     /// Time passes, at least a second. Returns when the broker has done what was due.
     fn pass(&mut self, s: i64) {
-        assert!(s > 0); self.settled(); self.wall += s; self.passed += s; self.write(); self.settled();
+        assert!(s > 0); self.settled(); self.wall += s; self.passed += s; self.awake += s; self.write(); self.settled();
     }
     /// The broker has done all that is due and waits. Only then may time pass.
-    fn settled(&self) { let own = self.file.with_extension(self.w.broker().to_string()); assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.passed * 1000).to_string())), "the broker does not follow the clock"); }
-    /// The computer restarts: what has passed begins again, the time of day goes on.
+    fn settled(&self) { let own = self.file.with_extension(self.w.broker().to_string()); assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.awake * 1000).to_string())), "the broker does not follow the clock"); }
+    /// The computer restarts: what has passed begins again. The time of day goes on by `off`, or back.
     fn restart(&mut self, off: i64) {
         // The clock first: a client may start the next broker at once. The old one waits for time to pass, so it does nothing more.
-        let p = self.w.broker(); self.wall += off; self.passed = 0; self.write(); unsafe { libc::kill(p, libc::SIGKILL); } assert!(until(10, || unsafe { libc::kill(p, 0) } != 0));
+        let p = self.w.broker(); self.wall += off; self.passed = 0; self.awake = 0; self.write(); unsafe { libc::kill(p, libc::SIGKILL); } assert!(until(10, || unsafe { libc::kill(p, 0) } != 0));
         assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker"); self.settled();
     }
     /// A call as this agent, straight to the broker.
@@ -53,7 +55,7 @@ impl Timed {
     let got = t.w.tool("b", "inbox", json!({})); assert!(!got.contains("1😀1😀") && got.contains("Do not act on"), "{got}");
 }
 #[test] fn after_sleep_a_request_expires_with_the_next_run_of_the_clock() {
-    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(3600); assert_eq!(t.state(&q), "open", "no time has passed for the broker"); t.pass(1); assert_eq!(t.state(&q), "expired");
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.sleep(3600); assert_eq!(t.state(&q), "open", "the broker has not run yet"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }
 #[test] fn what_ran_out_while_the_computer_was_off_has_expired_after_the_restart() {
     let mut t = Timed::new(); let (long, short) = (t.send("ask", "x", Some(600)), t.send("ask", "y", Some(60))); t.restart(120); assert_eq!(t.state(&short), "expired"); assert_eq!(t.state(&long), "open");
@@ -86,5 +88,13 @@ impl Timed {
 /// Back, and then right again: the hour is not counted twice, nor lost when the computer sleeps after it.
 #[test] fn back_and_forth_counts_once() {
     let mut t = Timed::new(); let (short, long) = (t.send("ask", "x", Some(60)), t.send("ask", "y", Some(600))); t.jump(-3600); t.pass(30); t.jump(3600); t.pass(29); assert_eq!(t.state(&short), "open"); t.pass(1); assert_eq!(t.state(&short), "expired");
-    t.jump(539); t.pass(1); assert_eq!(t.state(&long), "expired");
+    t.sleep(539); t.pass(1); assert_eq!(t.state(&long), "expired");
+}
+/// Sleep counts also while the time of day is behind and says nothing about it.
+#[test] fn sleep_counts_after_the_clock_went_back() {
+    let mut t = Timed::new(); let (short, long) = (t.send("ask", "x", Some(60)), t.send("ask", "y", Some(242))); t.jump(-3600); t.sleep(120); t.pass(1); assert_eq!(t.state(&short), "expired"); t.jump(-3600); t.sleep(119); t.pass(1); assert_eq!(t.state(&long), "open"); t.pass(1); assert_eq!(t.state(&long), "expired");
+}
+/// Each start goes on where the last broker was, and time off counts, although the time of day is an hour behind.
+#[test] fn starts_after_the_clock_went_back_give_no_new_life() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(100)); t.jump(-3600); t.pass(10); for _ in 0..3 { t.pass(10); t.restart(10); t.sleep(5); } t.pass(14); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }

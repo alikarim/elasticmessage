@@ -7,50 +7,66 @@ use std::time::Duration;
 
 /// The time of day, since 1970. It can jump, also back.
 pub fn wall() -> Duration { here::wall() }
-/// The time that has passed since some moment. It does not go back. Only two values of one process can be compared.
+/// The time that has passed since some moment, also while the computer slept. It does not go back, whatever happens to the
+/// time of day. Only two values of one process can be compared.
 pub fn elapsed() -> Duration { here::elapsed() }
-/// Waits until this much time has passed.
+/// Waits this long. While the computer sleeps, the wait stands still.
 pub fn sleep(d: Duration) { here::sleep(d) }
 
 mod real {
-    use std::{sync::OnceLock, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
-    static START: OnceLock<Instant> = OnceLock::new();
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
     pub fn wall() -> Duration { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default() }
-    pub fn elapsed() -> Duration { START.get_or_init(Instant::now).elapsed() }
+    /// `Instant` is not enough: on macOS and Linux it stands still while the computer sleeps.
+    pub fn elapsed() -> Duration {
+        #[cfg(target_vendor = "apple")] const COUNTS_SLEEP: libc::clockid_t = libc::CLOCK_MONOTONIC_RAW;
+        #[cfg(not(target_vendor = "apple"))] const COUNTS_SLEEP: libc::clockid_t = libc::CLOCK_BOOTTIME;
+        let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 }; assert_eq!(unsafe { libc::clock_gettime(COUNTS_SLEEP, &mut t) }, 0, "this system has no clock that counts sleep");
+        Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
+    }
     #[cfg_attr(feature = "test-clock", allow(dead_code))]
     pub fn sleep(d: Duration) { std::thread::sleep(d) }
 }
 
-/// The time stands in a file, as two numbers of milliseconds: the time of day and the time that has passed. It moves only
-/// when a test writes the file. Without a file, the time is the real one.
+/// Against what the system says of its start, which counts sleep. On a computer that has slept, a clock that does not count
+/// it is wrong by that much.
+#[cfg(all(test, target_vendor = "apple"))]
+#[test] fn the_time_that_has_passed_counts_sleep() {
+    let mut start = libc::timeval { tv_sec: 0, tv_usec: 0 }; let mut n = size_of_val(&start);
+    assert_eq!(unsafe { libc::sysctlbyname(c"kern.boottime".as_ptr(), (&raw mut start).cast(), &mut n, std::ptr::null_mut(), 0) }, 0);
+    let since = real::wall().as_secs() as i64 - start.tv_sec; let said = real::elapsed().as_secs() as i64; assert!((since - said).abs() < 10 + since / 10_000, "{since} s since the start, but the clock says {said}");
+}
+
+/// The time stands in a file, as three numbers of milliseconds: the time of day, the time that has passed, and how much of
+/// that the computer was awake. It moves only when a test writes the file. Without a file, the time is the real one.
 #[cfg(feature = "test-clock")]
 mod set {
     use super::real;
     use std::{path::PathBuf, sync::Mutex, time::Duration};
     static WOKEN: Mutex<Option<Duration>> = Mutex::new(None);
     fn file() -> Option<PathBuf> { std::env::var_os("EM_TEST_CLOCK").map(PathBuf::from) }
-    fn read() -> Option<(Duration, Duration)> {
+    fn read() -> Option<[Duration; 3]> {
         let f = file()?; let s = std::fs::read_to_string(&f).unwrap_or_else(|e| panic!("the test clock {}: {e}", f.display()));
-        let mut n = s.split_whitespace().map(|x| Duration::from_millis(x.parse().expect("the test clock holds two numbers"))); Some((n.next().unwrap(), n.next().unwrap()))
+        let mut n = s.split_whitespace().map(|x| Duration::from_millis(x.parse().expect("the test clock holds three numbers"))); Some(std::array::from_fn(|_| n.next().unwrap()))
     }
-    pub fn wall() -> Duration { read().map_or_else(real::wall, |t| t.0) }
-    pub fn elapsed() -> Duration { read().map_or_else(real::elapsed, |t| t.1) }
+    pub fn wall() -> Duration { read().map_or_else(real::wall, |t| t[0]) }
+    pub fn elapsed() -> Duration { read().map_or_else(real::elapsed, |t| t[1]) }
+    fn awake() -> Duration { read().unwrap()[2] }
     pub fn sleep(d: Duration) { if file().is_some() { pause(d, || ()) } else { real::sleep(d) } }
     /// Before it waits, a process says how far it has come: everything that was due at that moment has been done. Whoever
     /// reads this may move the time at once, so the end of the wait is fixed before. `said` runs right after.
     fn pause(d: Duration, said: impl FnOnce()) {
-        let end = elapsed() + d; let done = WOKEN.lock().unwrap().unwrap_or(end - d); say(done); said();
-        let now = loop { let t = elapsed(); if t >= end { break t; } std::thread::sleep(Duration::from_millis(2)); };
+        let end = awake() + d; let done = WOKEN.lock().unwrap().unwrap_or(end - d); say(done); said();
+        let now = loop { let t = awake(); if t >= end { break t; } std::thread::sleep(Duration::from_millis(2)); };
         *WOKEN.lock().unwrap() = Some(now);
     }
     fn say(t: Duration) { let f = file().unwrap(); let (new, own) = (f.with_extension(format!("new-{}", std::process::id())), f.with_extension(std::process::id().to_string())); std::fs::write(&new, t.as_millis().to_string()).unwrap(); std::fs::rename(new, own).unwrap(); }
 
     /// The time moves in the moment in which the process has said that it is done. It has to wake, without a second push.
     #[test] fn time_that_moves_right_after_the_word_is_not_missed() {
-        let f = std::env::temp_dir().join(format!("em-clock-{}", std::process::id())); let set = |s: u64| std::fs::write(&f, format!("0 {}", s * 1000)).unwrap(); set(10);
+        let f = std::env::temp_dir().join(format!("em-clock-{}", std::process::id())); let set = |s: u64| std::fs::write(&f, format!("0 0 {}", s * 1000)).unwrap(); set(10);
         unsafe { std::env::set_var("EM_TEST_CLOCK", &f); } // the only test of this program
         let (woke, wait) = std::sync::mpsc::channel(); let g = f.clone();
-        std::thread::spawn(move || for s in [11, 12, 13] { pause(Duration::from_secs(1), || std::fs::write(&g, format!("0 {}", s * 1000)).unwrap()); woke.send(s).unwrap(); });
+        std::thread::spawn(move || for s in [11, 12, 13] { pause(Duration::from_secs(1), || std::fs::write(&g, format!("0 0 {}", s * 1000)).unwrap()); woke.send(s).unwrap(); });
         for s in [11, 12, 13] { assert_eq!(wait.recv_timeout(Duration::from_secs(10)), Ok(s), "the push to {s} was missed"); }
         for x in ["".into(), format!(".{}", std::process::id())] { let _ = std::fs::remove_file(format!("{}{x}", f.display())); }
     }
