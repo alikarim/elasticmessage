@@ -114,7 +114,7 @@
 </tr>
 </tbody></table>
 <h2 id="two-coverage-figures">Two coverage figures</h2>
-<p>They answer different questions, and neither is a share of tests that pass. <strong>No requirement fails.</strong></p>
+<p><strong>145 of 148 requirements are verified. Three remain unverified.</strong> The two figures answer different questions, and neither is a share of tests that pass.</p>
 <table>
 <thead>
 <tr>
@@ -134,7 +134,7 @@
 <td>A broker or reader by anybody can be tested on these with <a href="conform.html"><code>em-conform</code></a></td>
 </tr>
 </tbody></table>
-<p><strong>The three that are not verified</strong> are open, not failed. Two say how an agent should behave and need more trials with real agents. One needs a person to review the wording of errors.</p>
+<p><strong>The three unverified ones:</strong> two say how an agent should behave and need more trials with real agents. One needs a person to review the wording of errors. No test of them has failed; there is not enough evidence yet.</p>
 <p><strong>Identity and authority</strong> has 21 of 24 for the reference and 6 of 24 portable. The low second figure does not mean that the others are untested. Who is calling is established by the operating system, so our tests of it run only with our own programs on macOS.</p>
 <p>Another 4 requirements begin to apply with a later version and are not counted. The <a href="coverage.html">coverage report</a> lists every requirement and its tests.</p>
 <h2 id="work-with-software-by-others">Work with software by others</h2>
@@ -168,7 +168,7 @@
 <td>–</td>
 </tr>
 </tbody></table>
-<p>So the suite shows that nothing is lost on the way. It does not show that a given MCP server or A2A agent works with Elastic Message. Tests against the official libraries are planned. The broker itself listens only on its Unix socket.</p>
+<p>The tested round trips preserved the canonical Elastic Message hash. This does not show that a given MCP server or A2A agent works with Elastic Message. Tests against the official libraries are planned. The broker itself listens only on its Unix socket.</p>
 <h2 id="under-discussion">Under discussion</h2>
 <p>These are not part of <code>em/0.2</code>.</p>
 <table>

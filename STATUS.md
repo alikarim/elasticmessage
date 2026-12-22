@@ -32,14 +32,14 @@
 
 ## Two coverage figures
 
-They answer different questions, and neither is a share of tests that pass. **No requirement fails.**
+**145 of 148 requirements are verified. Three remain unverified.** The two figures answer different questions, and neither is a share of tests that pass.
 
 | Figure | Requirements | What it says |
 |---|---|---|
 | Reference | 145 of 148 | Verified for our broker: the tests pass, and they fail when the rule is deliberately broken |
 | Portable | 116 of 148 | A broker or reader by anybody can be tested on these with [`em-conform`](tests/conform/README.md) |
 
-**The three that are not verified** are open, not failed. Two say how an agent should behave and need more trials with real agents. One needs a person to review the wording of errors.
+**The three unverified ones:** two say how an agent should behave and need more trials with real agents. One needs a person to review the wording of errors. No test of them has failed; there is not enough evidence yet.
 
 **Identity and authority** has 21 of 24 for the reference and 6 of 24 portable. The low second figure does not mean that the others are untested. Who is calling is established by the operating system, so our tests of it run only with our own programs on macOS.
 
@@ -56,7 +56,7 @@ The [interoperability suite](specs/10-conformance.md) sends messages between 16 
 | Claude Code, Codex | The real programs, in short trials | The adapters |
 | Another broker or client of `em` | None yet | – |
 
-So the suite shows that nothing is lost on the way. It does not show that a given MCP server or A2A agent works with Elastic Message. Tests against the official libraries are planned. The broker itself listens only on its Unix socket.
+The tested round trips preserved the canonical Elastic Message hash. This does not show that a given MCP server or A2A agent works with Elastic Message. Tests against the official libraries are planned. The broker itself listens only on its Unix socket.
 
 ## Under discussion
 

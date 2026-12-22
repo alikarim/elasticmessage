@@ -60,7 +60,7 @@ rows.push(['All',...[1,2,3].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
 // The status page is written by hand. Its figures have to be those of the last measurement.
 {
  const status=readFileSync('../STATUS.md','utf8'), [,n,ok,any]=rows.at(-1), id=rows.find(r=>r[0]==='Identity and authority'), later=Object.values(coverage.summary).reduce((s,v)=>s+v.later,0);
- for(const said of [`| Reference | ${ok} of ${n} |`,`| Portable | ${any} of ${n} |`,`| ${ok} of ${n} requirements are verified |`,`| ${any} of ${n} requirements |`,`has ${id[2]} of ${id[1]} for the reference and ${id[3]} of ${id[1]} portable`,`Another ${later} requirements`]) if(!status.includes(said)) throw Error('STATUS.md does not say: '+said);
+ for(const said of [`| Reference | ${ok} of ${n} |`,`| Portable | ${any} of ${n} |`,`| ${ok} of ${n} requirements are verified |`,`| ${any} of ${n} requirements |`,`**${ok} of ${n} requirements are verified.`,`has ${id[2]} of ${id[1]} for the reference and ${id[3]} of ${id[1]} portable`,`Another ${later} requirements`]) if(!status.includes(said)) throw Error('STATUS.md does not say: '+said);
  const open=['behavioural','reviewed','failing','tested','untested'].map(k=>Object.values(coverage.summary).reduce((s,v)=>s+v[k],0));
  if(open.join()!=='2,1,0,0,0') throw Error('STATUS.md describes other open requirements than '+open);
 }
