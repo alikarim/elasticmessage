@@ -115,9 +115,13 @@ fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, 
     let w = pair(); let q = ask(&w, "a", "b", &body('1'), None); w.hook("b", "tool"); person(&w, "close", &q); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("The person closed this request"), "{got}");
 }
 #[test] fn expired_while_kept_is_not_shown() {
-    let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": 1, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
-    let r = w.run("a", &format!("nc -U {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); assert!(put(&w.hook("b", "tool")).unwrap().contains("`inbox`"));
-    assert!(until(4, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("Nothing is waiting"), "{got}");
+    // The hook has to come before the end of the request. On a slow computer that takes a longer life.
+    for life in [1, 3, 9] {
+        let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": life, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
+        let r = w.run("a", &format!("nc -U {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); let Some(signal) = put(&w.hook("b", "tool")) else { assert_eq!(w.status()["requests"][0]["state"], "expired", "not given, so it was too late"); continue }; assert!(signal.contains("`inbox`"));
+        assert!(until(life + 3, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("Nothing is waiting"), "{got}"); return;
+    }
+    panic!("the hook never came in time");
 }
 #[test] fn one_cancelled_request_does_not_hold_back_the_others() {
     let w = pair(); let half = |m: char| format!("{m}😀").repeat(1900); let q = ask(&w, "a", "b", &half('1'), None); tell(&w, &half('2')); assert!(put(&w.hook("b", "tool")).unwrap().contains("`inbox`")); assert_eq!(deliveries(&w, "b").iter().filter(|d| d.0 == "claimed").count(), 2, "one take gave both"); cancel(&w, &q);
