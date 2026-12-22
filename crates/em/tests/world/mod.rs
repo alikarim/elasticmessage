@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use std::{path::PathBuf, process::{Child, Command, Stdio}, time::{Duration, Instant}};
 pub const EM: &str = env!("CARGO_BIN_EXE_em");
-pub struct World { pub dir: PathBuf, kids: Vec<Child> }
+pub struct World { pub dir: PathBuf, kids: Vec<Child>, /** Variables for every program that is started. */ pub vars: Vec<(&'static str, PathBuf)> }
 impl World {
     pub fn new() -> World {
         use std::os::unix::fs::PermissionsExt;
@@ -14,7 +14,7 @@ impl World {
         // Codex is two programs: its server, played by `codex_stand_in` below, and the terminal interface.
         let f = dir.join("bin/codex"); std::fs::write(&f, format!("#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\nif [ \"$1\" = app-server ]; then CODEX_STAND_IN=\"${{3#unix://}}\" exec '{}' codex_stand_in --exact --nocapture; fi\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n", std::env::current_exe().unwrap().display())).unwrap();
         std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap(); std::fs::create_dir_all(dir.join("person")).unwrap();
-        World { dir, kids: vec![] }
+        World { dir, kids: vec![], vars: vec![] }
     }
     pub fn home(&self) -> String { self.dir.join("h").display().to_string() }
     pub fn file(&self, n: &str) -> PathBuf { self.dir.join(n) }
@@ -25,7 +25,7 @@ impl World {
         let p = self.file(&format!("{name}.do")); let _ = std::fs::remove_file(&p); assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
         let _ = std::fs::remove_file(self.file(&format!("{name}.em")));
         let path = format!("{}:{}", self.dir.join("bin").display(), std::env::var("PATH").unwrap());
-        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", host, "--name", name]).args(more).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env("AGENT", self.file(name)).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
+        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", host, "--name", name]).args(more).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env("AGENT", self.file(name)).envs(self.vars.iter().cloned()).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
         assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start");
     }
     pub fn run(&self, name: &str, cmd: &str) -> String {
@@ -38,7 +38,7 @@ impl World {
         let q = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}});
         let r: Value = serde_json::from_str(&self.run(name, &format!("echo '{q}' | {EM} --home {} mcp --page 24000", self.home()))).unwrap(); r["result"]["content"][0]["text"].as_str().unwrap().into()
     }
-    pub fn status(&self) -> Value { serde_json::from_slice(&Command::new(EM).args(["--home", &self.home(), "status", "--all", "--json"]).output().unwrap().stdout).unwrap_or_default() }
+    pub fn status(&self) -> Value { serde_json::from_slice(&Command::new(EM).args(["--home", &self.home(), "status", "--all", "--json"]).envs(self.vars.iter().cloned()).output().unwrap().stdout).unwrap_or_default() }
     pub fn agent(&self, name: &str) -> String { self.status()["agents"].as_array().unwrap().iter().find(|a| a["name"] == name).map(|a| a["state"].as_str().unwrap().into()).unwrap_or_default() }
     pub fn launcher(&self, name: &str) -> i32 { std::fs::read_to_string(self.file(&format!("{name}.em"))).unwrap().trim().parse().unwrap() }
     pub fn broker(&self) -> i32 { std::fs::read_to_string(self.dir.join("h/broker.pid")).unwrap().parse().unwrap() }

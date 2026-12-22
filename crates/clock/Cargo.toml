@@ -1,0 +1,13 @@
+[package]
+name = "em-clock"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Where the broker and the client read the time. A test can set it, in a build made for that"
+
+[features]
+# For tests only. A build with optimisation refuses it.
+test-clock = []

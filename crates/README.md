@@ -43,8 +43,9 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 | Package | Holds | Uses |
 |---|---|---|
 | [`em-protocol`](protocol/src/lib.rs) | Messages, checks, hash, refusal reasons, error numbers, version | nothing of ours |
-| [`em-broker`](broker/src/broker.rs) | Rules, store, socket server, who is calling | protocol |
-| [`em-client`](client/src/lib.rs) | The client SDK: calls, waiting, sessions, starting a broker, what an adapter offers | protocol |
+| [`em-clock`](clock/src/lib.rs) | Where the broker and the client read the time | nothing of ours |
+| [`em-broker`](broker/src/broker.rs) | Rules, store, socket server, who is calling | protocol, clock |
+| [`em-client`](client/src/lib.rs) | The client SDK: calls, waiting, sessions, starting a broker, what an adapter offers | protocol, clock |
 | [`em-tools`](tools/src/lib.rs) | The tools an agent calls, over MCP | protocol, client |
 | [`em-adapter-claude`](adapter-claude/src/lib.rs) | Claude Code | client |
 | [`em-adapter-codex`](adapter-codex/src/lib.rs) | Codex | client |
@@ -54,6 +55,8 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 **Nothing but `em` uses the broker's package.** Everybody else reaches the broker through the protocol. [A test](em/tests/packages.rs) reads the dependencies from Cargo, and checks that the shared packages name no product.
 
 The app tells the SDK which command starts a broker, and tells the adapters which commands their hosts call back. That is why one executable can hold all parts although none of them knows it.
+
+**The time can be set in a test build only.** With the feature `test-clock` the time of day and the time that has passed come from a file, each on its own. [The tests](em/tests/clock.rs) play sleep, a restart and a clock that was set back with the real programs. The ordinary program has no such setting; a test looks for it. With the feature, Cargo refuses a profile made from `release` and any optimisation that the profile or `RUSTFLAGS` asks for. This guards against a mistake, not against intent: it does not see what a wrapper around the compiler or a file of arguments adds, a build without optimisation can have the feature, and whoever changes the source can do anything. **Do not hand out a program built with it.**
 
 **What other programs rely on** is written down in [relied-on.txt](em/tests/relied-on.txt): the commands, their output, and what the agents are started with. A change there is made on purpose or not at all.
 

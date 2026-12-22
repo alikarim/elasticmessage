@@ -1,0 +1,73 @@
+//! The real programs with a clock that the test sets. The time of day and the time that has passed move apart from each
+//! other, so a sleeping computer, a restart and a corrected clock can be played exactly, whatever the speed of the computer.
+//!     cargo test -p em --features test-clock --test clock
+mod world;
+use serde_json::{Value, json};
+use std::{path::PathBuf, time::Duration};
+use world::*;
+
+struct Timed { w: World, file: PathBuf, wall: i64, passed: i64 }
+impl Timed {
+    /// Two agents. The clock stands still.
+    fn new() -> Timed {
+        let mut w = World::new(); let file = w.file("clock"); w.vars.push(("EM_TEST_CLOCK", file.clone()));
+        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 1000 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
+    }
+    fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {}", self.wall * 1000, self.passed * 1000)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
+    /// The computer slept, or somebody corrected its clock: only the time of day changes.
+    fn jump(&mut self, s: i64) { self.wall += s; self.write(); }
+    /// Time passes, at least a second. Returns when the broker has done what was due.
+    fn pass(&mut self, s: i64) {
+        assert!(s > 0); self.settled(); self.wall += s; self.passed += s; self.write(); self.settled();
+    }
+    /// The broker has done all that is due and waits. Only then may time pass.
+    fn settled(&self) { let own = self.file.with_extension(self.w.broker().to_string()); assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.passed * 1000).to_string())), "the broker does not follow the clock"); }
+    /// The computer restarts: what has passed begins again, the time of day goes on.
+    fn restart(&mut self, off: i64) {
+        // The clock first: a client may start the next broker at once. The old one waits for time to pass, so it does nothing more.
+        let p = self.w.broker(); self.wall += off; self.passed = 0; self.write(); unsafe { libc::kill(p, libc::SIGKILL); } assert!(until(10, || unsafe { libc::kill(p, 0) } != 0));
+        assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker"); self.settled();
+    }
+    /// A call as this agent, straight to the broker.
+    fn call(&self, who: &str, method: &str, params: Value) -> Value {
+        let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
+        let r: Value = serde_json::from_str(&self.w.run(who, &format!("nc -U {}/broker.sock < {}", self.w.home(), f.display()))).unwrap(); assert!(r["error"].is_null(), "{r}"); r["result"].clone()
+    }
+    fn send(&self, kind: &str, text: &str, life: Option<u32>) -> String { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": text}]}); if let Some(l) = life { p["expires_in_s"] = json!(l); } self.call("a", "message.send", p)["id"].as_str().unwrap().into() }
+    fn take(&self) -> Value { self.call("b", "delivery.take", json!({"point": "inbox"})) }
+    fn state(&self, id: &str) -> String { self.w.status()["requests"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["state"].as_str().unwrap().into() }
+}
+
+#[test] fn this_program_is_the_test_build() { let program = std::fs::read(EM).unwrap(); let word = b"EM_TEST_CLOCK"; assert!(program.windows(word.len()).any(|w| w == word)); }
+#[test] fn a_request_lives_exactly_as_long_as_it_says() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.pass(59); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+#[test] fn an_unconfirmed_message_is_free_again_after_exactly_five_seconds() {
+    let mut t = Timed::new(); t.send("inform", "hello", None); assert!(t.take()["text"].as_str().unwrap().contains("hello"));
+    t.pass(4); assert!(t.take().is_null()); t.pass(1); assert!(t.take()["text"].as_str().unwrap().contains("hello"));
+}
+/// The program that reads for the agent uses the same clock as the broker.
+#[test] fn a_long_request_that_expires_while_it_is_kept_is_not_shown() {
+    let mut t = Timed::new(); let q = t.send("ask", &"1😀".repeat(4000), Some(60)); assert!(t.w.hook("b", "tool").contains("`inbox`")); t.pass(60); assert_eq!(t.state(&q), "expired");
+    let got = t.w.tool("b", "inbox", json!({})); assert!(!got.contains("1😀1😀") && got.contains("Do not act on"), "{got}");
+}
+#[test] fn after_sleep_a_request_expires_with_the_next_run_of_the_clock() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(3600); assert_eq!(t.state(&q), "open", "no time has passed for the broker"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+#[test] fn what_ran_out_while_the_computer_was_off_has_expired_after_the_restart() {
+    let mut t = Timed::new(); let (long, short) = (t.send("ask", "x", Some(600)), t.send("ask", "y", Some(60))); t.restart(120); assert_eq!(t.state(&short), "expired"); assert_eq!(t.state(&long), "open");
+}
+/// How long a call waits does not depend on the time of day.
+#[test] fn waiting_ends_by_the_time_that_has_passed() {
+    let mut t = Timed::new(); let f = t.w.file("wait"); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": "delivery.wait", "params": {"seconds": 30}}).to_string() + "\n").unwrap(); let out = t.w.file("waited");
+    // Started by the agent's own shell, so the broker knows who asks. `sleep` keeps the connection open: who hangs up is not waited for.
+    std::fs::write(t.w.file("b.do"), format!("(cat {}; sleep 40) | nc -U {}/broker.sock > {} 2>&1 &\n", f.display(), t.w.home(), out.display())).unwrap(); let said = || std::fs::read_to_string(&out).unwrap_or_default();
+    for _ in 0..3 { t.jump(86400); std::thread::sleep(Duration::from_millis(700)); assert_eq!(said(), "", "a day later on the wall, but no time has passed"); }
+    assert!((0..10).any(|_| { t.pass(31); t.jump(-31); until(3, || !said().is_empty()) }));
+    let r: Value = serde_json::from_str(&said()).unwrap(); assert_eq!(r["result"], json!({"pending": null}), "{r}");
+}
+/// Known defect: a clock that is set back gives everything a longer life. The expectation is the right one, so this has to
+/// be changed together with the program.
+#[test] #[should_panic(expected = "the clock went back and the request lives on")] fn a_clock_that_goes_back_does_not_lengthen_a_request() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(-3600); t.pass(61); assert!(t.state(&q) == "expired", "the clock went back and the request lives on");
+}

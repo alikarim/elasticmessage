@@ -110,6 +110,11 @@ def failed_traces(cmd, only=None):
     return out
 def failed_messages(cmd, only=None): return {f"message:{m['case']}" for m, a in zip(MESSAGES, ask(cmd, [m["message"] for m in MESSAGES])) if a != m["answer"]}
 def cargo(root, target, limit, *args): return subprocess.run(["cargo", "test", "--offline", "--locked", *args], cwd=root, env=os.environ | {"CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=limit)
+def needs(crate, file):
+    """The features without which Cargo does not build this file of tests, as its package says."""
+    p = tomllib.loads((ROOT / "crates" / crate / "Cargo.toml").read_text())
+    f = [x for t in p.get("test", []) if t["name"] == file for x in t.get("required-features", [])]
+    return ["--features", ",".join(f)] if f else []
 WHY = {} # what a Rust test that failed in the repository itself said
 def failed_rust(root, tests, target):
     """Runs the named tests, or all, and returns those that did not pass."""
@@ -118,6 +123,7 @@ def failed_rust(root, tests, target):
     for t in names: groups.setdefault(where[t], []).append(t)
     for (crate, file), ts in groups.items():
         which = ["-p", crate if crate == "em" else f"em-{crate}", "--test", file]
+        which += needs(crate, file)
         # Built first, with a limit of its own: a slow computer is not a failed test, nor a noticed break.
         try: p = cargo(root, target, 1500, *which, "--no-run")
         except subprocess.TimeoutExpired: raise SystemExit(f"{file} of {crate} was not built within 25 minutes")
