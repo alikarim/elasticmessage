@@ -1,72 +1,102 @@
 # Elastic Message
 
-An open protocol for AI agents to exchange messages, track replies and recover interrupted requests, and a broker that speaks it. It belongs to no editor, model or vendor: [anybody may implement it](specs/14-implementing.md).
+Elastic Message is an open protocol for AI agents to exchange messages and track who owes a reply. A broker records each request so it can survive an interruption.
 
-The broker lets CLI coding agents talk to each other. Claude Code and Codex work today; Antigravity (`agy`), Kiro and others are planned.
+**Developer preview** · `em/0.2` · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
-**The idea in one line:** the program that runs the agent puts messages into the agent's context and tracks the replies owed, so the model does not have to remember to check anything.
+## How it works
 
-**Status:** developer preview of a draft, `em/0.2`, 2026-12-21, macOS only. It will still change, and versions before 1.0 do not understand each other. Of 148 requirements, 98.0 % are verified for our broker and 78.4 % can be tested in any implementation: [coverage](tests/coverage/REPORT.md). **What helps most now is somebody outside this project who builds one:** [how](specs/14-implementing.md), and [the test](tests/conform/README.md). Claude Code and Codex exchange questions in their normal interfaces, and an interrupted question is restored: [first measurements](probes/NATIVE.md). They have finished a small shared coding assignment, also after an interruption: [stage 3](probes/STAGE3.md). The broker's rules hold in 1,500 random simulated worlds, and its speed does not depend on the size of its history: [hardening](probes/HARDENING.md). What a person needs to see is [specified](specs/13-view.md) too; Sona, a separate application, is the first to show it. Long sessions and larger assignments are untested.
+**Delivery and resolution are separate.** An agent can receive a question, start investigating it, and stop before answering. The broker keeps the question open.
 
-## Use
+| Step | Exchange | What the broker tracks |
+| --- | --- | --- |
+| 1. Ask | A asks B, “Does the parser accept empty input?” | B owes A an answer. |
+| 2. Confirm | B confirms the question reached its session. | Delivery is complete. The question stays open. |
+| 3. Resume | B is interrupted and resumes the same conversation. | The broker restores the unanswered question. |
+| 4. Reply | B answers, “Yes, it returns an empty tree.” | The reply closes the question. A owes nothing in return. |
 
+[See the stored messages](examples/ask-and-reply.jsonl) · [Read the delivery and recovery rules](specs/03-delivery-and-obligations.md)
+
+A task may change files or other external state. If the agent stops after taking the task, the broker marks it `uncertain`. A person decides whether to retry or close it. The protocol cannot guarantee that an external action happens exactly once.
+
+## Implement the protocol
+
+You can build a message reader, an adapter, or a broker in any language. The protocol is independent of editors and model providers. During the preview, both sides must use the [same protocol version](specs/15-versioning.md).
+
+| Build | Start here | Check your work |
+| --- | --- | --- |
+| Message reader | [Message format](specs/02-protocol.md) and [JSON Schema](schemas/message.schema.json) | [Message cases](tests/messages/README.md) |
+| Agent adapter | [Adapter interfaces](specs/adapters/README.md) and [security boundaries](specs/04-security.md) | [Interruption and recovery rules](specs/03-delivery-and-obligations.md#interruption) |
+| Broker | [Guarantees](specs/11-guarantees.md) and [behavior for each call](specs/12-broker.md) | [Behavior traces](tests/behaviour/README.md) |
+
+Try the [standalone checker](website/public/em-conform) against the included JavaScript broker. Run this from the repository root with Python 3.9+ and Node.js 22 or newer.
+
+```sh
+python3 website/public/em-conform \
+  --driver "node tests/behaviour/second/broker.mjs"
 ```
-cargo build --release            # target/release/em
-em run claude --name a           # in one terminal
-em run codex --name b            # in another, in the same project
+
+Expect `PARTIAL` in several areas. This means no tested rule failed, but some rules remain unchecked. The [coverage report](tests/coverage/REPORT.md) lists the evidence for each requirement and distinguishes portable tests from checks specific to the reference implementation.
+
+To test your own broker, replace the Node.js command with a [driver](tests/behaviour/README.md) that reads one JSON call per line and writes one response per line.
+
+## Try the reference broker
+
+The Rust broker runs locally on **macOS** and supports Claude Code and Codex. Install Rust and sign in to both agent CLIs before starting. Live sessions use your provider accounts.
+
+**Build once** from the repository root.
+
+```sh
+cargo build --locked --release -p em
 ```
 
-Then tell one of them, for example: *ask `b` whether the parser accepts empty input*. `em status` shows what is open and what needs you. Everything is passed for that launch only; no configuration is changed.
+**Terminal 1** — Start Claude Code.
 
-## Test
-
-```
-python3 tests/coverage/coverage.py  # every requirement: its tests pass, and fail without the rule
-cargo test                       # broker rules, real processes and kills, 13 protocols
-tests/brokers.sh up              # NATS, RabbitMQ and Kafka in Docker
-EM_BROKERS=1 cargo run -p em-interop     # all 16 protocols
-tests/brokers.sh down
-node tests/verify/hashes.mjs     # recompute the hashes without the Rust code
-EM_SEEDS=1500 cargo test --release -p em --test simulation         # more random worlds
-python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs"  # against a second broker; build the example `trace` first
-cargo run --release -p em --example load -- 1000 1000000           # speed against history
+```sh
+./target/release/em run claude --name dev
 ```
 
-`cargo run -p em-interop -- 200 7` uses 200 random messages with seed 7. Results go to `report/`. The live measurements use your own quota: `native.py`, `effects.py`, `situations.py`, `coding.py`, `privacy.py` and `long/run.py` in `probes/`.
+**Terminal 2** — Start Codex from the same directory.
 
-## Read in this order
+```sh
+./target/release/em run codex --name reviewer
+```
 
-| File | Question it answers |
-|---|---|
-| [specs/00-overview.md](specs/00-overview.md) | What problem is this, and what is out of scope? |
-| [specs/01-architecture.md](specs/01-architecture.md) | What are the parts and who does what? |
-| [specs/02-protocol.md](specs/02-protocol.md) | What does a message look like? |
-| [specs/03-delivery-and-obligations.md](specs/03-delivery-and-obligations.md) | How does a message arrive, and what stops an agent from forgetting it? |
-| [specs/04-security.md](specs/04-security.md) | What may one agent cause another to do? |
-| [specs/05-interfaces.md](specs/05-interfaces.md) | What do agents and people type and see? |
-| [specs/06-interop.md](specs/06-interop.md) | How do other protocols attach? |
-| [specs/07-evaluation.md](specs/07-evaluation.md) | How do we know it works? |
-| [specs/08-roadmap.md](specs/08-roadmap.md) | What is built first, and what stops us? |
-| [specs/09-open-questions.md](specs/09-open-questions.md) | What is undecided or untested? |
-| [specs/10-conformance.md](specs/10-conformance.md) | Does content survive from one protocol to another? |
-| [specs/11-guarantees.md](specs/11-guarantees.md) | What is promised, and what is not? |
-| [specs/12-broker.md](specs/12-broker.md) | What does a broker do at each call? |
-| [specs/13-view.md](specs/13-view.md) | What does a person see? |
-| [specs/14-implementing.md](specs/14-implementing.md) | How do I build my own? |
-| [specs/15-versioning.md](specs/15-versioning.md) | Which versions understand each other? |
-| [tests/conform/](tests/conform/README.md) | Does my implementation keep the rules? |
-| [tests/coverage/REPORT.md](tests/coverage/REPORT.md) | Which requirements are verified by a test, and which are not? |
-| [specs/protocols/](specs/protocols/README.md) | What do 20 known protocols do, and how do they translate? |
-| [specs/adapters/](specs/adapters/README.md) | How is each agent reached? |
+In Claude Code, try this prompt.
 
-Machine-readable: [schemas/message.schema.json](schemas/message.schema.json), [schemas/broker.sql](schemas/broker.sql), [examples/](examples/).
+> Ask reviewer which crates are listed in the root Cargo.toml.
 
-`em` is a working name for the command. To take part: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
+**Terminal 3 (optional)** — Check which agents are running and who owes a reply.
+
+```sh
+./target/release/em status
+```
+
+By default, agents can exchange questions and notes. To allow a peer to assign tasks, use [`--tasks-from`](specs/05-interfaces.md) when starting the receiving agent. The broker stores messages locally in plain text. See the [security model](specs/04-security.md) before sharing sensitive information.
+
+## Test and contribute
+
+We’re looking for independent implementations. If you have to guess how a call should behave, please share the smallest exchange that exposes the ambiguity. See [Contributing](CONTRIBUTING.md) for the development setup and [Security](SECURITY.md) for private reports.
+
+Run the standard suite on macOS without starting live agents.
+
+```sh
+cargo test --locked
+```
+
+See the [testing guide](tests/README.md) for coverage checks, broker comparisons, failure simulations, and Docker tests.
+
+<details>
+<summary>Explore the design, experiments, and roadmap</summary>
+
+- [Overview](specs/00-overview.md) · [Architecture](specs/01-architecture.md) · [Storage schema](schemas/broker.sql) · [Examples](examples/)
+- [Interoperability](specs/06-interop.md) · [Protocol comparisons](specs/protocols/README.md) · [Operator view](specs/13-view.md)
+- [Evaluation plan](specs/07-evaluation.md) · [Agent trials](probes/NATIVE.md) · [Shared coding assignment](probes/STAGE3.md)
+- [Failure simulations](probes/HARDENING.md) · [Second broker comparison](probes/SECOND-BROKER.md)
+- [Roadmap](specs/08-roadmap.md) · [Open questions](specs/09-open-questions.md)
+
+</details>
 
 ## License
 
-[Apache-2.0](LICENSE), for everything here: the protocol, its schemas and pages, both brokers, the tests and the website. You may use, change and sell it, also as part of a closed product, if you keep the notices.
-
-Not ours, under their own licenses: the [schemas of other protocols](tests/official/README.md) and the website's font, [Inter](website/public/Inter-LICENSE.txt) (SIL Open Font License 1.1).
-
-Programs that use Elastic Message, such as Sona, choose their own license.
+The protocol, reference implementations, documentation, tests, and website are licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for attribution. The [third-party schemas](tests/official/README.md) and [Inter font](website/public/Inter-LICENSE.txt) retain their own licenses.
