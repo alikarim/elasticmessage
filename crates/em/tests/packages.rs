@@ -31,3 +31,11 @@ use std::{collections::BTreeMap, process::Command};
 #[test] fn the_ordinary_program_has_no_test_clock() {
     let program = std::fs::read(env!("CARGO_BIN_EXE_em")).unwrap(); let word = b"EM_TEST_CLOCK"; assert!(!program.windows(word.len()).any(|w| w == word));
 }
+/// With debug assertions switched on as well: they say nothing about who will use a program.
+#[test] fn an_optimised_or_released_build_refuses_the_test_clock() {
+    let check = |more: &[&str]| { let o = Command::new(env!("CARGO")).args(["check", "--offline", "--locked", "-p", "em-clock", "--target-dir", concat!(env!("CARGO_TARGET_TMPDIR"), "/refused")]).args(more).current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap(); (o.status.success(), String::from_utf8_lossy(&o.stderr).into_owned()) };
+    let (release, set) = ("--release", ["--features", "test-clock"]); let all = |x: &[&'static str]| [x, &set].concat();
+    for (more, ok) in [(vec![release], true), (all(&[]), true), (all(&[release]), false), (all(&[release, "--config", "profile.release.debug-assertions=true"]), false), (all(&[release, "--config", "profile.release.opt-level=0"]), false), (all(&["--config", "profile.dev.opt-level=2"]), false)] {
+        let (built, said) = check(&more); assert_eq!(built, ok, "{more:?}: {said}"); assert_eq!(said.contains("is for tests"), !ok, "{more:?}: {said}");
+    }
+}

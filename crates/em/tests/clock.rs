@@ -18,13 +18,15 @@ impl Timed {
     fn jump(&mut self, s: i64) { self.wall += s; self.write(); }
     /// Time passes, at least a second. Returns when the broker has done what was due.
     fn pass(&mut self, s: i64) {
-        assert!(s > 0); self.wall += s; self.passed += s; self.write(); let own = self.file.with_extension(self.w.broker().to_string());
-        assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.passed * 1000).to_string())), "the broker does not follow the clock");
+        assert!(s > 0); self.settled(); self.wall += s; self.passed += s; self.write(); self.settled();
     }
+    /// The broker has done all that is due and waits. Only then may time pass.
+    fn settled(&self) { let own = self.file.with_extension(self.w.broker().to_string()); assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.passed * 1000).to_string())), "the broker does not follow the clock"); }
     /// The computer restarts: what has passed begins again, the time of day goes on.
     fn restart(&mut self, off: i64) {
-        let p = self.w.broker(); unsafe { libc::kill(p, libc::SIGKILL); } assert!(until(10, || unsafe { libc::kill(p, 0) } != 0)); self.wall += off; self.passed = 0; self.write();
-        assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker");
+        // The clock first: a client may start the next broker at once. The old one waits for time to pass, so it does nothing more.
+        let p = self.w.broker(); self.wall += off; self.passed = 0; self.write(); unsafe { libc::kill(p, libc::SIGKILL); } assert!(until(10, || unsafe { libc::kill(p, 0) } != 0));
+        assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker"); self.settled();
     }
     /// A call as this agent, straight to the broker.
     fn call(&self, who: &str, method: &str, params: Value) -> Value {

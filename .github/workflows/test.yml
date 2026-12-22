@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: cargo test --locked
       # The programs once more, with a clock that the test sets.
+      - run: cargo test --locked -p em-clock --features test-clock
       - run: cargo test --locked -p em --features test-clock --test clock
   behaviour:
     runs-on: macos-latest

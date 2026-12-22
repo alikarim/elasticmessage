@@ -56,7 +56,7 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 
 The app tells the SDK which command starts a broker, and tells the adapters which commands their hosts call back. That is why one executable can hold all parts although none of them knows it.
 
-**The time can be set in a test build only.** With the feature `test-clock` the time of day and the time that has passed come from a file, each on its own. [The tests](em/tests/clock.rs) play sleep, a restart and a clock that was set back with the real programs. The ordinary program has no such setting: a test looks for it, and an optimised build with the feature is refused.
+**The time can be set in a test build only.** With the feature `test-clock` the time of day and the time that has passed come from a file, each on its own. [The tests](em/tests/clock.rs) play sleep, a restart and a clock that was set back with the real programs. The ordinary program has no such setting; a test looks for it. A build with optimisation, or in a profile made from `release`, is refused with the feature. This guards against a mistake, not against intent: whoever builds without optimisation can still switch the feature on, and whoever changes the source can do anything. **Do not hand out a program built with it.**
 
 **What other programs rely on** is written down in [relied-on.txt](em/tests/relied-on.txt): the commands, their output, and what the agents are started with. A change there is made on purpose or not at all.
 

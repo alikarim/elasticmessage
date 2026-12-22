@@ -2,9 +2,6 @@
 //! Limits on input and output, such as how long to wait for a socket, use the real time and are not here.
 use std::time::Duration;
 
-#[cfg(all(feature = "test-clock", not(debug_assertions)))]
-compile_error!("`test-clock` is for tests. It must not be in a program that somebody uses");
-
 #[cfg(not(feature = "test-clock"))] use real as here;
 #[cfg(feature = "test-clock")] use set as here;
 
@@ -38,11 +35,23 @@ mod set {
     }
     pub fn wall() -> Duration { read().map_or_else(real::wall, |t| t.0) }
     pub fn elapsed() -> Duration { read().map_or_else(real::elapsed, |t| t.1) }
-    /// Before it waits again, a process says how far it has come: everything that was due at that moment has been done.
-    pub fn sleep(d: Duration) {
-        let Some(f) = file() else { return real::sleep(d) };
-        if let Some(t) = *WOKEN.lock().unwrap() { let (new, own) = (f.with_extension(format!("new-{}", std::process::id())), f.with_extension(std::process::id().to_string())); std::fs::write(&new, t.as_millis().to_string()).unwrap(); std::fs::rename(new, own).unwrap(); }
-        let end = elapsed() + d; let now = loop { let t = elapsed(); if t >= end { break t; } std::thread::sleep(Duration::from_millis(2)); };
+    pub fn sleep(d: Duration) { if file().is_some() { pause(d, || ()) } else { real::sleep(d) } }
+    /// Before it waits, a process says how far it has come: everything that was due at that moment has been done. Whoever
+    /// reads this may move the time at once, so the end of the wait is fixed before. `said` runs right after.
+    fn pause(d: Duration, said: impl FnOnce()) {
+        let end = elapsed() + d; let done = WOKEN.lock().unwrap().unwrap_or(end - d); say(done); said();
+        let now = loop { let t = elapsed(); if t >= end { break t; } std::thread::sleep(Duration::from_millis(2)); };
         *WOKEN.lock().unwrap() = Some(now);
+    }
+    fn say(t: Duration) { let f = file().unwrap(); let (new, own) = (f.with_extension(format!("new-{}", std::process::id())), f.with_extension(std::process::id().to_string())); std::fs::write(&new, t.as_millis().to_string()).unwrap(); std::fs::rename(new, own).unwrap(); }
+
+    /// The time moves in the moment in which the process has said that it is done. It has to wake, without a second push.
+    #[test] fn time_that_moves_right_after_the_word_is_not_missed() {
+        let f = std::env::temp_dir().join(format!("em-clock-{}", std::process::id())); let set = |s: u64| std::fs::write(&f, format!("0 {}", s * 1000)).unwrap(); set(10);
+        unsafe { std::env::set_var("EM_TEST_CLOCK", &f); } // the only test of this program
+        let (woke, wait) = std::sync::mpsc::channel(); let g = f.clone();
+        std::thread::spawn(move || for s in [11, 12, 13] { pause(Duration::from_secs(1), || std::fs::write(&g, format!("0 {}", s * 1000)).unwrap()); woke.send(s).unwrap(); });
+        for s in [11, 12, 13] { assert_eq!(wait.recv_timeout(Duration::from_secs(10)), Ok(s), "the push to {s} was missed"); }
+        for x in ["".into(), format!(".{}", std::process::id())] { let _ = std::fs::remove_file(format!("{}{x}", f.display())); }
     }
 }

@@ -8,6 +8,7 @@ Check broker behavior, process recovery, and local interoperability.
 
 ```sh
 cargo test --locked
+cargo test --locked -p em-clock --features test-clock
 cargo test --locked -p em --features test-clock --test clock
 ```
 
