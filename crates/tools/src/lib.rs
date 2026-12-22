@@ -35,22 +35,25 @@ fn parts(s: &str, max: usize) -> Vec<usize> {
     for (i, c) in s.char_indices() { let w = size(c.encode_utf8(&mut [0; 4])); if n > 0 && n + w > max { ends.push(i); n = 0; } n += w; }
     ends.push(s.len()); ends
 }
-fn part(h: Held, page: usize) -> (String, Option<After>) {
+const OUTDATED: &str = "A long text that was waiting for you is left out: a request in it has been closed or given to the person meanwhile. Do not act on any part of it that you have read. What holds now:";
+fn part(h: Held, page: usize, note: &str) -> (String, Option<After>) {
     // The rest is for the line in front.
-    let ends = parts(&h.text, page.saturating_sub(400).max(100)); let end = *ends.iter().find(|e| **e > h.read).unwrap_or(&h.text.len()); let (n, of) = (ends.iter().position(|e| *e == end).unwrap_or(0) + 1, ends.len());
-    let text = if of == 1 { h.text.clone() } else { format!("Part {n} of {of} of a long text with messages from other agents.{}{}\n\n{}", if n > 1 { " It goes on where the last part stopped, inside the same <peer_message> block." } else { "" }, if n < of { " Call `inbox` again for the next part before you act on it." } else { "" }, &h.text[h.read..end]) };
+    let ends = parts(&h.text, page.saturating_sub(600).max(100)); let end = *ends.iter().find(|e| **e > h.read).unwrap_or(&h.text.len()); let (n, of) = (ends.iter().position(|e| *e == end).unwrap_or(0) + 1, ends.len());
+    let text = if of == 1 { format!("{note}{}", h.text) } else { format!("Part {n} of {of} of a long text with messages from other agents.{}{}{}{}\n\n{}", if note.is_empty() { "" } else { " " }, note.trim_end(), if n > 1 { " It goes on where the last part stopped, inside the same <peer_message> block." } else { "" }, if n < of { " Call `inbox` again for the next part before you act on it." } else { "" }, &h.text[h.read..end]) };
     (text, Some(After::Part(h, end)))
 }
 fn inbox(c: &Client, page: usize) -> anyhow::Result<(String, Option<After>)> {
-    let limit = Duration::from_secs(5);
+    let limit = Duration::from_secs(5); let mut note = String::new();
     if let Some(h) = c.held(limit)? {
         if h.read == h.text.len() { c.call("delivery.confirm", json!({"receipt": h.receipt}))?; h.drop(); } // the confirmation did not get through
-        else if h.read > 0 || h.fresh() { return Ok(part(h, page)); } else { h.drop(); }
+        // This is the last moment at which a closure keeps the text back. A later one arrives as a message of its own.
+        else if h.outdated(c)? { h.drop(); note = format!("{OUTDATED}\n\n"); }
+        else if h.read > 0 || h.fresh() { return Ok(part(h, page, "")); } else { h.drop(); }
     }
     let r = c.call("delivery.take", json!({"point": "inbox"}))?;
-    let Some(t) = r["text"].as_str() else { return Ok(("Nothing is waiting, and you owe no answers.".into(), None)) };
-    if size(t) <= page { return Ok((t.into(), Some(After::Confirm(r["receipt"].clone())))); }
-    Ok(part(c.hold(t, &r["receipt"], false, limit)?, page))
+    let Some(t) = r["text"].as_str() else { return Ok((format!("{note}Nothing is waiting, and you owe no answers."), None)) };
+    if size(t) + size(&note) <= page { return Ok((note + t, Some(After::Confirm(r["receipt"].clone())))); }
+    Ok(part(c.hold(t, &r["receipt"], false, limit)?, page, &note))
 }
 fn tool(c: &Client, name: &str, a: &Value) -> anyhow::Result<String> {
     let text = |k: &str| a[k].as_str().filter(|x| !x.is_empty());

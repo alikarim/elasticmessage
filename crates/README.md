@@ -77,9 +77,20 @@ A token is at least one byte, so a part fits however the text is made up. Bytes 
 **A part is not the whole.** The delivery is confirmed after the last part, and after the host has it. Until then, [the SDK](client/src/held.rs) keeps the text and its claim in a file that only its owner can read:
 
 - `inbox` gives the kept text at once. Taking it again would find nothing, because the claim is still held.
-- Once the claim is over, `inbox` takes the message again, so a request that was closed meanwhile is not shown.
+- Once the claim is over, `inbox` takes the message again.
 - While something is kept, hooks claim nothing, so using tools costs no attempt. The agent is told once while it works and once before it rests.
 - A new session, a cleared conversation or a shortened one starts with the first part.
 - An agent that never reads it: the claim runs out, and after 5 attempts the sender is told, as for every message that cannot be delivered.
+
+**Until when a closure keeps a message back.** Taking a message is not showing it, so `inbox` asks the broker about every request in a kept text immediately before it hands over a part.
+
+| The request was closed, or went to the person | The agent gets |
+|---|---|
+| Before that question reached the broker | None of the text, not even a part it has not seen yet. It is told not to act on what it has read, and gets the notice |
+| After it | This part. The notice comes as the next message |
+
+This holds for a cancellation, for the person closing it, for its time running out, and for a request that waits for the person's decision. After the person retries a request, the kept text is void too: the broker gives it again with a warning. **Nothing can take back what the agent has read**, and a task that it has started may be done.
+
+Other messages that came with the closed request are given again whole. For that the old claim has to run out, so this one call can take up to 5 seconds, and it costs them one attempt. The same boundary for text that was never kept is the moment of the take.
 
 Who sets a lower limit than these in the host, such as `MAX_MCP_OUTPUT_TOKENS`, may still get a preview. The limits are from the hosts' own pages and settings; [the tests](em/tests/long.rs) play the hosts, no model was asked.

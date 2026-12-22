@@ -93,3 +93,65 @@ fn ask(w: &World, from: &str, to: &str, text: &str, about: Option<&str>) -> Stri
     let w = pair(); tell(&w, &"n😀".repeat(4000)); assert!(put(&w.hook("b", "tool")).is_some()); assert!(put(&w.hook("b", "stop")).unwrap().contains("`inbox`"), "reminded at the end of its turn");
     let mut more = 0; while put(&w.hook("b", "stop")).is_some() { more += 1; assert!(more < 6); } assert_ne!(deliveries(&w, "b")[0].0, "injected"); assert!(until(2, || w.agent("b") == "idle"));
 }
+
+// ---- What is closed while it is kept. A closure that the broker has stored before a part is handed over keeps that part back.
+/// Two marks, 8,000 characters at most; the excerpt in a notice shows some of them.
+fn body(mark: char) -> String { format!("{mark}😀").repeat(4000) }
+fn shows(t: &str, mark: char) -> bool { t.matches(mark).count() >= 200 }
+/// The person, in a terminal of their own.
+fn person(w: &World, what: &str, id: &str) { let o = std::process::Command::new("script").args(["-q", "/dev/null", EM, "--home", &w.home(), what, id]).stdin(std::process::Stdio::null()).output().unwrap(); assert!(String::from_utf8_lossy(&o.stdout).contains("Done"), "{o:?}"); }
+fn state(w: &World, id: &str) -> String { w.status()["requests"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["state"].as_str().unwrap().into() }
+fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, "text": "never mind"})).contains("msg_")); }
+
+#[test] fn cancelled_before_the_first_read_is_not_shown() {
+    let w = pair(); let q = ask(&w, "a", "b", &body('1'), None); assert!(put(&w.hook("b", "tool")).unwrap().contains("`inbox`")); cancel(&w, &q); let t = Instant::now();
+    let got = inbox(&w, "b"); assert!(t.elapsed() < Duration::from_secs(3), "nothing else to wait for"); assert!(!shows(&got, '1'), "{}", got.len()); assert!(got.contains("never mind"), "{got}"); assert_eq!(deliveries(&w, "b"), [("expired".into(), 1), injected(1)]); assert!(!inbox(&w, "b").contains("never mind"));
+}
+#[test] fn cancelled_between_parts_ends_the_reading() {
+    for wait in [0, 5200] { let w = pair(); let q = ask(&w, "a", "b", &"\u{1}😀".repeat(4000), None); w.hook("b", "tool"); assert!(inbox(&w, "b").starts_with("Part 1 of 2")); cancel(&w, &q); std::thread::sleep(Duration::from_millis(wait));
+        let got = inbox(&w, "b"); assert!(!shows(&got, '\u{1}')); assert!(got.contains("never mind") && got.contains("Do not act on"), "{got}"); assert_eq!(deliveries(&w, "b")[0], ("expired".into(), 1)); }
+}
+#[test] fn closed_by_the_person_while_kept_is_not_shown() {
+    let w = pair(); let q = ask(&w, "a", "b", &body('1'), None); w.hook("b", "tool"); person(&w, "close", &q); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("The person closed this request"), "{got}");
+}
+#[test] fn expired_while_kept_is_not_shown() {
+    let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": 1, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
+    let r = w.run("a", &format!("nc -U {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); assert!(put(&w.hook("b", "tool")).unwrap().contains("`inbox`"));
+    assert!(until(4, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("Nothing is waiting"), "{got}");
+}
+#[test] fn one_cancelled_request_does_not_hold_back_the_others() {
+    let w = pair(); let half = |m: char| format!("{m}😀").repeat(1900); let q = ask(&w, "a", "b", &half('1'), None); tell(&w, &half('2')); assert!(put(&w.hook("b", "tool")).unwrap().contains("`inbox`")); assert_eq!(deliveries(&w, "b").iter().filter(|d| d.0 == "claimed").count(), 2, "one take gave both"); cancel(&w, &q);
+    let (got, _) = read_all(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains(&half('2')) && got.contains("never mind")); assert_eq!(deliveries(&w, "b"), [("expired".into(), 1), injected(2), injected(1)]);
+}
+#[test] fn an_answer_arrives_without_the_question_that_was_cancelled_meanwhile() {
+    let w = pair(); let q = ask(&w, "a", "b", &body('1'), None); w.hook("b", "tool"); read_all(&w, "b"); let back = ask(&w, "b", "a", "Which one?", Some(&q)); w.hook("a", "stop"); w.tool("a", "answer", json!({"id": back, "text": "r".repeat(3000)}));
+    assert!(put(&w.hook("b", "stop")).unwrap().contains("`inbox`")); cancel(&w, &q); let (got, _) = read_all(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains(&"r".repeat(3000)) && got.contains("never mind"));
+}
+/// A new conversation: whether it was done is for the person to say. After a retry the old claim is void, and the text now carries a warning.
+#[test] fn what_went_to_the_person_is_shown_only_after_they_retry_it() {
+    let w = pair(); let begin = |id: &str, source: &str| w.run("b", &format!("echo '{{\"session_id\": \"{id}\", \"source\": \"{source}\"}}' | {EM} --home {} hook claude start", w.home()));
+    begin("one", "resume"); let q = ask(&w, "a", "b", &body('1'), None); w.hook("b", "tool"); begin("two", "clear"); assert_eq!(state(&w, &q), "uncertain"); assert!(!shows(&inbox(&w, "b"), '1')); person(&w, "retry", &q);
+    let (got, _) = read_all(&w, "b"); assert!(got.contains(&body('1')) && got.contains("may already be done")); assert_eq!(deliveries(&w, "b"), [injected(1)]);
+    // Without a look in between: kept, given up, retried, and only then read.
+    let q = ask(&w, "a", "b", &body('2'), None); w.hook("b", "tool"); begin("three", "clear"); person(&w, "retry", &q); let (got, _) = read_all(&w, "b"); assert!(got.contains(&body('2')) && got.contains("may already be done"));
+}
+/// Each part works alone; this mixes them. What is closed is never shown afterwards, and everything else arrives whole.
+#[test] fn mixed_at_random_nothing_closed_is_shown_and_the_rest_arrives() {
+    std::thread::scope(|s| { let from = std::env::var("EM_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1u64); for seed in from..from + 6 { s.spawn(move || {
+        let w = pair(); let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15); let mut dice = |n: u64| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x % n };
+        let (mut sent, mut closed, mut seen, mut log) = (vec![], std::collections::HashSet::new(), String::new(), vec![]); let marks: Vec<char> = "ABCDEFGH".chars().collect();
+        for step in 0..26 {
+            let out = match dice(9) {
+                0..=2 if sent.len() < marks.len() => { let m = marks[sent.len()]; let t = format!("{m}😀").repeat([20, 1900, 4000][dice(3) as usize]); let q = if dice(4) == 0 { tell(&w, &t); None } else { Some(ask(&w, "a", "b", &t, None)) }; log.push(format!("send {m}")); sent.push((m, t, q)); continue }
+                3 => { let open: Vec<_> = sent.iter().filter(|s| s.2.is_some() && !closed.contains(&s.0)).collect(); if !open.is_empty() { let s = open[dice(open.len() as u64) as usize]; let id = s.2.as_ref().unwrap(); if dice(3) == 0 { person(&w, "close", id) } else { cancel(&w, id) } closed.insert(s.0); log.push(format!("close {}", s.0)); } continue }
+                4 | 5 => { log.push("tool".into()); put(&w.hook("b", "tool")).unwrap_or_default() } 6 => { log.push("stop".into()); put(&w.hook("b", "stop")).unwrap_or_default() }
+                7 => { std::thread::sleep(Duration::from_millis(dice(2200))); continue } _ => { log.push("inbox".into()); inbox(&w, "b") }
+            };
+            assert!(units(&out) < HOST || log.last().unwrap() == "inbox"); for m in &closed { assert!(out.matches(*m).count() < 200, "seed {seed}, step {step}: {m} was closed; {log:?}"); } seen += &out.split_once("\n\n").filter(|_| out.starts_with("Part ")).map_or(out.clone(), |x| x.1.to_string());
+        }
+        // Then it reads until nothing new comes.
+        let t = Instant::now(); while deliveries(&w, "b").iter().any(|d| d.0 == "queued" || d.0 == "claimed") { assert!(t.elapsed() < Duration::from_secs(40), "seed {seed}: {:?} {log:?}", deliveries(&w, "b")); let out = inbox(&w, "b"); for m in &closed { assert!(out.matches(*m).count() < 200, "seed {seed}, at the end: {m}; {log:?}"); } seen += &out.split_once("\n\n").filter(|_| out.starts_with("Part ")).map_or(out.clone(), |x| x.1.to_string()); if out.starts_with("Nothing") { std::thread::sleep(Duration::from_millis(400)); } }
+        for (m, t, _) in &sent { if !closed.contains(m) { assert!(seen.contains(t), "seed {seed}: {m} did not arrive whole; {log:?}"); } }
+        assert!(deliveries(&w, "b").iter().all(|d| d.0 == "injected" || d.0 == "expired"), "{:?}", deliveries(&w, "b"));
+    }); } });
+}
