@@ -56,9 +56,10 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 
 The app tells the SDK which command starts a broker, and tells the adapters which commands their hosts call back. That is why one executable can hold all parts although none of them knows it.
 
-**A computer's clock that is set back does not lengthen a lease, a limit or the life of a request, while a broker runs.** The broker goes on by the time that has passed, also asleep, and keeps how far it is ahead of the clock for the next start. What remains:
+**A computer's clock that is set back does not lengthen a lease, a limit or the life of a request, as long as the computer does not restart.** The broker counts the time that has passed, also asleep, and keeps a checkpoint of it, so this holds when the broker itself stops and starts. What remains:
 
-- A clock set back while no broker runs hides how much time passed. The broker goes on from the latest moment in its store, so what is open can live longer by the time since then, once.
+- After a restart of the computer the time of day has to say how long it was off. If the clock was behind, or was set back meanwhile, what is open can live longer: by at most the time off and a minute.
+- A store from before this has no checkpoint. If the clock is behind when the broker first opens it, the broker goes on from the latest moment in the store.
 - A clock set forward makes things end early. The broker cannot tell a correction from time that it missed.
 - Until the clock has caught up, new messages carry the broker's time, which is ahead. After a clock that was far ahead by mistake, this can last long.
 

@@ -6,14 +6,14 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use world::*;
 
-struct Timed { w: World, file: PathBuf, wall: i64, passed: i64, awake: i64 }
+struct Timed { w: World, file: PathBuf, wall: i64, passed: i64, awake: i64, boot: i64 }
 impl Timed {
     /// Two agents. The clock stands still.
     fn new() -> Timed {
         let mut w = World::new(); let file = w.file("clock"); w.vars.push(("EM_TEST_CLOCK", file.clone()));
-        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
+        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000, boot: 1 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
     }
-    fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {} {}", self.wall * 1000, self.passed * 1000, self.awake * 1000)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
+    fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {} {} {}", self.wall * 1000, self.passed * 1000, self.awake * 1000, self.boot)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
     /// Somebody sets the computer's clock: only the time of day changes.
     fn jump(&mut self, s: i64) { self.wall += s; self.write(); }
     /// The computer sleeps: time passes, and no program runs.
@@ -25,10 +25,13 @@ impl Timed {
     /// The broker has done all that is due and waits. Only then may time pass.
     fn settled(&self) { let own = self.file.with_extension(self.w.broker().to_string()); assert!(until(20, || std::fs::read_to_string(&own).is_ok_and(|x| x == (self.awake * 1000).to_string())), "the broker does not follow the clock"); }
     /// The computer restarts: what has passed begins again. The time of day goes on by `off`, or back.
-    fn restart(&mut self, off: i64) {
-        // The clock first: a client may start the next broker at once. The old one waits for time to pass, so it does nothing more.
-        let p = self.w.broker(); self.wall += off; self.passed = 0; self.awake = 0; self.write(); unsafe { libc::kill(p, libc::SIGKILL); } assert!(until(10, || unsafe { libc::kill(p, 0) } != 0));
-        assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker"); self.settled();
+    fn restart(&mut self, off: i64) { self.replace(|t| { t.wall += off; t.passed = 0; t.awake = 0; t.boot += 1; }); }
+    /// Only the broker stops, for so many seconds. Meanwhile somebody sets the clock by `set`.
+    fn without_broker(&mut self, s: i64, set: i64) { self.replace(|t| { t.wall += s + set; t.passed += s; t.awake += s; }); }
+    /// The old broker is halted before the time moves and ended after it: a client may start the next one at once.
+    fn replace(&mut self, what: impl Fn(&mut Timed)) {
+        self.settled(); let p = self.w.broker(); unsafe { libc::kill(p, libc::SIGSTOP); } what(self); self.write(); unsafe { libc::kill(p, libc::SIGKILL); }
+        assert!(until(10, || unsafe { libc::kill(p, 0) } != 0)); assert!(until(20, || self.w.status()["agents"].is_array() && self.w.broker() != p), "no new broker"); self.settled();
     }
     /// A call as this agent, straight to the broker.
     fn call(&self, who: &str, method: &str, params: Value) -> Value { let r = self.reply(who, method, params); assert!(r["error"].is_null(), "{r}"); r["result"].clone() }
@@ -94,7 +97,20 @@ impl Timed {
 #[test] fn sleep_counts_after_the_clock_went_back() {
     let mut t = Timed::new(); let (short, long) = (t.send("ask", "x", Some(60)), t.send("ask", "y", Some(242))); t.jump(-3600); t.sleep(120); t.pass(1); assert_eq!(t.state(&short), "expired"); t.jump(-3600); t.sleep(119); t.pass(1); assert_eq!(t.state(&long), "open"); t.pass(1); assert_eq!(t.state(&long), "expired");
 }
-/// Each start goes on where the last broker was, and time off counts, although the time of day is an hour behind.
+/// The clock was an hour behind and is set right while no broker runs, in whole or in part. The hour is not counted again.
+#[test] fn a_clock_corrected_while_the_broker_is_off_adds_nothing() {
+    for part in [3600, 1800, 3599] { let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(-3600); t.pass(5); t.without_broker(5, part); assert_eq!(t.state(&q), "open"); t.pass(49); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired"); }
+}
+/// One second matters for a lease of five.
+#[test] fn a_clock_set_back_by_a_second_costs_nothing_across_a_start() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.jump(-1); t.without_broker(4, 0); assert!(t.take().is_null()); t.pass(1); assert!(!t.take().is_null());
+    t.jump(-1); t.without_broker(10, -1); t.pass(44); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// Starts of the broker give no new life, although the time of day is an hour behind.
 #[test] fn starts_after_the_clock_went_back_give_no_new_life() {
-    let mut t = Timed::new(); let q = t.send("ask", "x", Some(100)); t.jump(-3600); t.pass(10); for _ in 0..3 { t.pass(10); t.restart(10); t.sleep(5); } t.pass(14); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(100)); t.jump(-3600); t.pass(10); for _ in 0..3 { t.pass(10); t.without_broker(10, 0); t.sleep(5); } t.pass(14); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// How long the computer was off cannot be known while its clock is behind. What passed before is not given again.
+#[test] fn a_restart_of_the_computer_after_the_clock_went_back_keeps_what_was_counted() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(100)); t.jump(-3600); t.pass(70); t.restart(10); assert_eq!(t.state(&q), "open"); t.pass(29); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }

@@ -9,7 +9,7 @@ const SCHEMA: &str = include_str!("../../../schemas/broker.sql");
 /// Added after the first stores of version 2 were written. An index changes nothing that is stored.
 const PROCESS_INDEX: &str = "CREATE INDEX IF NOT EXISTS sessions_process ON sessions(pid, pid_start);";
 /// Added later, as the index: an older program does not look at it.
-const AHEAD: &str = "CREATE TABLE IF NOT EXISTS clock_ahead(one INTEGER PRIMARY KEY CHECK(one=1), seconds INTEGER NOT NULL);";
+const CHECKPOINT: &str = "CREATE TABLE IF NOT EXISTS clock_checkpoint(one INTEGER PRIMARY KEY CHECK(one=1), broker_ms INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, boot TEXT NOT NULL);";
 pub const REMINDERS: i64 = 2;
 const PROGRESS: i64 = 5;
 const CONTINUATIONS: i64 = 4;
@@ -67,6 +67,10 @@ pub struct Taken { pub text: String, pub receipt: Vec<(i64, i64)> }
 struct Debt { seq: i64, debtor: String, state: String, reminders: i64, handed_to: Option<String>, request: Message }
 impl Debt { fn closed(&self) -> bool { matches!(self.state.as_str(), "answered" | "failed" | "declined" | "expired" | "cancelled") } }
 
+/// What the time of the broker was, in milliseconds, when this much had passed in this start of the computer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checkpoint { pub broker: i64, pub elapsed: i64, pub boot: String }
+
 pub struct Broker { db: Connection }
 
 pub fn new_id(prefix: &str) -> String {
@@ -103,16 +107,16 @@ impl Broker {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
-        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{AHEAD}COMMIT;"))?; } else { db.execute_batch(&format!("{PROCESS_INDEX}{AHEAD}"))?; }
+        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{CHECKPOINT}COMMIT;"))?; } else { db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?; }
         Ok(Broker { db })
     }
     /// The latest moment that the store knows of, or 0. Time never goes back, so the last rows and the open claims hold it.
     pub fn latest(&self) -> R<i64> {
         let t = self.one("SELECT MAX(COALESCE((SELECT received_at FROM messages ORDER BY seq DESC LIMIT 1),0),COALESCE((SELECT at FROM obligation_events ORDER BY n DESC LIMIT 1),0),COALESCE((SELECT MAX(lease_until) FROM deliveries WHERE state='claimed' AND state IN ('queued','claimed')),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?; Ok(t.unwrap_or(0).max(0))
     }
-    /// How far the broker's time is ahead of the computer's clock, in seconds.
-    pub fn ahead(&self) -> R<i64> { Ok(self.one("SELECT seconds FROM clock_ahead WHERE one=1", [], |r| r.get(0))?.unwrap_or(0)) }
-    pub fn set_ahead(&self, s: i64) -> R<()> { self.run("INSERT INTO clock_ahead(one,seconds) VALUES(1,?) ON CONFLICT(one) DO UPDATE SET seconds=excluded.seconds", [s]).map(drop) }
+    /// The last checkpoint of the broker's time.
+    pub fn checkpoint(&self) -> R<Option<Checkpoint>> { self.one("SELECT broker_ms,elapsed_ms,boot FROM clock_checkpoint WHERE one=1", [], |r| Ok(Checkpoint { broker: r.get(0)?, elapsed: r.get(1)?, boot: r.get(2)? })) }
+    pub fn keep(&self, c: &Checkpoint) -> R<()> { self.run("INSERT INTO clock_checkpoint(one,broker_ms,elapsed_ms,boot) VALUES(1,?,?,?) ON CONFLICT(one) DO UPDATE SET broker_ms=excluded.broker_ms,elapsed_ms=excluded.elapsed_ms,boot=excluded.boot", params![c.broker, c.elapsed, c.boot]).map(drop) }
     /// Everything a call changes is written together or not at all.
     fn tx<T>(&self, f: impl FnOnce() -> R<T>) -> R<T> {
         self.db.execute_batch("BEGIN IMMEDIATE").map_err(db)?;
