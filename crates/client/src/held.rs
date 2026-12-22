@@ -4,7 +4,7 @@
 use crate::{Client, private_dir, private_file};
 use em_protocol::LEASE;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, io::Write, path::PathBuf, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, io::Write, path::PathBuf, time::Duration};
 
 pub struct Held {
     file: PathBuf, taken: f64,
@@ -20,7 +20,7 @@ pub struct Held {
 fn messages(text: &str) -> Vec<(&str, bool)> {
     text.split("<peer_message id=\"").skip(1).filter_map(|t| { let (id, rest) = t.split_once('"')?; let line = rest.split('>').next()?; Some((id, line.contains(" kind=\"ask\"") || line.contains(" kind=\"task\""))) }).collect()
 }
-fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64() }
+fn now() -> f64 { em_clock::wall().as_secs_f64() }
 impl Held {
     pub fn save(&self) -> anyhow::Result<()> {
         let new = self.file.with_extension(format!("held-{}", std::process::id()));
@@ -34,14 +34,14 @@ impl Held {
         if self.requests.is_empty() { return Ok(false); }
         let live = c.live(Duration::from_secs(5))?; let gone = self.requests.iter().filter(|(id, n)| live.get(*id) != Some(n)).count(); if gone == 0 { return Ok(false); }
         let claims = self.receipt.as_array().is_some_and(|r| !r.is_empty()); let age = now() - self.taken;
-        if claims && messages(&self.text).len() > gone && (0.0..LEASE as f64).contains(&age) { std::thread::sleep(Duration::from_secs_f64(LEASE as f64 - age + 0.05)); }
+        if claims && messages(&self.text).len() > gone && (0.0..LEASE as f64).contains(&age) { em_clock::sleep(Duration::from_secs_f64(LEASE as f64 - age + 0.05)); }
         Ok(true)
     }
     /// True while the claim is surely ours. Otherwise waits, if need be, until the broker gives the message again: what it
     /// gives then is what holds now, without a request that has been closed. The broker counts whole seconds.
     pub fn fresh(&self) -> bool {
         let age = now() - self.taken; if (0.0..LEASE as f64 - 1.2).contains(&age) { return true; }
-        if (0.0..LEASE as f64).contains(&age) { std::thread::sleep(Duration::from_secs_f64(LEASE as f64 - age + 0.05)); }
+        if (0.0..LEASE as f64).contains(&age) { em_clock::sleep(Duration::from_secs_f64(LEASE as f64 - age + 0.05)); }
         false
     }
 }

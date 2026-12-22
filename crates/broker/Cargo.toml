@@ -8,7 +8,11 @@ repository.workspace = true
 homepage.workspace = true
 description = "The reference broker of Elastic Message: its rules, its store and its socket"
 
+[features]
+test-clock = ["em-clock/test-clock"]
+
 [dependencies]
+em-clock = { path = "../clock" }
 em-protocol = { path = "../protocol" }
 anyhow = "1.0.105"
 libc = "0.2"

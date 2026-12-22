@@ -8,6 +8,10 @@ repository.workspace = true
 homepage.workspace = true
 description = "The em command: a client app with the broker and the adapters built in"
 
+[features]
+# The time comes from a file that a test writes. For tests only.
+test-clock = ["em-broker/test-clock", "em-client/test-clock"]
+
 [dependencies]
 em-broker = { path = "../broker" }
 em-adapter-claude = { path = "../adapter-claude" }
@@ -17,6 +21,10 @@ em-tools = { path = "../tools" }
 anyhow = "1.0.105"
 libc = "0.2"
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+[[test]]
+name = "clock"
+required-features = ["test-clock"]
 
 [dev-dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

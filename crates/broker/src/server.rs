@@ -2,11 +2,11 @@
 use crate::{broker::*, peer};
 use em_protocol::{Refusal, VERSION, number, refuse};
 use serde_json::{Value, json};
-use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::Duration};
 
 struct State { b: Broker, waiters: HashMap<String, u64>, connections: usize }
 type Shared = Arc<(Mutex<State>, Condvar)>;
-fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 }
+fn now() -> i64 { em_clock::wall().as_secs() as i64 }
 /// With no agent running and nobody connected for this long, the broker leaves. The next client starts it again.
 const LINGER: Duration = Duration::from_secs(60);
 
@@ -22,14 +22,14 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     std::fs::write(home.join("broker.pid"), std::process::id().to_string())?;
     let file = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok(); let mine = file(&sock);
     let t = s.clone();
-    std::thread::spawn(move || { let mut quiet = Instant::now(); loop {
-        std::thread::sleep(Duration::from_secs(1));
+    std::thread::spawn(move || { let mut quiet = em_clock::elapsed(); loop {
+        em_clock::sleep(Duration::from_secs(1));
         let g = t.0.lock().unwrap();
         // Somebody deleted or replaced the socket. Nobody can reach this broker, and its lock would keep out the next one.
         if file(&sock) != mine { eprintln!("the socket is gone; leaving"); std::process::exit(0); }
         if let Err(e) = g.b.tick(now(), peer::alive) { eprintln!("tick: {e}"); }
-        if g.connections > 0 || g.b.live_sessions().unwrap_or(1) > 0 { quiet = Instant::now(); }
-        if quiet.elapsed() > LINGER { let _ = std::fs::remove_file(&sock); std::process::exit(0); }
+        if g.connections > 0 || g.b.live_sessions().unwrap_or(1) > 0 { quiet = em_clock::elapsed(); }
+        if em_clock::elapsed() - quiet > LINGER { let _ = std::fs::remove_file(&sock); std::process::exit(0); }
         drop(g); t.1.notify_all();
     } });
     for c in l.incoming() { let (c, s) = (c?, s.clone()); std::thread::spawn(move || { s.0.lock().unwrap().connections += 1; let _ = connection(c, &s); s.0.lock().unwrap().connections -= 1; }); }
@@ -71,13 +71,13 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
         }
         "delivery.confirm" => { g.b.confirm(&sid()?, &read::<Vec<(i64, i64)>>(p["receipt"].clone())?, now())?; Value::Null }
         "delivery.wait" => {
-            let sid = sid()?; let until = Instant::now() + Duration::from_secs(p["seconds"].as_u64().unwrap_or(30));
+            let sid = sid()?; let until = em_clock::elapsed() + Duration::from_secs(p["seconds"].as_u64().unwrap_or(30));
             let only_idle = p["only_idle"].as_bool().unwrap_or(false);
             let mine = { let n = g.waiters.entry(sid.clone()).or_default(); *n += 1; *n };
             loop {
                 if g.waiters[&sid] != mine { return Ok(json!({"pending": null, "replaced": true})); }
                 if let Some(x) = g.b.pending(&sid, only_idle, now())? { return Ok(json!({"pending": match x { Point::Idle => "idle", _ => "working" }})); }
-                if Instant::now() >= until || hung_up(c) { return Ok(json!({"pending": null})); }
+                if em_clock::elapsed() >= until || hung_up(c) { return Ok(json!({"pending": null})); }
                 g = s.1.wait_timeout(g, Duration::from_secs(1)).unwrap().0;
             }
         }
