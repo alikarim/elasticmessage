@@ -141,3 +141,18 @@ impl Timed {
 #[test] fn what_is_kept_stays_readable_when_the_clock_is_set() {
     for set in [3600, -3600] { let mut t = Timed::new(); t.send("ask", &"1😀".repeat(4000), None); assert!(t.w.hook("b", "tool").contains("`inbox`")); t.jump(set); let got = t.w.tool("b", "inbox", json!({})); assert!(got.contains("1😀1😀"), "{set}: {got}"); }
 }
+/// The system does not say which start this is. The hours that it has been on are no time that passed since the broker stopped.
+#[test] fn a_start_without_a_name_is_no_restart_of_the_computer() {
+    let mut t = Timed::new(); t.without_broker(1, 0); t.boot = 0; t.write(); t.without_broker(1, 0); let q = t.send("ask", "x", Some(60)); t.send("inform", "hello", None); assert!(!t.take().is_null());
+    t.without_broker(1, 3600); assert!(t.take().is_null()); assert_eq!(t.state(&q), "open"); t.pass(4); assert!(!t.take().is_null()); t.pass(54); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// Nor may the client think that all it keeps is old: then nobody could read a long message to its end.
+#[test] fn a_long_message_is_read_to_its_end_without_a_name_for_the_start() {
+    let mut t = Timed::new(); t.boot = 0; t.write(); t.send("ask", &format!("{}END", "\u{1}😀".repeat(3998)), None); assert!(t.w.hook("b", "tool").contains("`inbox`"));
+    let (one, two) = (t.w.tool("b", "inbox", json!({})), t.w.tool("b", "inbox", json!({}))); assert!(one.starts_with("Part 1 of 2") && !one.contains("END"), "{one}"); assert!(two.contains("END"), "{two}");
+}
+/// The broker stopped 15 minutes before the computer, which was off for 10 seconds and has run for 120. With a right clock
+/// all of it counts. With a clock that is behind, only the 120 are certain.
+#[test] fn what_a_restart_of_the_computer_can_hide() {
+    for (set, counted) in [(0, 1030), (-3600, 120)] { let mut t = Timed::new(); t.jump(set); t.pass(1); let q = t.send("ask", "x", Some(1200)); t.restart_late(910, 120); t.pass(1200 - counted - 1); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired"); }
+}

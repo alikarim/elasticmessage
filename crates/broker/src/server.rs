@@ -1,5 +1,6 @@
 //! The broker process: a Unix socket, one JSON object per line, one thread per connection.
 use crate::{broker::*, peer};
+use em_clock::{Since, since};
 use em_protocol::{Refusal, VERSION, number, refuse};
 use serde_json::{Value, json};
 use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::Duration};
@@ -22,12 +23,14 @@ impl Time {
     /// In the same start of the computer, a checkpoint and what has passed since give the broker's time exactly. After
     /// another start, what has passed in it counts for certain. How long the computer was off, only the time of day can
     /// say, and somebody may have set it. If the clock was behind the broker's time, as much of its progress as would only
-    /// set it right is not counted.
+    /// set it right is not counted. If the system does not say whether it has restarted, only what is certain counts.
     fn new(latest: i64, kept: Option<Checkpoint>, boot: String, wall: Duration, elapsed: Duration) -> Time {
         let known = match &kept {
             None => wall,
-            Some(c) if !boot.is_empty() && c.boot == boot => of(c.broker) + elapsed.saturating_sub(of(c.elapsed)),
-            Some(c) => of(c.broker) + elapsed.max(wall.saturating_sub(of(c.wall.max(c.broker)))),
+            Some(c) => of(c.broker) + match since(&c.boot, of(c.elapsed), &boot, elapsed) {
+                Since::Same(d) | Since::Unknown(d) => d,
+                Since::Restarted(d) => d.max(wall.saturating_sub(of(c.wall.max(c.broker)))),
+            },
         };
         Time { last: known.max(Duration::from_secs(latest.max(0) as u64)), seen: elapsed, wall, boot, kept: None }
     }
@@ -136,11 +139,12 @@ mod tests {
         for seed in 1..=20_000u64 {
             let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15); let mut pick = |n: i64| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x % n as u64) as i64 };
             const T: i64 = 1_000_000_000; let (mut truth, mut wall, mut up, mut boot) = (T, T, 500_000, 0); let mut log = vec![];
-            let start = |kept: &Option<Checkpoint>, latest: i64, boot: i64, wall: i64, up: i64| Time::new(latest / 1000, kept.clone(), boot.to_string(), of(wall), of(up));
+            let named = seed % 4 != 0; // not every system names its starts
+            let start = |kept: &Option<Checkpoint>, latest: i64, boot: i64, wall: i64, up: i64| Time::new(latest / 1000, kept.clone(), if named { boot.to_string() } else { String::new() }, of(wall), of(up));
             let mut t = start(&None, 0, boot, wall, up); let mut kept = t.due(); t.kept = kept.clone(); let mut latest = 0;
             for _ in 0..14 {
                 let (what, most) = (pick(8), [900, 9_000, 4_000_000][pick(3) as usize]); let n = 1 + pick(most); log.push((what, n)); let part = 1 + n % 3;
-                let (before, was, off_by) = (ms(t.last), truth, wall - truth); let behind = (before - wall).max(0);
+                let (before, was, off_by, ran) = (ms(t.last), truth, wall - truth, up); let sure = kept.as_ref().unwrap().elapsed; let behind = (before - wall).max(0);
                 match what {
                     0 => wall -= n,
                     1 => wall += n,
@@ -155,6 +159,8 @@ mod tests {
                 let (counted, passed) = (ms(t.last) - before, truth - was); if n % 5 == 0 { latest = ms(t.last); }
                 if what != 7 { assert_eq!(counted, passed, "seed {seed}: {log:?}"); continue; }
                 let set = wall - truth - off_by; let gone = 60_000; // since the last checkpoint
+                if !named && up >= sure { // it may or may not have restarted; what is certain
+                    assert!((up - ran..=passed).contains(&counted), "seed {seed}: {passed} ms passed, {counted} counted. {log:?}"); continue; }
                 assert!(counted >= up - gone, "seed {seed}: {up} ms after the restart, {counted} counted. {log:?}");
                 assert!(counted <= passed + (set - behind).max(0) + 1000, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}");
                 if behind == 0 && set >= 0 { assert!(counted >= passed - 1000, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}"); }

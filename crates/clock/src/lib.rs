@@ -11,8 +11,27 @@ pub fn wall() -> Duration { here::wall() }
 /// time of day. Two values can be compared
 /// if [`boot`] was the same.
 pub fn elapsed() -> Duration { here::elapsed() }
-/// Which start of the computer this is. Empty if the system does not say; then it is the same as no other.
+/// Which start of the computer this is. Empty if the system does not say. [`since`] compares two.
 pub fn boot() -> String { here::boot() }
+/// What is known about the time since an earlier moment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Since {
+    /// The computer has not restarted. Exactly this much has passed.
+    Same(Duration),
+    /// The computer has restarted. This much has passed since then, and an unknown time before.
+    Restarted(Duration),
+    /// The system does not say whether it has restarted. At least this much has passed, in either case.
+    Unknown(Duration),
+}
+/// A start without a name is no proof of a restart. That less has passed than before is one.
+pub fn since(boot_then: &str, then: Duration, boot: &str, elapsed: Duration) -> Since {
+    match elapsed.checked_sub(then) {
+        None => Since::Restarted(elapsed),
+        Some(_) if !boot_then.is_empty() && !boot.is_empty() && boot_then != boot => Since::Restarted(elapsed),
+        Some(d) if boot_then.is_empty() || boot.is_empty() => Since::Unknown(d),
+        Some(d) => Since::Same(d),
+    }
+}
 /// Waits this long. While the computer sleeps, the wait stands still.
 pub fn sleep(d: Duration) { here::sleep(d) }
 
@@ -48,7 +67,8 @@ mod real {
 }
 
 /// The time stands in a file, as four numbers: the time of day, the time that has passed and how much of that the computer
-/// was awake, in milliseconds, and which start of the computer it is. It moves only when a test writes the file. Without a file, the time is the real one.
+/// was awake, in milliseconds, and which start of the computer it is, 0 if
+/// the system does not say. It moves only when a test writes the file. Without a file, the time is the real one.
 #[cfg(feature = "test-clock")]
 mod set {
     use super::real;
@@ -61,7 +81,7 @@ mod set {
     }
     pub fn wall() -> Duration { read().map_or_else(real::wall, |t| t[0]) }
     pub fn elapsed() -> Duration { read().map_or_else(real::elapsed, |t| t[1]) }
-    pub fn boot() -> String { read().map_or_else(real::boot, |t| t[3].as_millis().to_string()) }
+    pub fn boot() -> String { read().map_or_else(real::boot, |t| match t[3].as_millis() { 0 => String::new(), n => n.to_string() }) }
     fn awake() -> Duration { read().unwrap()[2] }
     pub fn sleep(d: Duration) { if file().is_some() { pause(d, || ()) } else { real::sleep(d) } }
     /// Before it waits, a process says how far it has come: everything that was due at that moment has been done. Whoever

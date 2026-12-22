@@ -2,6 +2,7 @@
 //! read all of it: a part is not the whole, so only the last part confirms. The broker does not know about this; if the
 //! file is lost, the claim runs out and the message is given again.
 use crate::{Client, private_dir, private_file};
+use em_clock::Since;
 use em_protocol::LEASE;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, io::Write, path::PathBuf, time::Duration};
@@ -23,8 +24,11 @@ fn messages(text: &str) -> Vec<(&str, bool)> {
     text.split("<peer_message id=\"").skip(1).filter_map(|t| { let (id, rest) = t.split_once('"')?; let line = rest.split('>').next()?; Some((id, line.contains(" kind=\"ask\"") || line.contains(" kind=\"task\""))) }).collect()
 }
 impl Held {
-    /// How long ago this was taken. After a restart of the computer nobody knows, and the claim is over in any case.
-    fn age(&self) -> f64 { if !self.taken.0.is_empty() && self.taken.0 == em_clock::boot() { em_clock::elapsed().as_secs_f64() - self.taken.1 } else { f64::INFINITY } }
+    /// How long ago this was taken. If the computer has restarted, nobody knows, and the claim is over in any case.
+    fn age(&self) -> f64 {
+        let then = Duration::try_from_secs_f64(self.taken.1).unwrap_or(Duration::MAX);
+        match em_clock::since(&self.taken.0, then, &em_clock::boot(), em_clock::elapsed()) { Since::Same(d) | Since::Unknown(d) => d.as_secs_f64(), Since::Restarted(_) => f64::INFINITY }
+    }
     pub fn save(&self) -> anyhow::Result<()> {
         let new = self.file.with_extension(format!("held-{}", std::process::id()));
         private_file(&new, false)?.write_all(json!({"taken": self.taken, "text": self.text, "receipt": self.receipt, "requests": self.requests, "read": self.read, "reminded": self.reminded}).to_string().as_bytes())?;
@@ -65,7 +69,7 @@ impl Client {
         let v: Value = serde_json::from_str(&s).unwrap_or_default(); let (text, read) = (v["text"].as_str().unwrap_or("").to_string(), v["read"].as_u64().unwrap_or(0) as usize);
         // Not readable: as if it were lost.
         if text.is_empty() || !text.is_char_boundary(read) { let _ = std::fs::remove_file(&file); return Ok(None); }
-        Ok(Some(Held { file, taken: serde_json::from_value(v["taken"].clone()).unwrap_or_default(), text, receipt: v["receipt"].clone(), requests: serde_json::from_value(v["requests"].clone()).unwrap_or_default(), read, reminded: v["reminded"] == true }))
+        Ok(Some(Held { file, taken: serde_json::from_value(v["taken"].clone()).unwrap_or((String::new(), f64::MAX)), text, receipt: v["receipt"].clone(), requests: serde_json::from_value(v["requests"].clone()).unwrap_or_default(), read, reminded: v["reminded"] == true }))
     }
     /// Keeps what was just taken.
     pub fn hold(&self, text: &str, receipt: &Value, reminded: bool, limit: Duration) -> anyhow::Result<Held> {
