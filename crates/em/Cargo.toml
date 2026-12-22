@@ -3,6 +3,9 @@ name = "em"
 version = "0.2.0"
 edition = "2024"
 publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 description = "Elastic Message broker, command and agent adapters"
 
 [dependencies]

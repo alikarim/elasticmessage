@@ -65,6 +65,8 @@ pre{display:flex;align-items:center;justify-content:space-between;border:1px sol
 code{font:14px/1.5 var(--mono)}
 pre button{font:500 13px Inter;color:#565657}
 footer{border-top:1px solid var(--rule);padding:42px 0}
+footer{gap:14px 28px;flex-wrap:wrap}
+footer a,pre button{white-space:nowrap}
 footer .brand{font-size:18px}
 #top{scroll-margin-top:80px}
 @media(max-width:1000px){.rig{grid-template-columns:35% 1fr 35%}.console{padding:18px 13px}.title{padding:0 13px}}

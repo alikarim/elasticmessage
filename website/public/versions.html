@@ -89,7 +89,61 @@
 <li>A broker MUST accept every minor version of its major, also a newer one.</li>
 <li>A field is marked as deprecated for at least one minor version before a major version removes it.</li>
 </ul>
-<p><code>em/1.0</code> comes when three things are true: two brokers and two adapters exist that we did not write together, long sessions have been <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">measured</a>, and the version before it went three months without a change of meaning.</p>
+<h3>When <code>em/1.0</code> comes</h3>
+<p>All of these hold. &quot;Today&quot; is 2026-12-21.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Condition</th>
+<th>Shown by</th>
+<th>Today</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Two brokers, developed independently</td>
+<td>Both pass the whole suite of 4</td>
+<td>Partly: the second was <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">written from the pages alone</a>, by the same kind of model as the first</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Two adapters, developed independently</td>
+<td>Each works with a broker its author did not write</td>
+<td>No: both are ours</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Long sessions are measured</td>
+<td>The <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">evaluation</a>, with enough runs for its bars</td>
+<td>No</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>The conformance suite covers every rule</strong></td>
+<td>A list with each MUST and MUST NOT of <a href="protocol.html">the protocol</a>, <a href="guarantees.html">the guarantees</a> and <a href="broker.html">the broker page</a>, and the test that fails without it. A rule that no trace can show names another way to check it</td>
+<td>No such list. Known not to be covered by traces: exact sizes, <code>file</code> and <code>url</code> parts, the socket, who is calling, adapters</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>The security boundaries are written down and tested</strong></td>
+<td>For each boundary: who enforces it (broker, system, host or model), the test, and what it does not stop. Somebody who did not write it has reviewed it</td>
+<td>Partly: <a href="security.html">Security</a> and <a href="guarantees.html#three-levels-of-trust">guarantees</a>, without an outside review</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Older programs keep working, tested</strong></td>
+<td>Recorded calls and messages of an older minor version run against the newer broker, and newer ones against the older. The records stay in the repository and are not edited</td>
+<td>Not needed while <code>0.x</code> refuses other versions. The suite must exist before <code>1.0</code>, or its first minor version is untested</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Three months without a change of meaning</td>
+<td>The list of changes below</td>
+<td>Starts with the last such change</td>
+</tr>
+</tbody></table>
+<p><strong>Wanted, not required:</strong> one implementer outside this project. Nothing shows better that the pages can be understood.</p>
 <h2 id="how-the-protocol-changes">How the protocol changes</h2>
 <ol>
 <li>An issue describes the problem, with an exchange that goes wrong today.</li>
@@ -112,5 +166,5 @@
 <td>First version meant for others</td>
 </tr>
 </tbody></table>
-</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="#top">Back to top ↑</a></footer>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

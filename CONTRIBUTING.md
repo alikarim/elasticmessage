@@ -30,4 +30,10 @@ You need Rust, Python 3 and Node 22, on macOS. No test uses a model or your acco
 
 After a change in `specs/`, `schemas/` or the vectors, build the website again: [website/README.md](website/README.md).
 
+## License of your contribution
+
+What you send in for this project comes under [Apache-2.0](LICENSE), as its section 5 says, without further terms. You keep your copyright. That includes its patent grant: whoever uses your contribution may use the patents of yours that it needs.
+
+Send only what you may give away: your own work, or work whose license allows it. Name the source and license of anything that is not yours, and do not change its notices. If your employer owns your work, ask there first.
+
 Security problems do not belong in an issue: [SECURITY.md](SECURITY.md).

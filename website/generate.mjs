@@ -36,6 +36,7 @@ for(const [page,title,file] of docs){
  writeFileSync('public/'+page+'.html',start.replace(/<title>.*?<\/title>/,'<title>'+title+' — Elastic Message</title>')+`<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div>${nav}<a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader">${body}</article></main>`+end);
 }
 copyFileSync('../schemas/message.schema.json','public/message.schema.json');
+copyFileSync('../LICENSE','public/LICENSE.txt');
 const folder='../tests/behaviour/vectors';
 const files=readdirSync(folder).filter(f=>f.endsWith('.jsonl')).sort();
 writeFileSync('public/vectors.zip',execFileSync('zip',['-Xq','-',...files],{cwd:folder,maxBuffer:8000000}));

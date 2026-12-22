@@ -59,3 +59,11 @@ cargo run --release -p em --example load -- 1000 1000000           # speed again
 Machine-readable: [schemas/message.schema.json](schemas/message.schema.json), [schemas/broker.sql](schemas/broker.sql), [examples/](examples/).
 
 `em` is a working name for the command. To take part: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache-2.0](LICENSE), for everything here: the protocol, its schemas and pages, both brokers, the tests and the website. You may use, change and sell it, also as part of a closed product, if you keep the notices.
+
+Not ours, under their own licenses: the [schemas of other protocols](tests/official/README.md) and the website's font, [Inter](website/public/Inter-LICENSE.txt) (SIL Open Font License 1.1).
+
+Programs that use Elastic Message, such as Sona, choose their own license.

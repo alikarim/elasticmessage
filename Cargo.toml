@@ -2,6 +2,11 @@
 resolver = "3"
 members = ["crates/core", "crates/em", "crates/conform"]
 
+[workspace.package]
+license = "Apache-2.0"
+repository = "https://github.com/alikarim/elasticmessage"
+homepage = "https://elasticmessage.com"
+
 [profile.dev]
 debug = "line-tables-only"
 [profile.dev.package."*"]

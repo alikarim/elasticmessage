@@ -30,7 +30,21 @@
 - A broker MUST accept every minor version of its major, also a newer one.
 - A field is marked as deprecated for at least one minor version before a major version removes it.
 
-`em/1.0` comes when three things are true: two brokers and two adapters exist that we did not write together, long sessions have been [measured](07-evaluation.md), and the version before it went three months without a change of meaning.
+### When `em/1.0` comes
+
+All of these hold. "Today" is 2026-12-21.
+
+| # | Condition | Shown by | Today |
+|---|---|---|---|
+| 1 | Two brokers, developed independently | Both pass the whole suite of 4 | Partly: the second was [written from the pages alone](../probes/SECOND-BROKER.md), by the same kind of model as the first |
+| 2 | Two adapters, developed independently | Each works with a broker its author did not write | No: both are ours |
+| 3 | Long sessions are measured | The [evaluation](07-evaluation.md), with enough runs for its bars | No |
+| 4 | **The conformance suite covers every rule** | A list with each MUST and MUST NOT of [the protocol](02-protocol.md), [the guarantees](11-guarantees.md) and [the broker page](12-broker.md), and the test that fails without it. A rule that no trace can show names another way to check it | No such list. Known not to be covered by traces: exact sizes, `file` and `url` parts, the socket, who is calling, adapters |
+| 5 | **The security boundaries are written down and tested** | For each boundary: who enforces it (broker, system, host or model), the test, and what it does not stop. Somebody who did not write it has reviewed it | Partly: [Security](04-security.md) and [guarantees](11-guarantees.md#three-levels-of-trust), without an outside review |
+| 6 | **Older programs keep working, tested** | Recorded calls and messages of an older minor version run against the newer broker, and newer ones against the older. The records stay in the repository and are not edited | Not needed while `0.x` refuses other versions. The suite must exist before `1.0`, or its first minor version is untested |
+| 7 | Three months without a change of meaning | The list of changes below | Starts with the last such change |
+
+**Wanted, not required:** one implementer outside this project. Nothing shows better that the pages can be understood.
 
 ## How the protocol changes
 

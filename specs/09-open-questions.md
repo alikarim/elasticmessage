@@ -33,13 +33,13 @@
 | D5 | Who may give tasks? | Only agents the person names at launch |
 | D6 | May the broker resume an ended session? | No. The person does, with `--resume` |
 | D9 | How does the broker know who is calling? | From the operating system, not from a token |
+| D3 | License | Apache-2.0, for the protocol and everything of ours here (the owner, 2026-12-21) |
 | D11 | May an interrupted question be given to another conversation? | Only after the person's `em retry` |
 
 ## To decide
 
 | # | Decision | Proposal |
 |---|---|---|
-| D3 | License | Apache-2.0 for code, pages, schema and vectors: anybody may use it, also in closed products, and contributors grant their patents. Waits for the owner |
 | D4 | Command name | `em`; check that it is free |
 | D7 | How are agents on other machines authenticated? | Not designed. Needed before any network use |
 | D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |
