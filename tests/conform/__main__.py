@@ -3,8 +3,8 @@
 usage: em-conform --driver "./my-broker" [--reader "./my-reader"] [--report conformance.json] [--only EM-DLV] [--strict] [--verbose]
        em-conform --list            the requirements and how each can be tested
 
---driver  a program around your broker. It reads one call per line and writes one answer per line: https://elasticmessage.com/traces.html
---reader  a program that reads one message per line and writes its hash, or that it refuses it: https://elasticmessage.com/messages.html
+--driver  a program around your broker. It reads one call per line and writes one answer per line: https://github.com/alikarim/elasticmessage/blob/main/tests/behaviour/README.md
+--reader  a program that reads one message per line and writes its hash, or that it refuses it: https://github.com/alikarim/elasticmessage/blob/main/tests/messages/README.md
 
 --strict  what the specification leaves open has to be as we do it, too: which of several errors, the order of notices
 
@@ -14,7 +14,7 @@ import argparse, json, os, pathlib, pkgutil, shlex, subprocess, sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).parent
-PAGE = "https://elasticmessage.com/coverage.html"
+PAGE = "https://github.com/alikarim/elasticmessage/blob/main/tests/coverage/REPORT.md"
 
 def suite():
     if HERE.is_dir(): sys.path.insert(0, str(HERE)); import build; return json.loads(build.suite()) # inside the repository

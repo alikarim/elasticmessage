@@ -3,7 +3,7 @@
 One file asks your program all recorded questions and says which requirements it does not keep. It needs Python 3.9 or newer and nothing else: no Rust, no copy of this repository, no network.
 
 ```
-curl -O https://elasticmessage.com/em-conform
+curl -LO https://raw.githubusercontent.com/alikarim/elasticmessage/main/website/public/em-conform
 python3 em-conform --driver "./my-broker"
 ```
 
