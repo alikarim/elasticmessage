@@ -1,0 +1,39 @@
+[package]
+name = "em-conform"
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+em-core = { path = "../core" }
+anyhow = "1.0.105"
+async-nats = { version = "0.53.0", default-features = false, features = ["ring", "jetstream", "nuid", "server_2_12"] }
+async-stream = "0.3.6"
+axum = { version = "0.8.9", features = ["ws"] }
+base64 = "0.23.1"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+futures = "0.3.34"
+hex = "0.4.3"
+hmac = "0.13.0"
+jsonschema = { version = "0.67.0", default-features = false }
+lapin = { version = "4.13.0", default-features = false, features = ["tokio"] }
+prost = "0.14.6"
+prost-types = "0.14.6"
+reqwest = { version = "0.13.5", default-features = false, features = ["stream"] }
+rskafka = { version = "0.6.0", default-features = false }
+rumqttc = { version = "0.25.1", default-features = false }
+rumqttd = { version = "0.20.0", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+serde_json_canonicalizer = "0.4.1"
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", features = ["full"] }
+tokio-stream = { version = "0.1.19", features = ["net"] }
+tokio-tungstenite = "0.30.0"
+toml = "1.2.3"
+tonic = "0.14.11"
+tonic-prost = "0.14.11"
+
+[build-dependencies]
+protox = "0.10.0"
+tonic-prost-build = "0.14.11"

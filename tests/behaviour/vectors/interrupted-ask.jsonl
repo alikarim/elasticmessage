@@ -1,0 +1,28 @@
+{"about": "An ask returns to the same conversation, and to no other", "rules": ["I2", "I4"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}
+{"ask": {"at": 1, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "state", "session": "B2", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "take", "session": "B2", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"interrupted": true, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "B2", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "take", "session": "B2", "point": "inbox", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "B2", "claim": "k3"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "tick", "gone": ["B2"]}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "open", "session": "B3", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "other-b"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "state", "session": "B3", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "uncertain"}}}
+{"ask": {"at": 2, "op": "take", "session": "B3", "point": "idle", "claim": "k4"}, "answer": {"ok": []}}
+{"ask": {"at": 2, "op": "confirm", "session": "B3", "claim": "k4"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "take", "session": "A", "point": "idle", "claim": "k5"}, "answer": {"ok": [{"notice": "msg_0000000001"}]}}
+{"ask": {"at": 2, "op": "confirm", "session": "A", "claim": "k5"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "retry", "id": "msg_0000000001"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "take", "session": "B3", "point": "idle", "claim": "k6"}, "answer": {"ok": [{"check_first": true, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 2, "op": "confirm", "session": "B3", "claim": "k6"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}

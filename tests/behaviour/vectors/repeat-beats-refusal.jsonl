@@ -1,0 +1,10 @@
+{"about": "The same request again is a repeat, also while the receiver is away", "rules": ["R5"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": true}}}
+{"ask": {"at": 1, "op": "send", "session": "A", "id": "msg_0000000003", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "another"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 1, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}

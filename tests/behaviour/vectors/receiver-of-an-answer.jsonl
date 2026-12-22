@@ -1,0 +1,12 @@
+{"about": "`to` of an answer means nothing; a receiver named twice is malformed", "rules": ["R5"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "yes"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "reply", "to": ["a"], "parts": [{"type": "text", "text": "yes"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": true}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000004", "kind": "inform", "to": ["b", "b"], "parts": [{"type": "text", "text": "text 4"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": []}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "answered"}}}

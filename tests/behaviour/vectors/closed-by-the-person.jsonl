@@ -1,0 +1,17 @@
+{"about": "Both sides hear of it, the debtor only if it was given the request", "rules": ["R1", "R2"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "x"}], "reply_to": null, "timing": "turn_end", "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "working", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "close", "id": "msg_0000000001"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "close", "id": "msg_0000000002"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "close", "id": "msg_0000000001"}, "answer": {"error": "not_open"}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"notice": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "A", "point": "idle", "claim": "k3"}, "answer": {"ok": [{"notice": "msg_0000000001"}, {"notice": "msg_0000000002"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "A", "claim": "k3"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "cancelled", "msg_0000000002": "cancelled"}}}

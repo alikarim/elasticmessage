@@ -1,0 +1,39 @@
+syntax = "proto3";
+package em.v0;
+import "google/protobuf/struct.proto";
+
+service Em { rpc Send(Message) returns (Ack); }
+message Ack { string id = 1; }
+
+enum Kind { KIND_UNSPECIFIED = 0; INFORM = 1; ASK = 2; TASK = 3; ACCEPT = 4; PROGRESS = 5; REPLY = 6; DONE = 7; FAILED = 8; DECLINE = 9; CANCEL = 10; }
+enum Timing { SOON = 0; TURN_END = 1; }
+
+message Message {
+  string v = 1;
+  string id = 2;
+  uint64 seq = 3;
+  string thread = 4;
+  string from = 5;
+  repeated string to = 6;
+  Kind kind = 7;
+  repeated Part parts = 8;
+  optional string reply_to = 9;
+  Timing timing = 10;
+  optional uint64 expires_in_s = 11;
+  uint32 hops = 12;
+  Origin origin = 13;
+  google.protobuf.Struct meta = 14;
+  string created_at = 15;
+}
+message Origin { string protocol = 1; string source = 2; string id = 3; }
+message Part {
+  oneof content {
+    string text = 1;
+    google.protobuf.Value data = 2;
+    string path = 3;
+    string blob = 4;
+    string url = 5;
+  }
+  optional string media_type = 6;
+  optional string lines = 7;
+}

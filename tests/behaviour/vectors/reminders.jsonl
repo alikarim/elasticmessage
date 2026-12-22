@@ -1,0 +1,54 @@
+{"about": "Two reminders, then the person; progress starts the count again, five times", "rules": ["W1", "W2", "R3"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "text 2"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k3"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000003", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "still working"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000003", "repeat": false}}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k4"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k4"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k5"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k5"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000004", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "still working"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000004", "repeat": false}}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k6"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k6"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k7"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k7"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000005", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "still working"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000005", "repeat": false}}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k8"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k8"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k9"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k9"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000006", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "still working"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000006", "repeat": false}}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k10"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k10"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k11"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k11"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000007", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "still working"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000007", "repeat": false}}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k12"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k12"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k13"}, "answer": {"ok": [{"interrupted": false, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k13"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000008", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "still working"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k14"}, "answer": {"ok": []}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k14"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated"}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000009", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "text 9"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000010", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "text 10"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 0, "op": "take", "session": "A", "point": "idle", "claim": "k15"}, "answer": {"ok": [{"message": "msg_0000000002", "repeat": false}, {"message": "msg_0000000003", "repeat": false}, {"message": "msg_0000000004", "repeat": false}, {"message": "msg_0000000005", "repeat": false}, {"message": "msg_0000000006", "repeat": false}, {"message": "msg_0000000007", "repeat": false}, {"notice": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "A", "claim": "k15"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000011", "kind": "done", "to": [], "parts": [{"type": "text", "text": "text 11"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000011", "repeat": false}}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "answered"}}}

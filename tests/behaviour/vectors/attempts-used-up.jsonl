@@ -1,0 +1,20 @@
+{"about": "A request that cannot be delivered goes to the person", "rules": ["D4", "W5"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 2"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}, {"message": "msg_0000000002", "repeat": false}]}}
+{"ask": {"at": 5, "op": "take", "session": "B", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": true}, {"message": "msg_0000000002", "repeat": true}]}}
+{"ask": {"at": 10, "op": "take", "session": "B", "point": "idle", "claim": "k3"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": true}, {"message": "msg_0000000002", "repeat": true}]}}
+{"ask": {"at": 15, "op": "take", "session": "B", "point": "idle", "claim": "k4"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": true}, {"message": "msg_0000000002", "repeat": true}]}}
+{"ask": {"at": 20, "op": "take", "session": "B", "point": "idle", "claim": "k5"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": true}, {"message": "msg_0000000002", "repeat": true}]}}
+{"ask": {"at": 25, "op": "take", "session": "B", "point": "idle", "claim": "k6"}, "answer": {"ok": []}}
+{"ask": {"at": 25, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated"}}}
+{"ask": {"at": 25, "op": "take", "session": "A", "point": "idle", "claim": "k7"}, "answer": {"ok": [{"notice": "msg_0000000001"}, {"notice": "msg_0000000002"}]}}
+{"ask": {"at": 25, "op": "confirm", "session": "A", "claim": "k7"}, "answer": {"ok": null}}
+{"ask": {"at": 25, "op": "retry", "id": "msg_0000000001"}, "answer": {"ok": null}}
+{"ask": {"at": 25, "op": "take", "session": "B", "point": "idle", "claim": "k8"}, "answer": {"ok": [{"check_first": true, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 25, "op": "confirm", "session": "B", "claim": "k8"}, "answer": {"ok": null}}
+{"ask": {"at": 25, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}

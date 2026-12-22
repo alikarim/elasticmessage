@@ -1,0 +1,18 @@
+{"about": "The same again creates nothing", "rules": ["R5"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "one"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "one"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": true}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "two"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"error": "conflict"}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000004", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "one"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": true}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000005", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "one"}], "reply_to": null, "timing": "soon", "expires_in_s": 1800}, "answer": {"ok": {"id": "msg_0000000001", "repeat": true}}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000006", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "one"}], "reply_to": null, "timing": "turn_end", "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000006", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}, {"message": "msg_0000000006", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000007", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "yes"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000007", "repeat": false}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000008", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "yes"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000007", "repeat": true}}}
+{"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000009", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "no"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "not_open"}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000010", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "one"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000010", "repeat": false}}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "answered", "msg_0000000006": "open", "msg_0000000010": "open"}}}
