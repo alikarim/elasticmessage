@@ -31,7 +31,7 @@ fn main() {
     let r = match a.first().map(String::as_str) {
         Some("broker") => em_broker::server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
-        Some("mcp") => em_tools::serve(&c),
+        Some("mcp") => em_tools::serve(&c, match (a.get(1).map(String::as_str), a.get(2).and_then(|n| n.parse().ok())) { (Some("--page"), Some(n)) => n, _ => usize::MAX }),
         Some("hook") => std::process::exit(match (a.get(1).and_then(|n| adapter(n)), a.get(2)) { (Some(x), Some(e)) => x.hook(&c, e), _ => 0 }),
         Some("run") => run(&c, &a[1..]),
         Some("status") => status(&c, &a),

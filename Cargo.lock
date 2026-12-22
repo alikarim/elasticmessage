@@ -917,6 +917,7 @@ dependencies = [
  "em-client",
  "em-tools",
  "libc",
+ "rusqlite",
  "serde_json",
  "tungstenite 0.30.0",
 ]

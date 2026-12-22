@@ -61,12 +61,25 @@ The app tells the SDK which command starts a broker, and tells the adapters whic
 
 In Rust: implement [`Adapter`](client/src/adapter.rs) in a package of its own and add it to the list in `em`. In any other language: use [the protocol](../specs/02-protocol.md#methods); nothing here is needed.
 
-## Known debts
+## Long messages
 
-**Long messages and Claude Code.** Claude Code passes at most 10,000 characters from a hook to the model. Above that, the model gets the first 2,000 and the path of a file.
+A host may show the model less than it was handed, and say so to nobody. An adapter has to know its host's limits; the protocol and the broker do not.
 
-- The broker gathers at most 9,500 characters. That number was chosen for this one host, although how much one take gives is [each broker's own choice](../specs/12-broker.md#left-to-each-broker).
-- It does not protect either. An answer to a question asked back comes together with the original request, as one item. Measured with 8,000 characters each: 16,885 in one take.
-- A broker that gives everything at once keeps to the protocol, and would exceed the limit as well.
+| | Whole up to | What the adapter does above that |
+|---|---|---|
+| Claude Code, hook text | 10,000 characters, counted as UTF-16: most emoji are two | Gives a signal without the peer's words; the agent reads with `inbox` |
+| Claude Code, tool result | 25,000 tokens, 50,000 characters | `inbox` gives parts of at most 24,000 bytes |
+| Codex, turn | No limit found | – |
+| Codex, tool result | 10,000 tokens | `inbox` gives parts of at most 9,000 bytes |
 
-So the limit belongs into the Claude Code adapter, and the protocol needs no change. Not done yet.
+A token is at least one byte, so a part fits however the text is made up. Bytes are counted as they stand in JSON.
+
+**A part is not the whole.** The delivery is confirmed after the last part, and after the host has it. Until then, [the SDK](client/src/held.rs) keeps the text and its claim in a file that only its owner can read:
+
+- `inbox` gives the kept text at once. Taking it again would find nothing, because the claim is still held.
+- Once the claim is over, `inbox` takes the message again, so a request that was closed meanwhile is not shown.
+- While something is kept, hooks claim nothing, so using tools costs no attempt. The agent is told once while it works and once before it rests.
+- A new session, a cleared conversation or a shortened one starts with the first part.
+- An agent that never reads it: the claim runs out, and after 5 attempts the sender is told, as for every message that cannot be delivered.
+
+Who sets a lower limit than these in the host, such as `MAX_MCP_OUTPUT_TOKENS`, may still get a preview. The limits are from the hosts' own pages and settings; [the tests](em/tests/long.rs) play the hosts, no model was asked.

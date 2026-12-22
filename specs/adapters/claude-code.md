@@ -21,7 +21,7 @@ The waiter carries no peer text, because Claude Code presents that text as a sys
 
 - Being woken can count as a new prompt, so the state is already `working` when Claude reads its `inbox`. `inbox` therefore always shows what is owed. Before that was so, it said "nothing is waiting" after a resume, and Claude reasonably distrusted the request and declined it.
 - Tool results of subagents are skipped; messages go to the main conversation.
-- Hook text is capped at 10,000 characters. Above it, the model gets the first 2,000 and the path of a file. Our broker gathers at most 9,500, but one item can be larger, and another broker may give more: a [known debt](../../crates/README.md#known-debts) of this adapter.
+- Hook text is capped at 10,000 characters. Above it, the model gets the first 2,000 and the path of a file. Longer text is therefore read with `inbox`, in parts if need be, and counts as delivered only after its last part: [long messages](../../crates/README.md#long-messages).
 - Claude Code ends a turn after 8 continuations in a row; `em` stops at 4.
 - `em run claude` refuses `--settings`, `--resume` and `--continue` among the host's arguments, because it sets them.
 

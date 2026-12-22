@@ -20,6 +20,7 @@ Code: [adapter-codex](../../crates/adapter-codex/src/lib.rs)
 - Codex refuses permission options such as `-s` when resuming ("not supported when resuming a remote task"). The conversation keeps the sandbox it had.
 - A folder must already be trusted, or Codex asks in its own interface.
 - After `/new`, the adapter still follows the first conversation.
+- The result of a tool is cut to 10,000 tokens, so `inbox` gives long text in parts. A turn takes the text whole: [long messages](../../crates/README.md#long-messages).
 - The app-server is marked experimental. A Codex update can break this adapter; it cannot break the protocol.
 
 Sources: [hooks](https://developers.openai.com/codex/hooks), [app-server](https://developers.openai.com/codex/app-server)

@@ -5,6 +5,9 @@ use serde_json::{Value, json};
 use std::{collections::VecDeque, io::ErrorKind, os::unix::{net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::mpsc, time::{Duration, Instant}};
 use tungstenite::{Error, Message, WebSocket};
 
+/// A tool result is cut to 10,000 tokens, and a token is at least one byte. What is put in as a turn is not cut.
+const PAGE: &str = "9000";
+
 pub struct Codex;
 impl Adapter for Codex {
     fn name(&self) -> &'static str { "codex" }
@@ -34,7 +37,7 @@ pub fn guard(command: &[String]) -> i32 {
 fn start(c: &Client, l: &Launch) -> anyhow::Result<(Server, Command)> {
     let (args, notice) = (l.args, l.notice);
     if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
-    let q = |s: &str| serde_json::to_string(s).unwrap(); let (Some((tools, with)), Some((guard, by))) = (l.back.tools.split_first(), l.back.guard.split_first()) else { bail!("no command for the tools or the guard") };
+    let q = |s: &str| serde_json::to_string(s).unwrap(); let (Some((tools, with)), Some((guard, by))) = (l.back.tools.split_first(), l.back.guard.split_first()) else { bail!("no command for the tools or the guard") }; let with = [with, &["--page".into(), PAGE.into()]].concat();
     let ours: Vec<String> = [format!("mcp_servers.em.command={}", q(tools)), format!("mcp_servers.em.args={}", json!(with)), "mcp_servers.em.default_tools_approval_mode=\"approve\"".into(), format!("developer_instructions={}", q(notice))].into_iter().flat_map(|x| ["-c".into(), x]).collect();
     let run = c.home.join("run"); private_dir(&run)?;
     let sock = run.join(format!("codex-{}.sock", std::process::id())); let _ = std::fs::remove_file(&sock);
@@ -131,7 +134,7 @@ fn hand(c: &Client, l: &mut Link, thread: &str, turn: &mut Option<String>, point
     // Both fail if the conversation has moved on; the broker then offers the message again.
     let done = match turn { Some(id) => l.ask("turn/steer", json!({"threadId": thread, "expectedTurnId": id, "input": input})), None => l.ask("turn/start", json!({"threadId": thread, "input": input})) };
     match done {
-        Ok(a) => { if turn.is_none() { *turn = a["turn"]["id"].as_str().map(Into::into); } c.call("delivery.confirm", json!({"receipt": r["receipt"]})).map(drop) }
+        Ok(a) => { if turn.is_none() { *turn = a["turn"]["id"].as_str().map(Into::into); } c.given(&r["receipt"], Duration::from_secs(1)); c.call("delivery.confirm", json!({"receipt": r["receipt"]})).map(drop) }
         Err(e) => { if turn.is_none() { c.call("session.state", json!({"state": "idle"}))?; } Err(e) }
     }
 }

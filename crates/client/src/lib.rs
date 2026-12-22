@@ -1,6 +1,7 @@
 //! The client SDK. It knows the protocol; it does not know the broker's code, any adapter or any app.
 //! One call, one connection. Hooks run on every tool call, so nothing here waits longer than asked.
 pub mod adapter;
+pub mod held;
 use em_protocol::VERSION;
 use serde_json::{Value, json};
 use std::{ffi::OsString, io::{BufRead, BufReader, Write}, os::unix::{fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
@@ -45,7 +46,8 @@ impl Client {
     pub fn last(&self, name: &str, host: &str) -> anyhow::Result<Option<String>> { Ok(self.call("session.last", json!({"name": name, "host": host}))?.as_str().map(String::from)) }
     /// Makes the calling process, and what it starts, the agent `name`. The answer says how much it still owes.
     pub fn open(&self, name: &str, host: &str, reference: Option<&str>, tasks_from: &[String]) -> anyhow::Result<Value> {
-        self.call("session.open", json!({"name": name, "host": host, "project": project()?, "host_ref": reference, "tasks_from": tasks_from}))
+        let o = self.call("session.open", json!({"name": name, "host": host, "project": project()?, "host_ref": reference, "tasks_from": tasks_from}))?;
+        self.forget_held(name); Ok(o)
     }
     /// Starts the broker if none answers. It gets its own session, so closing this terminal does not end it.
     pub fn ensure(&self) -> anyhow::Result<()> {

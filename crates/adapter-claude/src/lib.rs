@@ -3,6 +3,13 @@ use em_client::{Client, adapter::{Adapter, Launch, Start}};
 use serde_json::{Value, json};
 use std::{io::{Read, Write}, process::Command, time::Duration};
 
+/// Of longer hook text the model sees a preview only. The host counts as JavaScript does; its page says "capped at
+/// 10,000 characters", which leaves open what happens at exactly that many, so that many are not sent.
+const HOOK: usize = 10_000;
+/// A tool result is moved to a file above 25,000 tokens or 50,000 characters. A token is at least one byte.
+const PAGE: &str = "24000";
+const TOO_LONG: &str = "Elastic Message: messages from other agents are waiting that are too long to be shown here. Read them with the em tool `inbox`.";
+
 pub struct Claude;
 impl Adapter for Claude {
     fn name(&self) -> &'static str { "claude" }
@@ -17,7 +24,7 @@ fn word(w: &str) -> String { if w.bytes().all(|b| b.is_ascii_alphanumeric() || b
 fn command(l: &Launch) -> anyhow::Result<Command> {
     let (args, resume, notice) = (l.args, l.resume, l.notice); let Some(reference) = l.reference else { anyhow::bail!("Claude Code needs the id of its conversation") };
     if args.iter().any(|a| a.starts_with("--settings") || a == "--session-id" || a == "--resume" || a == "-r" || a == "--continue" || a == "-c") { anyhow::bail!("`em` sets --settings and the session itself; use `em run claude --resume` to continue"); }
-    let ours = l.back.hook.iter().map(|w| word(w)).collect::<Vec<_>>().join(" "); let Some((tools, with)) = l.back.tools.split_first() else { anyhow::bail!("no command for the tools") };
+    let ours = l.back.hook.iter().map(|w| word(w)).collect::<Vec<_>>().join(" "); let Some((tools, with)) = l.back.tools.split_first() else { anyhow::bail!("no command for the tools") }; let with = [with, &["--page".into(), PAGE.into()]].concat();
     let hook = |event: &str, more: Value| { let mut k = json!({"type": "command", "command": format!("{ours} {event}")}); k.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); json!({"hooks": [k]}) };
     let quick = || json!({"timeout": 10});
     let waiter = || hook("wait", json!({"asyncRewake": true, "timeout": 86400}));
@@ -35,16 +42,29 @@ fn hook(c: &Client, event: &str) -> i32 {
     let i: Value = serde_json::from_str(&s).unwrap_or_default();
     if !i["agent_id"].is_null() { return 0; } // a subagent's tools; messages go to the main conversation
     let quick = |m: &str, p: Value| c.call_in(m, p, Duration::from_millis(500));
+    let limit = Duration::from_millis(500);
+    let say = |v: Value| { let mut out = std::io::stdout(); writeln!(out, "{v}").and_then(|_| out.flush()).is_ok() };
     let hand = |point: &str, wrap: &dyn Fn(&str) -> Value| {
+        // Taking more would claim the same message again. While the agent works it has been told once; before it rests, once more.
+        match c.held(limit) {
+            Err(_) => return,
+            Ok(Some(_)) if point == "working" => return,
+            Ok(Some(mut h)) if !h.reminded => { h.reminded = true; if h.save().is_ok() { say(wrap(TOO_LONG)); } return }
+            Ok(Some(h)) => h.drop(),
+            Ok(None) => {}
+        }
         let Ok(r) = quick("delivery.take", json!({"point": point})) else { return };
         let Some(t) = r["text"].as_str() else { return };
-        let mut out = std::io::stdout();
-        if writeln!(out, "{}", wrap(t)).and_then(|_| out.flush()).is_ok() { let _ = quick("delivery.confirm", json!({"receipt": r["receipt"]})); }
+        // Unconfirmed until the agent has read it. If it cannot be kept, it is given again when the claim runs out.
+        if t.encode_utf16().count() >= HOOK { if c.hold(t, &r["receipt"], point != "working", limit).is_ok() { say(wrap(TOO_LONG)); } return }
+        if say(wrap(t)) { let _ = quick("delivery.confirm", json!({"receipt": r["receipt"]})); }
     };
     match event {
         "start" => {
             // `/clear` and `/resume` change the conversation inside the running program. Compaction keeps its id.
             if let Some(r) = i["session_id"].as_str() { let _ = quick("session.ref", json!({"ref": r})); }
+            // Whoever was in the middle of a long text no longer has its beginning.
+            if let Ok(Some(mut h)) = c.held(limit) { h.read = 0; h.reminded = false; let _ = h.save(); }
             if i["source"] != "compact" { let _ = quick("session.state", json!({"state": "idle"})); }
         }
         "prompt" => { let _ = quick("session.state", json!({"state": "working"})); }

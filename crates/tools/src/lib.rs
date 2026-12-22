@@ -1,7 +1,7 @@
 //! The agents' side: MCP tools over stdio. The host starts this outside its command sandbox, so no sandbox is opened for us.
-use em_client::Client;
+use em_client::{Client, held::Held};
 use serde_json::{Value, json};
-use std::io::{BufRead, Write};
+use std::{io::{BufRead, Write}, time::Duration};
 
 fn tools() -> Value {
     let t = |name: &str, about: &str, props: Value, need: &[&str]| json!({"name": name, "description": about, "inputSchema": {"type": "object", "properties": props, "required": need}});
@@ -16,6 +16,41 @@ fn tools() -> Value {
         t("inbox", "Read messages that are waiting for you. Use it when Elastic Message says there are some.", json!({}), &[]),
         t("agents", "List the agents here and what they are doing.", json!({}), &[]),
     ])
+}
+/// What remains to be done once the host has the result: only then was it handed over.
+enum After { Confirm(Value), Part(Held, usize) }
+impl After {
+    fn run(self, c: &Client) {
+        match self {
+            After::Confirm(r) => { let _ = c.call("delivery.confirm", json!({"receipt": r})); }
+            After::Part(mut h, end) => { h.read = end; h.reminded = false; if h.save().is_ok() && end == h.text.len() && c.call("delivery.confirm", json!({"receipt": h.receipt})).is_ok() { h.drop(); } }
+        }
+    }
+}
+/// How many bytes a text takes inside JSON.
+fn size(s: &str) -> usize { s.chars().map(|c| match c { '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2, '\0'..='\u{1f}' => 6, c => c.len_utf8() }).sum() }
+/// The ends of the parts of at most `max` bytes each.
+fn parts(s: &str, max: usize) -> Vec<usize> {
+    let (mut ends, mut n) = (vec![], 0);
+    for (i, c) in s.char_indices() { let w = size(c.encode_utf8(&mut [0; 4])); if n > 0 && n + w > max { ends.push(i); n = 0; } n += w; }
+    ends.push(s.len()); ends
+}
+fn part(h: Held, page: usize) -> (String, Option<After>) {
+    // The rest is for the line in front.
+    let ends = parts(&h.text, page.saturating_sub(400).max(100)); let end = *ends.iter().find(|e| **e > h.read).unwrap_or(&h.text.len()); let (n, of) = (ends.iter().position(|e| *e == end).unwrap_or(0) + 1, ends.len());
+    let text = if of == 1 { h.text.clone() } else { format!("Part {n} of {of} of a long text with messages from other agents.{}{}\n\n{}", if n > 1 { " It goes on where the last part stopped, inside the same <peer_message> block." } else { "" }, if n < of { " Call `inbox` again for the next part before you act on it." } else { "" }, &h.text[h.read..end]) };
+    (text, Some(After::Part(h, end)))
+}
+fn inbox(c: &Client, page: usize) -> anyhow::Result<(String, Option<After>)> {
+    let limit = Duration::from_secs(5);
+    if let Some(h) = c.held(limit)? {
+        if h.read == h.text.len() { c.call("delivery.confirm", json!({"receipt": h.receipt}))?; h.drop(); } // the confirmation did not get through
+        else if h.read > 0 || h.fresh() { return Ok(part(h, page)); } else { h.drop(); }
+    }
+    let r = c.call("delivery.take", json!({"point": "inbox"}))?;
+    let Some(t) = r["text"].as_str() else { return Ok(("Nothing is waiting, and you owe no answers.".into(), None)) };
+    if size(t) <= page { return Ok((t.into(), Some(After::Confirm(r["receipt"].clone())))); }
+    Ok(part(c.hold(t, &r["receipt"], false, limit)?, page))
 }
 fn tool(c: &Client, name: &str, a: &Value) -> anyhow::Result<String> {
     let text = |k: &str| a[k].as_str().filter(|x| !x.is_empty());
@@ -33,25 +68,27 @@ fn tool(c: &Client, name: &str, a: &Value) -> anyhow::Result<String> {
         }
         "answer" if text("text").is_none() => anyhow::bail!("say something in `text`"),
         "answer" => send(match text("outcome").unwrap_or("reply") { "accepted" => "accept", k => k }, None, text("id")),
-        "inbox" => { let r = c.call("delivery.take", json!({"point": "inbox"}))?; if r.is_null() { return Ok("Nothing is waiting, and you owe no answers.".into()); } c.call("delivery.confirm", json!({"receipt": r["receipt"]}))?; Ok(r["text"].as_str().unwrap_or("").into()) }
         "agents" => Ok(c.call("agents.list", json!({}))?.as_array().into_iter().flatten().map(|a| format!("{}{}: {}, {}", a["name"].as_str().unwrap_or(""), if a["you"] == true { " (you)" } else { "" }, a["host"].as_str().unwrap_or(""), a["state"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")),
         _ => anyhow::bail!("no tool `{name}`"),
     }
 }
-pub fn serve(c: &Client) -> anyhow::Result<()> {
+/// `page`: the longest result, in bytes of JSON, that the host shows whole.
+pub fn serve(c: &Client, page: usize) -> anyhow::Result<()> {
     let mut out = std::io::stdout();
     for l in std::io::stdin().lock().lines() {
         let Ok(q) = serde_json::from_str::<Value>(&l?) else { continue };
         if q["id"].is_null() { continue; }
+        let mut after = None;
         let r = match q["method"].as_str().unwrap_or("") {
             "initialize" => Ok(json!({"protocolVersion": q["params"]["protocolVersion"], "capabilities": {"tools": {}}, "serverInfo": {"name": "em", "version": env!("CARGO_PKG_VERSION")}})),
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": tools()})),
-            "tools/call" => Ok(match tool(c, q["params"]["name"].as_str().unwrap_or(""), &q["params"]["arguments"]) { Ok(t) => json!({"content": [{"type": "text", "text": t}]}), Err(e) => json!({"content": [{"type": "text", "text": e.to_string()}], "isError": true}) }),
+            "tools/call" => Ok(match if q["params"]["name"] == "inbox" { inbox(c, page).map(|(t, a)| { after = a; t }) } else { tool(c, q["params"]["name"].as_str().unwrap_or(""), &q["params"]["arguments"]) } { Ok(t) => json!({"content": [{"type": "text", "text": t}]}), Err(e) => json!({"content": [{"type": "text", "text": e.to_string()}], "isError": true}) }),
             m => Err(json!({"code": -32601, "message": format!("no method {m}")})),
         };
         let a = match r { Ok(r) => json!({"jsonrpc": "2.0", "id": q["id"], "result": r}), Err(e) => json!({"jsonrpc": "2.0", "id": q["id"], "error": e}) };
         writeln!(out, "{a}")?; out.flush()?;
+        if let Some(x) = after { x.run(c); }
     }
     Ok(())
 }

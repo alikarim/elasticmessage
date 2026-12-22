@@ -5,7 +5,7 @@ use std::{any::Any, process::Command};
 
 /// The commands of the app with which a host, or an adapter, calls back into it.
 pub struct Back {
-    /// Serves the agent's tools.
+    /// Serves the agent's tools. `--page BYTES` may follow: the longest result that the host shows whole.
     pub tools: Vec<String>,
     /// Runs one hook; the name of the event follows.
     pub hook: Vec<String>,

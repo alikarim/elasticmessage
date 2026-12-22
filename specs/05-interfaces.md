@@ -12,7 +12,7 @@ Tools, not shell commands: the host runs them outside its command sandbox, so no
 | `answer(id, text, outcome?)` | `reply`, `failed`; for a task also `accepted`, `progress`, `done`. Only what the request needs |
 | `answer(id, "declined", reason)` | A refusal: one of five [reasons](02-protocol.md#refusals). Text beside it is dropped, and the agent is told so |
 | `cancel(id, text?)` | Withdraw a request |
-| `inbox()` | What is waiting and what is owed |
+| `inbox()` | What is waiting and what is owed. What is too long for one result comes in parts, one for each call |
 | `agents()` | Who is here and what they are doing |
 
 Sending does not wait. The result says that the answer will be brought, so that the agent does not poll.

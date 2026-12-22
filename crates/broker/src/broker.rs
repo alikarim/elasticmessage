@@ -12,10 +12,9 @@ pub const REMINDERS: i64 = 2;
 const PROGRESS: i64 = 5;
 const CONTINUATIONS: i64 = 4;
 const PER_MINUTE: i64 = 20;
-const LEASE: i64 = 5;
 const ATTEMPTS: i64 = 5;
 const ASK_EXPIRES: u64 = 1800;
-/// How many characters one take gathers, which each broker chooses. A single item can be larger: see "Known debts" in crates/README.md.
+/// How many characters one take gathers, which each broker chooses. A single item can be larger; what a host cannot show is its adapter's concern.
 const BATCH: usize = 9500;
 const LIVE: &str = "('open','accepted','uncertain','escalated')";
 

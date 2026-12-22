@@ -20,3 +20,4 @@ serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [dev-dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+rusqlite = { version = "0.37", features = ["bundled"] }

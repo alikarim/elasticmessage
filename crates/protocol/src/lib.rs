@@ -9,6 +9,8 @@ pub const VERSION: &str = "em/0.2";
 pub const MAX_CONTENT: usize = 8000;
 pub const MAX_DEPTH: usize = 24;
 pub const MAX_HOPS: u32 = 8;
+/// Seconds in which a delivery has to be confirmed. After them it may be given again.
+pub const LEASE: i64 = 5;
 
 /// Why a request was declined: the code, and what the asker is shown. A refusal carries nothing else, so nothing slips out with it.
 pub const REASONS: [(&str, &str); 5] = [
