@@ -47,9 +47,11 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
     let n = notice(&name, &tasks);
-    println!("{name} is told: {n}\n");
-    if o["owed"].as_u64() > Some(0) { println!("{name} still owes {} answer(s) and will be reminded of them.\n", o["owed"]); }
-    if o["undecided"].as_u64() > Some(0) { println!("{} request(s) to {name} wait for your decision: em status\n", o["undecided"]); }
+    connected(c, &name, host, &tasks, &n);
+    // What waits for the person is not the agent's to answer.
+    let undecided = o["undecided"].as_u64().unwrap_or(0); let owed = o["owed"].as_u64().unwrap_or(0).saturating_sub(undecided);
+    if owed > 0 { println!("{name} still owes {owed} answer(s) and will be reminded of them.\n"); }
+    if undecided > 0 { println!("{undecided} request(s) to {name} wait for your decision: em status\n"); }
     // Ctrl-C belongs to the agent's own interface.
     unsafe { libc::signal(libc::SIGINT, libc::SIG_IGN); }
     let t = std::time::Instant::now();
@@ -62,6 +64,20 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     }
     let _ = c.call("session.end", json!({}));
     std::process::exit(r?);
+}
+/// What the person sees first: who may do what, and where to read all that the agent is told.
+fn connected(c: &Client, name: &str, host: &str, tasks: &[String], notice: &str) {
+    use std::io::IsTerminal;
+    let host = if host == "claude" { "Claude Code" } else { "Codex" };
+    let project = project().unwrap_or_default(); let project = project.rsplit('/').next().unwrap_or("");
+    println!("✓ Connected to Elastic Message\n  {name} · {host} · {project}");
+    println!("  {}", if tasks.is_empty() { "Other agents may ask and tell, not give tasks.".into() } else { format!("{} may give tasks; others may only ask and tell.", tasks.join(" and ")) });
+    let file = c.home.join("run").join(format!("{name}.txt"));
+    // Without the file the text itself is shown: the person can always see what the agent is told.
+    if std::fs::create_dir_all(c.home.join("run")).and_then(|_| std::fs::write(&file, format!("{notice}\n"))).is_err() { println!("  {name} is told: {notice}\n"); return; }
+    let path = file.display().to_string();
+    let link: String = path.bytes().map(|b| if b.is_ascii_alphanumeric() || b"/-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    if std::io::stdout().is_terminal() { println!("  Instructions: \x1b]8;;file://{link}\x1b\\{path}\x1b]8;;\x1b\\\n"); } else { println!("  Instructions: {path}\n"); }
 }
 fn host_process(c: &Client, host: &str, reference: Option<&str>, resume: bool, notice: &str, args: &[String]) -> anyhow::Result<i32> {
     use std::os::unix::process::CommandExt;

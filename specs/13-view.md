@@ -7,16 +7,21 @@ What a person sees of their agents. **It answers one question first: does anythi
 | Place | Shows | Source |
 |---|---|---|
 | **Needs You**, first in the side bar | Requests that are `uncertain` or `escalated`, and why each stopped | `requests.list` |
-| Agents | Name, host, state, project, how much each owes. `blocked` stands first: its terminal waits for the person | `agents.list` |
-| Open | Who owes whom what, since when, and whom it waits for | `requests.list` |
+| Agents | Name, host, state, how much each owes; the project only if it is another one. `blocked` stands first: its terminal waits for the person. An agent whose request needs a decision has a mark beside its state | `agents.list`, `requests.list` |
+| Open Requests | Who owes whom what, since when, and whom it waits for | `requests.list` |
 | Conversations | Every thread, the latest first | `messages.list` |
-| A conversation, as an editor | All messages of a thread, notes and notices included | `messages.list` |
+| A conversation, below the terminals | All messages of a thread, notes and notices included | `messages.list` |
+| Needs You, below the terminals | One card for each decision | `requests.list` |
 | Status bar | How many run, how many requests need the person | The same |
 
-A conversation with a request that needs the person begins with what the decision depends on: the request in its own words, who asked, when it was sent, the last sign of life, and why it stopped. Then what each choice means, with the command to copy:
+**A request belongs to one place at a time.** `open` and `accepted`: the agent owes it. `uncertain` and `escalated`: it needs the person, and no agent owes it. Every other state: neither. All counts use this one rule. What an agent does (its state) and what it owes are shown apart.
 
-> **Do it again.** It may already be done; the agent is told to check first. `em retry msg_…`
-> **Let it go.** Both agents are told that nothing more is owed. `em close msg_…`
+**Nothing covers the agents.** Conversations and decisions open below the terminals, which stay visible. An empty section is closed and opens with its first entry. Every colour has an icon and a word beside it.
+
+A card begins with what the decision depends on: what stopped, the request in its own words, who asked whom, and why it stopped. Then the choices, each with a button that copies its command. Ids, exact times and the history of states are under Technical Details.
+
+> **Retry task.** The agent checks what is already done and continues. `em retry msg_…`
+> **Close task.** It is not attempted again, and both agents are told. `em close msg_…`
 
 ## How it connects
 
@@ -39,6 +44,8 @@ Today "the person" means "has a terminal" ([04](04-security.md#who-is-calling)).
 **A terminal inside an editor has the same gap:** an extension can open one and type into it, and the broker takes that for the person. Commands of the editor type too, so hiding a terminal does not help. Therefore Sona runs only its built-in extensions until the person allows others one by one, and still has no buttons for retry and close.
 
 ## Starting agents
+
+One form asks for the host, a name, and who may give this agent tasks; nobody is chosen beforehand. It suggests a free name and turns what the person types into a valid one: "Code Reviewer" becomes `code-reviewer`, and is shown as Code Reviewer.
 
 The view may start `em run` in a terminal of its own, where the person sees and uses the agent as in any other terminal. It types nothing into it. It uses `--resume-or-new`, so that the same command starts an agent and later continues it, and finds an agent's terminal by the `pid` in `agents.list`. Before a program ends that agents run in, it asks if one of them is `working` or `blocked`.
 

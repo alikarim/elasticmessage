@@ -25,6 +25,8 @@ Sending does not wait. The result says that the answer will be brought, so that 
 | `em status [--all] [--json]` | Agents, open requests, and what needs a decision |
 | `em retry ID`, `em close ID` | Decide |
 
+`em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown.
+
 ## Later
 
 A chat screen that shows every conversation. A person's message there needs an identity stronger than "has a terminal", which is why no message can be `from: user` today.

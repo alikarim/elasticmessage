@@ -112,6 +112,14 @@ fn id(s: &str) -> String { s.split('.').next().unwrap().into() }
     w.start("b", &["--resume-or-new"]); let t = w.tool("b", "inbox", json!({})); assert!(t.contains("You were interrupted") && t.contains("What is x?"), "{t}");
     w.tool("b", "answer", json!({"id": q, "text": "42"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
 }
+#[test] fn the_person_can_read_all_that_an_agent_is_told() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &["--tasks-from", "a"]);
+    let told = |n: &str| std::fs::read_to_string(w.dir.join(format!("h/run/{n}.txt"))).unwrap();
+    // The same text is an argument of the agent's program, word for word.
+    let given = |n: &str| w.run(n, "ps -ww -o args= -p $$");
+    for n in ["a", "b"] { assert!(given(n).contains(told(n).trim()), "{n} was given other words than the person can read"); }
+    assert_ne!(told("a").replace("`a`", ""), told("b").replace("`b`", ""), "who may give tasks is part of it");
+}
 #[test] fn a_conversation_that_the_host_did_not_keep_is_replaced_once() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &["--resume-or-new"]); w.tool("a", "ask", json!({"to": "b", "text": "What is x?"})); w.hook("b", "tool");
     unsafe { libc::kill(w.launcher("b"), libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone"));
