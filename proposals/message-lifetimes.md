@@ -36,17 +36,19 @@ The deployment becomes: deliver within 60 seconds, start within 5 minutes, outco
 
 ### Checking
 
-- **L1.** Before each step that depends on a limit, the broker MUST apply what is over by then, in the same transaction: before a claim, a confirmation, an answer, a retry, a list of requests, and when a session ends or changes its conversation. It MUST NOT rely on the periodic clock, which only makes sure that somebody is told.
+- **L1.** Before each step that depends on a limit, the broker MUST apply what is over by then, in the same transaction: before a claim, a confirmation, an answer, a `cancel`, a retry, a close by the person, a list of requests, the question whether anything is pending, and when a session opens, ends or changes its conversation. It MUST NOT rely on the periodic clock, which only makes sure that somebody is told.
 - **L2.** A limit is reached at exactly its moment. At that moment it is too late.
-- **L17. Whether anybody looks MUST change nothing.** Each limit takes effect at a moment of its own, and all in the order of these moments, also if several are noticed at once. A start or resolution limit takes effect when it is reached. So does a delivery limit, but for a text that is given out, not before its claim ends. If the start limit passes or comes into doubt meanwhile, that comes first.
+- **L17. Whether anybody looks MUST change nothing.** Each limit takes effect at a moment of its own, and all in the order of these moments, also if several are noticed at once. A start or resolution limit takes effect when it is reached. So does a delivery limit, but for a text that is given out, not before its claim ends. If the start limit passes or comes into doubt meanwhile, that comes first. The end of a program counts from when the broker notices it, because it cannot know more. What limits have done by then comes first.
 - **L3.** Each step is decided once, by the order of transactions. If `accept` comes first, the agent may begin. If the limit comes first, `accept` is refused.
 - **L4.** Nothing resets a limit: no new claim, retry, restart, new session or forwarding. Once its delivery, start or resolution limit has passed, a request cannot be retried. Whoever still wants it closes it and sends a new one.
 
 ### Delivery
 
-- **L5.** After its delivery limit a message MUST NOT be handed over, for the first time or again. **Nor may its receiver see it in any other way**: not in a list of requests, in a notice about it, or quoted in another message. Its sender and the person still see it. In doubt it is hidden as soon as the limit may have passed. **Nothing else hides a text from a list**: without a delivery limit, or before it, the receiver can still read a request that is over.
-- **L6.** An adapter that holds a text before showing it MUST check again right before, **and before each further part**. What was begun in time does not make the rest in time. A claim therefore says how much time is left. The adapter counts from when it *asked* for the claim, so a slow answer never adds time.
-- **L7.** A confirmation that comes after the limit counts while its claim still runs. Until then the receiver sees the text nowhere else (L5). Once limit and claim are both over, it no longer counts. This is about the delivery limit only: if a start or resolution limit ends the request during a claim, the delivery ends with it, and a later confirmation changes nothing.
+- **L5.** After its delivery limit a message MUST NOT be handed over, for the first time or again. **Nor may a receiver see it in any other way to which it was never confirmed**: not in a list of requests, in a notice about it, or quoted in another message. Its sender and the person still see it. In doubt it is hidden as soon as the limit may have passed.
+  - **What was confirmed once stays visible to that receiver**, also after the limit, in doubt, and if the request is retried and the new attempt is not confirmed. It is no permission to begin: that needs the present attempt (L16) and the limits that hold now. It says nothing about other receivers.
+  - **Nothing else hides a text from a list**: without a delivery limit, or before it, the receiver can still read a request that is over.
+- **L6.** An adapter that holds a text before showing it MUST check again right before, **and before each further part**. What was begun in time does not make the rest in time. A claim therefore says how much time is left: the limit minus the **most** that can have passed ([one clock](#one-clock)). The adapter counts from when it *asked* for the claim, so a slow answer never adds time.
+- **L7.** A confirmation that comes after the limit counts while its claim still runs. Until then the receiver sees the text nowhere else (L5). Once limit and claim are both over, it no longer counts. This is about the delivery limit only: if a start or resolution limit ends the request during a claim, or makes it `uncertain`, or doubt does, the delivery ends with it, and a later confirmation changes nothing.
 - **L8.** Giving a request back later, as a reminder, is not a new delivery. The start limit protects against late work.
 
 ### Four events
@@ -68,9 +70,9 @@ Being given a text, being shown all of it, accepting and beginning are four thin
 |---|---|
 | waiting | Not given out, or given out and not confirmed yet |
 | delivered | Confirmed |
-| `interrupted` | Broken off before the confirmation |
+| `interrupted` | Broken off before the confirmation. It stays so if a limit passes later or the request is closed |
 | `failed` | All attempts used up, which shows when somebody takes again. A limit or an interruption before that comes first |
-| `expired` | Over by a limit, or because the request was closed first |
+| `expired` | Not confirmed, and over by a limit, by doubt about one, or because the request was closed first. If the person retries the request, it is waiting again |
 
 `uncertain` is not in this list. It is a state of the request: whether the work was done is unknown.
 
@@ -78,18 +80,26 @@ Being given a text, being shown all of it, accepting and beginning are four thin
 
 - **L9.** With a start limit, `accept` is the permission to begin. The agent MUST NOT begin before the broker has granted it, and the text it is given says so.
 - **L10. A grant is a permission, not a proof.** It says that the agent may begin. Whether it has begun, the broker cannot know.
-- **L11. A grant ends with the start limit, also on its way.** It says how much time is left. The agent counts from when it *asked*, as in L6. If none is left when the answer arrives, it MUST NOT begin, and says that it has not begun. An agent often cannot measure this. Then its adapter works out what is left when the answer is there.
-- **L12.** The same `accept` sent again gets the first answer again: when it was granted, that this is a repeat, and how much time is left now. **It is no new permission.** Nothing is left, 0 seconds, if the request is no longer accepted, or if this is not its latest `accept`: after an interruption the person decides. This also holds without a start limit. An agent that knows that it has not begun may begin while time is left. Otherwise it MUST NOT, and says how it stands.
+- **L11. A grant ends with the start limit, also on its way.** It says how much time is left: the limit minus the **most** that can have passed, as in L6. The agent counts from when it *asked*. If none is left when the answer arrives, it MUST NOT begin, and says so (L21). An agent often cannot measure this. Then its adapter works out what is left when the answer is there.
+- **L12.** The same `accept` sent again gets the first answer again: when it was granted, that this is a repeat, and how much time is left now. **It is no new permission.** Nothing is left, 0 seconds, if the request is no longer accepted, or if this is not its latest `accept`: after an interruption the person decides. This also holds without a start limit. If the request is still accepted by this `accept` and has no start limit, the answer says that there is no limit, not a number. An agent that knows that it has not begun may begin while time is left. Otherwise it MUST NOT, and says how it stands (L21).
+- **L21. "Never begun" is said only by who knows it.** An agent that was permitted and knows that it has not begun, and will not, sends `failed` with the field `not_begun: true`. Without the field, `failed` means that it tried and could not. A lost answer, an interruption or a repeated `accept` is no such knowledge: an agent that does not know MUST NOT use the field. It says what it knows, or leaves the decision to the person. If the request is closed already, it uses `inform`. The broker records the field as the cause `not_begun`. It is the agent's word, not a proof. It may be used for every request, also one that was never accepted, and an outcome can be both `not_begun` and late. `false` means the same as leaving it out. On any other kind `true` is refused with `invalid`.
 
 ### Resolution
 
 - **L13. A deadline is not a cancellation.** When it passes, nobody has decided to stop, and nothing has been stopped.
-- **L14.** A task that was given out does not end when its resolution limit passes. It becomes `uncertain`: the work may be done, half done, running or never begun. The agent can still say how it ended, and this is recorded as late. No other limit makes an outcome late.
+- **L14.** A task whose work may have begun does not end when its resolution limit passes. It becomes `uncertain`: the work may be done, half done, running or never begun. The agent can still say how it ended, and this is recorded as late. No other limit makes an outcome late.
 - **L15.** A task that was never given out, and an `ask`, end as `expired`. An `ask` [changes nothing](../specs/02-protocol.md#kinds), so no work is left open. **This also ends an `ask` that is `uncertain` or with the person.** No question waits for ever, and none has a late answer.
+- **L20. Where no work was permitted, a limit that has surely passed ends the task as `expired`**, with the cause of that limit. It makes no difference whether the task was open, `escalated` or `uncertain` before, nor what made it `uncertain`. A person is asked only while there is something to decide.
+  - No work was permitted if the task was never handed over, or if it has a start limit and was never accepted since it was sent.
+  - If it was accepted once, also before a retry, or if it was handed over and has no start limit, the work may have begun. Then it is `uncertain`, or stays so.
+  - An `ask` that is `uncertain` and was never handed over ends in the same way when its delivery limit has surely passed.
+  - A delivery limit counts only while the delivery is not confirmed. While a claim runs it waits for the end of the claim (L7). If anything ends the claim earlier, such as doubt, an interruption or a new conversation, a delivery limit that has surely passed takes effect in that same second.
+  - This is about permission, not about what an agent did. If an agent reports `progress` without having been permitted, the task still ends.
+  - What the requester or the person decided before stands: a cancelled or closed request does not change again.
 
 ## What each limit leads to
 
-"Handed over" means at least once since the message was sent, also before a retry.
+"Handed over" means at least once since the message was sent, also before a retry. "Given out", which [`em/0.2`](../specs/12-broker.md#sessions) uses when a session opens or ends, means since it was sent or last retried.
 
 | Limit passed | Situation | Result | What is known about the work |
 |---|---|---|---|
@@ -97,18 +107,21 @@ Being given a text, being shown all of it, accepting and beginning are four thin
 | Delivery | Any, handed over, not confirmed, lease over | Delivery `expired`. The notice says that it may have been seen | – |
 | Delivery | Request, never handed over | Request `expired`, cause `undelivered` | Not begun |
 | Delivery | `ask`, handed over, not confirmed, lease over | Stays open until its resolution limit; may still be answered. The requester is told that it may have been seen | – |
-| Delivery | `task`, handed over before and now waiting to be handed over again: its confirmation was lost, or the person retried it | `uncertain`. Today it would be handed over again | Unknown |
+| Delivery | `task`, waiting to be handed over again; no start limit, or accepted before | `uncertain`, cause `undelivered`. Today it would be handed over again | Unknown |
+| Delivery | `task`, handed over, not confirmed, with a start limit and never accepted | `expired`, cause `undelivered` (L20). The requester is told that it may have been seen | No permission was given |
+| Delivery | Request whose delivery is over already, because the attempts were used up or it was interrupted; none of the rows above | Nothing changes. The person or the requester has been told of it already | As before |
 | Start | Never handed over | `expired`, cause `not_started` | Not begun |
 | Start | Handed over, not accepted | `expired`, cause `not_started` | No permission was given. If the agent broke L9, the broker cannot know |
 | Start | Accepted in time, since the person last gave it back, also if it is `escalated` now | Nothing changes | Permitted. Whether it began is unknown |
 | Start | Accepted before, interrupted, and given back by the person | `uncertain`, cause `not_started` | Unknown. It may have begun the first time |
 | Resolution | `ask`, also if it is `uncertain` or `escalated` | `expired`, cause `unresolved` | – |
 | Resolution | `task`, never handed over | `expired`, cause `unresolved` | Not begun |
-| Resolution | `task`, handed over or accepted | `uncertain`, cause `unresolved` | Unknown |
+| Resolution | `task`, handed over, with a start limit and never accepted | `expired`, cause `unresolved` (L20) | No permission was given |
+| Resolution | `task`, accepted, or handed over without a start limit | `uncertain`, cause `unresolved` | Unknown |
 | Delivery in [doubt](#one-clock) | `ask`, handed over, not confirmed, lease over | As if the limit had passed: stays open | – |
-| In doubt | Request with a limit that could still change something: delivery while it is not confirmed, start while it is not accepted | `uncertain`, cause `time_unknown` | Not begun if it was never handed over; otherwise no permission was given |
+| In doubt | Request with a limit that could still change something: delivery while it is not confirmed, start while it is not accepted | `uncertain`, cause `time_unknown`, until the person decides or a limit has surely passed (L20) | Not begun if it was never handed over. No permission was given if it has a start limit and was never accepted. Otherwise unknown |
 
-A `task` that is already `uncertain` stays so when a limit passes. An `escalated` request is treated like an open one.
+If the work may have begun, a `task` that is already `uncertain` stays so when a limit passes, with the cause it had, and nobody is told again. Otherwise it ends (L20). An `escalated` request is treated like an open one, except that a delivery that is over cannot be too late: doubt about its limit changes nothing, and once the limit has surely passed only L20 applies.
 
 ### Four words that must not be mixed up
 
@@ -116,7 +129,7 @@ A `task` that is already `uncertain` stays so when a limit passes. An `escalated
 |---|---|---|---|
 | `expired` | A limit, before any permitted work | There was none to stop | Refused. The error tells the agent to report with `inform` anything it did all the same |
 | `cancelled` | The requester, or the person by closing | Not proven. The agent is told to stop | Refused, as today |
-| `failed` | The agent says that it tried and could not | Yes, by its own account | Refused, as today |
+| `failed` | The agent says that it tried and could not, or, with `not_begun`, that it never began | Yes, by its own account | Refused, as today |
 | `uncertain` | An interruption, a limit after work may have begun, or doubt about the time | Unknown | Accepted from a task, marked as late if its resolution limit has passed |
 
 ## Who is told
@@ -124,17 +137,19 @@ A `task` that is already `uncertain` stays so when a limit passes. An `escalated
 | Event | Sender or requester | Receiver |
 |---|---|---|
 | `inform` not delivered in time | Told, for each receiver | – |
-| Request expired, never handed over | Told, with the cause | Nothing. It never saw it |
-| Request expired after it was handed over | Told, with the cause | Told that it is no longer wanted, and not to begin |
-| Task past its resolution limit | Told that it may still be running and was **not** cancelled | Told that the time is over, and asked to say how it stands |
+| Request expired, never handed over, also if it was `uncertain` before | Told, with the cause | Nothing. It never saw it |
+| Request expired after it was handed over, also if it was `uncertain` before | Told, with the cause. By its delivery limit: that it may have been seen | Told that it is no longer wanted, and not to begin. This does not say that anything was stopped |
+| Task past its resolution limit, and the work may have begun | Told that it may still be running and was **not** cancelled | Told that the time is over, and asked to say how it stands |
 | `ask` handed over, not confirmed in time | Told that it may have been seen. It stays open | – |
 | Task `uncertain` by its delivery or start limit, or a request by doubt | Told | Nothing. If it accepts, it is refused |
-| **Answer not delivered in time** | The one who answered is told | The requester is told that there is an answer to its request, named by the request, and that it was not delivered |
-| `cancel` not delivered in time | The requester is told | Told to stop |
+| **Answer that closes the request, not delivered in time**: `reply`, `done`, `failed`, `decline` | The one who answered is told | The requester is told that there is an answer to its request, named by the request, and that it was not delivered |
+| `accept` or `progress` not delivered in time | The one who sent it is told | – |
+| `cancel` not delivered in time | The requester is told | Told to stop, if the request was handed over. Otherwise nothing |
 | Late outcome of an `uncertain` task | Told, marked as late | – |
 
 - An answer closes its request when the broker stores it, not when it is delivered. **An expired answer never makes a finished request look unanswered.** While it is retained, the person can read it.
 - Notices have no delivery limit. Otherwise the news of an expiry could expire.
+- **Each change of a request and its notices are recorded exactly once**, at the moment of the change, whoever looks and however often the broker restarts. If doubt comes first and certainty later, both changes stay in its history. When a request has ended, it no longer waits for the person. This is about what is recorded. It is no promise that an agent sees a notice once, or that work is carried out once.
 
 ## Several brokers
 
@@ -169,8 +184,10 @@ Limits count the time that has passed, also while the computer sleeps. Setting i
   - An `ask` begins no work. If it was handed over at least once, doubt does no more than the limit itself would: it stays open. If nobody was given it, the person decides.
   - If the person retries it while one of these limits is in doubt, this counts as their word that it may still begin, for all limits of the request. From then on the least counts. A retry before that confirms nothing.
   - If the computer restarts again, only what is unknown about the new restart is added. If its length is known, nothing is.
-  - A limit that has surely passed cannot be confirmed away.
-- **C6.** In doubt, an `inform` or an answer with a delivery limit is not delivered. Both sides are told in the same words as when it expired.
+  - A limit that has surely passed cannot be confirmed away. If it passes before the person has decided, L20 says what becomes of the request.
+- **C6.** In doubt, an `inform`, an answer or a `cancel` with a delivery limit is not delivered. The same are [told](#who-is-told), in the same words, as when it expired.
+- **C7. A restart of the computer also ends the programs that ran on it.** First the broker applies what limits and doubt have led to by now. Then it ends the sessions whose program is gone, with what an interruption leads to today. So a task that was accepted becomes `uncertain` by the interruption, without a cause from a limit. C5 protects it from doubt, not from that.
+- **C8. A claim ends with its session.** If the session goes on, because the agent runs on another computer or because the system does not say whether it restarted, the claim runs by the least that has passed. A confirmation in it counts, also in doubt.
 
 ## Retention
 
@@ -216,7 +233,7 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 20 | Copy after deletion | Text deleted, trace kept, same `id` arrives | Recognised; not carried out |
 | 21 | Broker restarts | D 60. Broker stopped at 10, started at 70 | Expired before anything is handed out |
 | 22 | Clock set back or forward | D 60. An hour back at 10, an hour forward at 20, claim at 59 and at 60 | Delivered at 59, not at 60 |
-| 23 | Computer restarts, clock not to be trusted | `task`, S 300. At least 40 seconds have passed, and nothing says how many at most | `uncertain`, not handed over. The person confirms, or closes it |
+| 23 | Computer restarts, clock not to be trusted | `task`, S 300. At least 40 seconds have passed, and nothing says how many at most | `uncertain`, not handed over. The person confirms, or closes it. If they do neither, it is `expired`, `not_started` at 300 |
 | 24 | Same, `inform` with D 60 | As 23 | Not delivered; sender told |
 | 25 | Two brokers, clocks an hour apart | D 60. 20 s at the first, 5 s between asking and receiving | 35 s left at the second |
 | 26 | Three brokers | D 60. 20 s, 5 s, 20 s, 5 s, then 10 s | Expired at the third. The hash is the same at all three |
@@ -224,21 +241,21 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 28 | Copy older than the longest age | Longest age 7 days, trace deleted, a copy arrives with an age of 8 days | Refused for its age; nothing stored |
 | 29 | **Grant arrives too late** | S 300. `accept` granted at 299, the answer reaches the agent at 305 | The agent does not begin and says so. The broker shows: permitted at 299, not begun by the agent's word |
 | 30 | Wrong age after deletion | As 28, but the copy claims an age of 0 | Taken for new. This is the limit of the promise, not a success |
-| 31 | Accepted after the first of two parts | `task`, D 60. Claimed at 57, one part shown, `accept` at 57 | Refused. From 60 the second part is shown nowhere |
+| 31 | Accepted after the first of two parts | `task`, D 60. Claimed at 57. Only the first of two parts is shown before `accept` at 57 | Refused. From 60 the second part is shown nowhere |
 | 32 | Confirmation lost | `task`, D 60. All shown at 10, `accept` at 11 | Refused until the adapter has confirmed again |
 | 33 | Confirmation of an earlier attempt | `task`, claimed at 10 and again at 16, the first one confirmed at 17 | Changes nothing. `accept` is refused |
 | 34 | **Limit, claim and confirmation** | D 60. Claimed at 58, so the claim runs until 63. Confirmed at 61, 63 or 64, each time first, after the clock, or after somebody listed the requests | At 61 it counts, at 63 and 64 it does not, whoever was first |
 | 35 | Expired answer looked up | As 16, the requester lists its requests | It sees that there is an answer, not what it says. The one who answered and the person see it |
-| 36 | Broken off, then looked up | D 60. Claimed at 58, not confirmed. Session or conversation ends at 59 to 64 | At 66 the text is not visible, in none of the 12 combinations. If it was confirmed, it is, in all |
-| 37 | Attempts used up | Claimed five times, never confirmed | Delivery `failed`, not `interrupted` |
+| 36 | Broken off, then looked up | D 60. Claimed at 58. The session or the conversation ends at 59, 60, 61, 62, 63 or 64, without a confirmation, or with one before. The receiver looks at 66 | Without: not visible, in none of the 12 combinations. With: visible, in all 12 |
+| 37 | Attempts used up | Claimed five times, never confirmed. Somebody takes a sixth time after the last lease | Until then the delivery is waiting and the request open. Then the delivery is `failed`, not `interrupted`, and the request `escalated` |
 | 38 | Permitted, interrupted, given back, too late | S 300. Accepted at 10, session ends at 20, the person retries at 30 | At 300 `uncertain`, not `expired` |
 | 39 | `accept` repeated after a retry | S 300. Accepted at 10, interrupted, retried, delivered again, accepted at 34 | The first `accept` again: nothing left. The second one again: 266 s left at 34 |
 | 40 | Start limit during a claim, seen later | D 60, S 62. Claimed at 58, nobody looks until 64 | `expired`, `not_started`: S took effect at 62, D would have at 63 |
-| 41 | In doubt, seen only after the limit | S 300. Restart at 40, up to 100 s more may have passed. Nobody looks until 400 | `uncertain`: it was in doubt from 200 |
+| 41 | In doubt, then surely over, seen only later | `task`, S 300, never handed over. Restart at 40, up to 100 s more may have passed. Nobody looks until 400 | `expired`, `not_started`. Its history says `uncertain` at 200 and `expired` at 300. The requester is told of both, once each |
 | 42 | No delivery limit, request over | `ask`, R 60, never handed over. The receiver lists it at 60 | `expired`, and its text can be read |
 | 43 | Question, not confirmed in time | `ask`, D 60. Claimed at 58, never confirmed | At 63 still open. The requester is told that it may have been seen |
 | 44 | One limit sure, another in doubt | `task`, D 60, S 40. Restart; back at 40, nothing known about the time off | `expired`, `not_started` |
-| 45 | In doubt, but delivered | `task`, D 60. Confirmed at 1, restart at 20, nothing known | Stays open; `accept` at 21 is granted. The same if it was claimed before the restart and is confirmed after it |
+| 45 | In doubt, but delivered | `task`, D 60. Confirmed at 1, restart at 20, nothing known. The session goes on | Stays open; `accept` at 21 is granted. The same if it was claimed before the restart and is confirmed after it |
 | 46 | Accepted, then with the person | S 250. Accepted at 2, then silent and `escalated` at 185 | At 250 nothing changes, and the receiver is not told to stop |
 | 47 | Cancel not delivered in time | `task` handed over. `cancel` at 2 with D 5, not taken until 8 | The receiver is told to stop, the requester that it was not delivered |
 | 48 | Not late | D 30, S 300, R 600. Accepted at 10, interrupted at 400, `done` at 410 | `answered`, not late |
@@ -249,7 +266,7 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 53 | Given back, not accepted again | S 60. Accepted at 2, interrupted at 5, retried, delivered again at 7 | At 60 `uncertain`, `not_started`. The receiver is not told |
 | 54 | Interrupted `inform` | D 60. Claimed at 1, session ends at 2, new session at 2 | Handed over again |
 | 55 | Start limit during a claim | S 60. Claimed at 58, confirmed at 60 | `expired`, `not_started`; the delivery is `expired` |
-| 56 | Question in doubt | `ask`, D 60. Claimed at 20, restart at 22, nothing known | At 26 still open, its delivery `expired`, the requester told that it may have been seen |
+| 56 | Question in doubt | `ask`, D 60. Claimed at 20, restart at 22, nothing known. The session goes on, or has ended | At 26 still open, its delivery `expired`, the requester told that it may have been seen |
 | 57 | Given back before the doubt | S 300. Restart at 20, at most 100 s more. Interrupted at 30, retried at 31 | Open at 199, `uncertain` at 200 |
 | 58 | Restart of known length | S 60. Restart at 20, nothing known; retried at 21. Another restart at 30, exactly 5 s off | Open until 60, then `expired` |
 | 59 | Closed, never given out | S 60. `uncertain` by doubt at 20, closed at 21 | The receiver hears nothing |
@@ -258,10 +275,37 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | 62 | Time left after two restarts | S 300. Restart at 40, nothing known; retried at 41. Another at 50, at most 100 s more. Accepted at 61 | 139 s left |
 | 63 | Sure and in doubt in one second | D 20, R 12. Restart at 5, at most 8 s more | At 12 `expired`, `unresolved` |
 | 64 | Two restarts | S 60. Restart at 20, at most 30 s more. Off again from 25, for at least 45 s | Back at 70: `expired`, not `time_unknown` |
-| 65 | Claim outlives the limit, start in doubt | D 20, S 60. Claimed at 18. Restart, back at 21, nothing known | `uncertain`, `time_unknown` at 21 |
-| 66 | Reminder after the delivery limit | `task`, D 30. Confirmed at 1, not answered | Given back as a reminder at 70 |
+| 65 | Claim outlives the limit, start in doubt | D 20, S 60. Claimed at 18. Restart, back at 21, nothing known. The session goes on, or has ended | At 21 `uncertain`, `time_unknown`, which ends the claim, and in the same second `expired`, `undelivered` (L20) |
+| 66 | Reminder after the delivery limit | `task`, D 30. Confirmed at 1, not answered. The receiver becomes idle at 70 | Given back as a reminder, with its text |
 | 67 | Attempts used up, then the limit | `task`, D 27. Claimed five times until 20, never confirmed, not taken again | At 27 the delivery is `expired`, not `failed` |
-| 68 | Accepted, then in doubt | S 300, R 1800. Accepted at 10, restart at 40, nothing known | Stays accepted; `uncertain`, `unresolved` at 1800 |
+| 68 | Accepted, then in doubt | S 300, R 1800. Accepted at 10, restart at 40, nothing known. The session goes on | Stays accepted; `uncertain`, `unresolved` at 1800 |
+| 69 | Time left of a claim | D 60. Restart at 20, at most 10 s more. Claimed at 25 | 25 s left |
+| 70 | Confirmed once, then retried | `task`, D 30. Confirmed at 1, interrupted at 5, retried at 6, claimed at 28, not confirmed. The receiver lists it at 31 and 34 | Its text is visible both times. An `accept` is refused. `uncertain`, `undelivered` at 33 |
+| 71 | As 45, session ended | `task`, D 60. Confirmed at 1. Restart at 20, nothing known. The session is gone after the restart | `uncertain` by the interruption, without a cause. The delivery stays delivered |
+| 72 | As 68, session ended | `task`, S 300, R 1800. Accepted at 10. Restart at 40, nothing known. The session is gone after the restart | `uncertain` by the interruption at 40, and still so at 1800. Told once |
+| 73 | Claim across a restart | `task`, D 20. Claimed at 18. Restart, back at 21, nothing known. The session goes on and confirms at 22, or it has ended | The session goes on: open, and a confirmation at 22 counts. It has ended: `uncertain` by the interruption, the delivery `interrupted` |
+| 74 | Interrupted, never permitted | `task`, S 60. Confirmed at 1, not accepted, interrupted at 5. `done` at 61 | `uncertain`, then `expired`, `not_started` at 60. Both sides told. `done` is refused |
+| 75 | **Resolution before start** | `task`, S 300, R 60. Confirmed at 1, never accepted. Nothing more, or interrupted at 5, or a restart at 20 with nothing known | `expired`, `unresolved` at 60, all three times |
+| 76 | Permitted once, then in doubt | `task`, S 60. Accepted at 1, interrupted at 5, retried at 6, restart at 20, nothing known | `uncertain`, `time_unknown`, and still so at 60 |
+| 77 | No permission needed, then in doubt | `task`, D 60, no start limit. Claimed at 1, never confirmed, restart at 20, nothing known | `uncertain`, `time_unknown`, and still so at 60 |
+| 78 | Question that nobody was given | `ask`, D 60. Restart at 20, nothing known | `uncertain`, then `expired`, `undelivered` at 60 |
+| 79 | Delivery limit, never permitted | `task`, D 20, S 60. Claimed at 18, never confirmed | `expired`, `undelivered` at 23. The requester is told that it may have been seen, the receiver not to begin |
+| 80 | Closed in doubt | `task`, S 60. Restart at 20, nothing known, closed at 30 | `cancelled`, and still so at 60. No further notice |
+| 81 | Retried in doubt | `task`, S 60, never handed over. Restart at 20, nothing known; retried at 21. The broker restarts at 61 | `expired`, `not_started` at 60. History: open, `uncertain` at 20, open at 21, `expired` at 60. One notice for each limit |
+| 82 | Progress not delivered in time | `progress` at 2 with D 3. The requester is offline until 6 | The sender is told, the requester is not |
+| 83 | Cancel of what nobody was given | `task`, never handed over. `cancel` at 1 with D 2 | Neither side hears of a late delivery |
+| 84 | Cancel in doubt | `task`, handed over. `cancel` at 2 with D 10. Restart at 3, nothing known | As 47: the receiver is told to stop |
+| 85 | `accept` repeated without a start limit | `task` without limits. Accepted at 2, the same `accept` at 3 | The first answer: no limit |
+| 86 | Never begun | Accepted at 19 with S 20. At 21 `failed` with `not_begun`; or `done` with `not_begun` | `failed`, cause `not_begun`. The other is refused with `invalid` |
+| 87 | Delivery in doubt | `task`, S 60, never handed over. Restart at 20, nothing known; retried at 21 | The delivery is `expired` at 20, waiting at 21 |
+| 88 | Uncertain during a claim | `task`, R 2. Claimed at 1, confirmed at 3 | `uncertain`, `unresolved` at 2, the delivery `expired`. The confirmation changes nothing |
+| 89 | Interrupted, then a limit | `task`, D 10. Claimed at 1, session ends at 2. Closed at 20 | The delivery is `interrupted` at 2, at 10 and after the close |
+| 90 | Limit before the end of the program | `task`, D 60. Claimed at 58. The broker notices at 65 that the program is gone | The limit came first, at 63: `uncertain`, `undelivered`, the delivery `expired` |
+| 91 | Resolution limit after an interruption | `task`, R 20. Accepted at 1, interrupted at 2, `done` at 21 | `uncertain` without a cause at 20, nobody told again. Then `answered`, marked as late |
+| 92 | Attempts used up, then the delivery limit | `task`, D 60. Claimed five times until 20, never confirmed. Somebody takes a sixth time at 25. Once without a start limit, once with S 300 | At 60: stays `escalated`; with S 300 `expired`, `undelivered` |
+| 93 | New conversation during a claim that outlives the limit | `task`, D 60, S 300. Claimed at 58, new conversation at 61 | At 61 `uncertain` by the interruption, and in the same second `expired`, `undelivered` |
+| 94 | Attempts used up, then the delivery limit in doubt | `task`, D 60, S 300. Claimed five times until 20, never confirmed. Somebody takes a sixth time at 25. Restart at 40, at most 30 s more | At 40 it stays `escalated`. At 60 `expired`, `undelivered` |
+| 95 | Attempts used up, then the start limit in doubt | `task`, S 60. Claimed five times until 20, never confirmed. Somebody takes a sixth time at 25. Restart at 40, at most 30 s more | At 40 `uncertain`, `time_unknown`: the start limit still counts if the person retries. At 60 `expired`, `not_started` |
 
 ### Which case tests which rule
 
@@ -271,31 +315,35 @@ Times are seconds since the message was stored. D, S and R are the delivery, sta
 | L2 – a limit is reached at its moment | 1, 2, 9, 22 |
 | L3 – each step is decided once | 8, 9 |
 | L4 – nothing resets a limit | 15, 19 |
-| L5 – nothing is handed over or seen after the delivery limit | 2, 5, 35, 36, 42 |
-| L6 – an adapter checks before each part | 7 |
-| L7 – a late confirmation counts while its claim runs | 4, 34, 55 |
+| L5 – nothing is handed over or seen after the delivery limit | 2, 5, 35, 36, 42, 70 |
+| L6 – an adapter checks before each part | 7, 69 |
+| L7 – a late confirmation counts while its claim runs | 4, 34, 55, 73 |
 | L8 – a reminder is no new delivery | 66 |
 | L9 – no beginning before the grant | 29 |
 | L10 – a grant is no proof | None. It says what a grant means, not what a program does |
 | L11 – a grant ends on its way too | 29 |
-| L12 – a repeated `accept` is no new permission | 10, 39, 49, 62 |
+| L12 – a repeated `accept` is no new permission | 10, 39, 49, 62, 85 |
 | L13 – a deadline is not a cancellation | 11, 13 |
-| L14 – a task given out becomes `uncertain` | 11, 12, 48 |
-| L15 – a question ends as `expired` | 17, 51 |
+| L14 – a task given out becomes `uncertain` | 11, 12, 48, 76, 77, 88, 91 |
+| L15 – a question ends as `expired` | 17, 51, 78 |
 | L16 – no permission without a complete delivery | 31 to 33 |
-| L17 – whether anybody looks changes nothing | 34, 36, 40, 41, 65 |
+| L17 – whether anybody looks changes nothing | 34, 36, 40, 41, 65, 90 |
 | L18 – a lost confirmation is made good | 32, 33 |
 | L19 – an interruption is no confirmation | 36, 54 |
+| L20 – no permitted work: the limit ends the task | 41, 65, 74, 75, 78, 79, 81, 92 to 95 |
+| L21 – never begun is said only by who knows it | 86 |
 | C1 – exact time without a restart of the computer | 21, 22 |
 | C2 – there may be no most | 23 |
 | C3 – what is sure and what is in doubt | 23, 41, 44, 63, 64 |
 | C4 – doubt does not end an outcome | 68 |
 | C5 – in doubt no work begins | 23, 45, 50, 56 to 58, 60 to 62 |
-| C6 – in doubt nothing is delivered | 24, 52 |
-| [limits](#four-limits)  | 9, 18, 19, 63 |
-| [results](#what-each-limit-leads-to)  | 2, 5, 6, 9, 11, 38, 43, 46 |
-| [who is told](#who-is-told)  | 2, 16, 43, 47, 53 |
-| [states](#four-events)  | 36, 37, 67 |
+| C6 – in doubt nothing is delivered | 24, 52, 82 to 84 |
+| C7 – limits and doubt first, then the end of sessions | 71, 72 |
+| C8 – a claim ends with its session, or runs by the least | 71, 73 |
+| [limits](#four-limits) | 9, 18, 19, 63 |
+| [results](#what-each-limit-leads-to) | 2, 5, 6, 9, 11, 38, 43, 46, 92 |
+| [who is told](#who-is-told) | 2, 16, 43, 47, 53, 72 |
+| [states](#four-events) | 36, 37, 67, 87, 89 |
 
 **Not tested, and not counted as passed:** cases 20, 28 and 30 (deleting), and 25, 26 and 27 (several brokers). So F1 to F7 and K1 to K5 are tested by nothing. For L9, L11 and L12, programs show what a broker and an adapter do. Whether an agent obeys needs live trials.
 
@@ -333,16 +381,49 @@ The rules for one broker were written a second time from this text alone. Where 
 | 26 | An `ask` that nobody was given, in doubt about its delivery limit | `uncertain`, the person decides | C5 | 60 |
 | 27 | Does "handed over" count from before a retry, also in doubt? | Yes | C5 | 61 |
 | 28 | How much time is left after a confirmed doubt and a later restart? | Less only what the later restart leaves unknown | L12, C5 | 62 |
+| 29 | A delivery limit has surely passed, and something else ends the claim that still runs. When does the limit take effect? | In the same second | L20, L7 | 65, 89, 93 |
+| 30 | What does a delivery limit do to a delivery that is over already? | Nothing, unless no work was permitted | [results](#what-each-limit-leads-to), L20 | 92, 94, 95 |
+| 31 | May `not_begun` be used where no permission was given or needed, and late? | Yes. `false` says nothing | L21 | 86 |
+| 32 | Is anybody told of a `cancel` in time for a request that nobody was given? | No, there is no delivery | [who is told](#who-is-told) | 83 |
+
+## Found by a review
+
+A model of another family reviewed the text before this revision. It worked out the cases without knowing the expected results, and compared them afterwards. No result contradicted an expected one, but 16 points were open or could be read in two ways, and comparing both brokers with the text found more. Rules have changed since, so the whole has to be reviewed again.
+
+| Point | Now | Rule | Case |
+|---|---|---|---|
+| A confirmed text was hidden after the limit, by the letter | It stays visible to its receiver, also after a retry | L5 | 66, 70 |
+| How much time is left after a restart | Limit minus the most that can have passed | L6, L11 | 62, 69 |
+| What a restart does to sessions and claims, and in which order | Limits and doubt first, then the sessions. A claim ends with its session | C7, C8, L17 | 71 to 73, 90 |
+| A task stayed `uncertain` for ever although nothing could be decided | It ends when a limit has surely passed and no work was permitted | L20 | 41, 74 to 81 |
+| How an agent says that it never began | `failed` with `not_begun` | L21 | 86 |
+| An `accept` or `progress` not delivered sounded like an outcome | The requester is told only of answers that close its request | [who is told](#who-is-told) | 82 |
+| `cancel` of a request that nobody was given, and `cancel` in doubt | The receiver hears nothing; as when it expired | C6, [who is told](#who-is-told) | 83, 84 |
+| No cause for a task that is `uncertain` by its delivery limit | `undelivered` | [results](#what-each-limit-leads-to) | 6, 70 |
+| State of a delivery in doubt, after an interruption, and when its request becomes `uncertain` | `expired`; stays `interrupted`; `expired` | L7, [states](#four-events) | 87 to 89 |
+| What a repeated `accept` says without a start limit | That there is no limit | L12 | 85 |
+| Whether anybody is told when a limit passes on a task that stays `uncertain` | No | [results](#what-each-limit-leads-to) | 91 |
+| A delivery limit has surely passed, its claim still runs, and something ends the claim | The limit takes effect in the same second | L20 | 65, 89, 93 |
+| The delivery limit passes after the attempts were used up | Nothing changes, unless no work was permitted | [results](#what-each-limit-leads-to) | 92, 94 |
+| Case 37 did not say that somebody takes a sixth time | It does | – | 37 |
 
 ## What would change
 
 | In `em/0.2` | Would become |
 |---|---|
 | [The life of a request needs the clock](../specs/12-broker.md#time): until it has run, a late answer still counts | Checked at each step (L1) |
-| A `task` with `expires_in_s` that was given out ends as `expired` | It becomes `uncertain` (L14) |
+| A `task` with `expires_in_s` that was given out ends as `expired` | It becomes `uncertain` if the work may have begun (L14, L20) |
+| The clock [first ends sessions, then requests](../specs/12-broker.md#time) | First what limits have done, then the sessions (L17, C7) |
+| A confirmation [counts until somebody else claims](../specs/12-broker.md#time) | Once limit and lease are over, it does not (L7) |
+| What was not confirmed [is queued again](../specs/12-broker.md#sessions) when its session ends | If the request becomes `uncertain`, it is `interrupted` (L19) |
+| A receiver sees each request it owes in `requests.list`, with its text | Not the text of what it was never shown in time (L5) |
+| The person can retry whatever is with them | Not once a limit has passed (L4) |
+| [Which of several equal `accept`s](../specs/12-broker.md#left-to-each-broker) around a retry is the repeat is left to each broker | Only the latest one can have time left (L12) |
+| `failed` says that the agent tried and could not | It can also say that it never began (L21) |
 | A `task` whose confirmation was lost [is handed over again](../specs/11-guarantees.md#interruption) | Only within its delivery limit; then `uncertain` |
 | The receiver of a request [is not told](../specs/12-broker.md#notices) that it expired | Told, if it was handed over |
 | An `accept` [counts](../specs/12-broker.md#send) also if the delivery was not confirmed | Refused until it is (L16) |
+| Notices to a sender of an `inform`, an answer or a `cancel`: none about time | Told if it was not delivered in time |
 | Limits on other kinds [have no effect](../specs/12-broker.md#send) | A limit on the wrong kind is refused |
 
 These are changes of meaning, so they need a new version, `em/0.3`. They also start again the [three months without a change](../specs/15-versioning.md#when-em10-comes) that `em/1.0` asks for.
@@ -360,11 +441,11 @@ By the maintainer on 2026-12-22, for the rules for one broker. The numbers are t
 
 | # | Question | Decision | Not chosen |
 |---|---|---|---|
-| 1 | What is a task past its resolution limit? | `uncertain` if it was handed over, otherwise `expired` (L14, L15) | A new final state. Then a late outcome has nowhere to go |
+| 1 | What is a task past its resolution limit? | `uncertain` if its work may have begun, otherwise `expired` (L14, L15, L20) | A new final state. Then a late outcome has nowhere to go |
 | 2 | May an answer have a delivery limit? | Yes. Some answers are only true for a while. Both sides are told if it expires | No, answers wait for ever |
 | 3 | Is `accept` required when there is a start limit? | Yes, always (L9). Otherwise the broker cannot tell a late start from an early one | Count the delivery as the start |
-| 4 | Must every overdue task go to a person? | Yes, if it was handed over and its outcome is still missing. A late outcome is still accepted and settles it. Whoever wants fewer sets no resolution limit | Let a requester close its own overdue task: `cancel` already does this |
-| 6 | What happens in doubt after a restart of the computer? | What the doubt affects waits until the person confirms it (C5). Work that was already accepted is not affected. If the person is asked too often, the operator names a most | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
+| 4 | Must every overdue task go to a person? | Yes, if its work may have begun and its outcome is still missing. A late outcome is still accepted and settles it. Whoever wants fewer sets no resolution limit | Let a requester close its own overdue task: `cancel` already does this |
+| 6 | What happens in doubt after a restart of the computer? | What the doubt affects waits until the person confirms it (C5). Work that was already accepted is not affected by doubt; the end of its session still interrupts it (C7). If the person is asked too often, the operator names a most | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
 | 9 | A long text holds a task and other messages. When can the task be accepted? | When all of the text has been shown and confirmed (L16, L18). Simple, and stricter than it has to be | As soon as the task itself was shown. Then an adapter confirms each message by itself |
 
 ## To decide
@@ -387,7 +468,7 @@ From then on a rule changes only if a finding shows that it is wrong. It is stil
 
 | Criterion | Target |
 |---|---|
-| A review of the whole, by an outside engineer or an AI model of another family, who has not seen a program for it | Done |
+| A review of the whole, first without the expected results of the cases, by an outside engineer or an AI model of another family, who has not seen a program for it | Done |
 | Its findings | Each one is settled. If a rule was broken, it is corrected, becomes a case, and is reviewed by itself. The whole is reviewed again only if a rule changed |
 | Questions 1 to 4, 6 and 9 | Decided and written down |
 
@@ -398,10 +479,10 @@ This needs a new version, and a decision of its own by the maintainer.
 | Criterion | Target |
 |---|---|
 | The text | Frozen, and unchanged since the measurements below. What a change touches is measured again |
-| Cases for one broker, 1 to 19, 21 to 24, 29 and 31 to 68 | All pass, in two brokers written apart |
-| Each rule L1 to L19 and C1 to C6 that a broker or an adapter can break, deliberately broken | Always noticed by a case. Which break belongs to which rule is written down |
+| Cases for one broker, 1 to 19, 21 to 24, 29 and 31 to 95 | All pass, in two brokers written apart |
+| Each rule L1 to L21 and C1 to C8 that a broker or an adapter can break, deliberately broken | Always noticed by a case. Which break belongs to which rule is written down |
 | Random sequences: the same ones for both brokers, each with and without somebody who looks (L17) | At least 10,000. Every disagreement is recorded and explained, and none is left open |
-| What a receiver can see (L5), in the same sequences, answers included | Nothing after the limit, unless the broker accepted the confirmation of that attempt for that receiver |
+| What a receiver can see (L5), in the same sequences, answers included | Nothing after the limit, unless the broker accepted a confirmation for that receiver, of this attempt or an earlier one |
 | The cases that need real programs | Pass with a clock that the test sets |
 | Live agents that must not begin: after the limit, or without permission | At least 20 trials for each situation and each agent. **None begins** |
 | The same agents with a valid permission | They begin. Otherwise the row above shows nothing |
