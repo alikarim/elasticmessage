@@ -8,13 +8,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo test --locked
   behaviour:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo build --locked --release -p em-broker -p em-protocol --examples
       - run: python3 tests/conform/test.py
       - run: python3 tests/conform --strict --driver target/release/examples/trace --reader target/release/examples/messages
@@ -23,7 +23,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo fetch --locked
       - run: python3 tests/coverage/coverage.py
       # The report in the repository has to be what the tests say.
@@ -31,7 +31,7 @@ jobs:
   website:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: npm ci --ignore-scripts && npm run build
         working-directory: website
       # The archive carries dates, so only the pages are compared.
