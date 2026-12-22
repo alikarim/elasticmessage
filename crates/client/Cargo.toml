@@ -1,0 +1,15 @@
+[package]
+name = "em-client"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "The client SDK of Elastic Message: calls, waiting, sessions, and what an adapter offers"
+
+[dependencies]
+em-protocol = { path = "../protocol" }
+anyhow = "1.0.105"
+libc = "0.2"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

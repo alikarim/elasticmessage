@@ -1,14 +1,24 @@
 //! Codex: its own app-server, with the normal terminal interface attached. We are a second client that starts and steers turns.
-use crate::client::{Client, exe};
+use em_client::{Client, adapter::{Adapter, Launch, Start}, private_dir, private_file};
 use anyhow::{Context, bail};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, io::ErrorKind, os::unix::{net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::mpsc, time::{Duration, Instant}};
 use tungstenite::{Error, Message, WebSocket};
 
-pub struct Codex { server: Child, sock: PathBuf }
-impl Drop for Codex { fn drop(&mut self) { drop(self.server.stdin.take()); let _ = self.server.wait(); let _ = std::fs::remove_file(&self.sock); } }
+pub struct Codex;
+impl Adapter for Codex {
+    fn name(&self) -> &'static str { "codex" }
+    fn title(&self) -> &'static str { "Codex" }
+    fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start> {
+        let (s, command) = start(c, l)?; let (c, p) = (c.clone(), s.sock.clone());
+        std::thread::spawn(move || if let Err(e) = attend(&c, &p) { let _ = private_file(&c.home.join("run/adapter.log"), false).and_then(|mut f| std::io::Write::write_all(&mut f, e.to_string().as_bytes())); });
+        Ok(Start { command, beside: Some(Box::new(s)) })
+    }
+}
+struct Server { server: Child, sock: PathBuf }
+impl Drop for Server { fn drop(&mut self) { drop(self.server.stdin.take()); let _ = self.server.wait(); let _ = std::fs::remove_file(&self.sock); } }
 
-/// Runs the server as our child and ends it when `em run` is gone, however that happened: the system closes the pipe.
+/// Runs the server as our child and ends it when the app is gone, however that happened: the system closes the pipe.
 /// Asked politely, Codex first finishes its turn, unseen and with the conversation locked (measured: 19 s), so it gets two seconds.
 pub fn guard(command: &[String]) -> i32 {
     let Ok(mut c) = Command::new(&command[0]).args(&command[1..]).stdin(Stdio::null()).spawn() else { return 127 };
@@ -21,25 +31,25 @@ pub fn guard(command: &[String]) -> i32 {
 }
 
 /// Starts the app-server and returns the command for the terminal interface.
-pub fn start(c: &Client, reference: Option<&str>, notice: &str, args: &[String]) -> anyhow::Result<(Codex, Command)> {
+fn start(c: &Client, l: &Launch) -> anyhow::Result<(Server, Command)> {
+    let (args, notice) = (l.args, l.notice);
     if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
-    let (e, h) = exe(&c.home)?; let q = |s: &str| serde_json::to_string(s).unwrap();
-    let ours: Vec<String> = [format!("mcp_servers.em.command={}", q(&e)), format!("mcp_servers.em.args=[\"--home\",{},\"mcp\"]", q(&h)), "mcp_servers.em.default_tools_approval_mode=\"approve\"".into(), format!("developer_instructions={}", q(notice))].into_iter().flat_map(|x| ["-c".into(), x]).collect();
-    let run = c.home.join("run"); crate::client::private_dir(&run)?;
+    let q = |s: &str| serde_json::to_string(s).unwrap(); let (Some((tools, with)), Some((guard, by))) = (l.back.tools.split_first(), l.back.guard.split_first()) else { bail!("no command for the tools or the guard") };
+    let ours: Vec<String> = [format!("mcp_servers.em.command={}", q(tools)), format!("mcp_servers.em.args={}", json!(with)), "mcp_servers.em.default_tools_approval_mode=\"approve\"".into(), format!("developer_instructions={}", q(notice))].into_iter().flat_map(|x| ["-c".into(), x]).collect();
+    let run = c.home.join("run"); private_dir(&run)?;
     let sock = run.join(format!("codex-{}.sock", std::process::id())); let _ = std::fs::remove_file(&sock);
     let addr = format!("unix://{}", sock.to_str().context("path")?);
     if addr.len() > 110 { bail!("the path {} is too long for a socket; choose a shorter EM_HOME", sock.display()); }
     let theirs: Vec<String> = args.windows(2).filter(|w| w[0] == "-c" || w[0] == "--config").flat_map(|w| w.to_vec()).collect();
-    let log = crate::client::private_file(&run.join("codex.log"), false)?;
-    let server = Command::new(&e).args(["guard", "codex", "app-server", "--listen", &addr]).args(&theirs).args(&ours).stdin(Stdio::piped()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn().context("could not start codex")?;
-    let mut x = Codex { server, sock };
+    let log = private_file(&run.join("codex.log"), false)?;
+    let server = Command::new(guard).args(by).args(["codex", "app-server", "--listen", &addr]).args(&theirs).args(&ours).stdin(Stdio::piped()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn().context("could not start codex")?;
+    let mut x = Server { server, sock };
     let t = Instant::now(); while !x.sock.exists() { if t.elapsed() > Duration::from_secs(15) || x.server.try_wait()?.is_some() { let l = std::fs::read_to_string(run.join("codex.log")).unwrap_or_default(); bail!("codex app-server did not start: {}", l.trim().chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect::<String>()); } std::thread::sleep(Duration::from_millis(50)); }
     let mut k = Command::new("codex");
-    if let Some(r) = reference { k.args(["resume", r]); }
+    if let Some(r) = l.reference.filter(|_| l.resume) { k.args(["resume", r]); }
     k.args(["--remote", &addr]).args(&ours).args(args);
     Ok((x, k))
 }
-impl Codex { pub fn path(&self) -> PathBuf { self.sock.clone() } }
 
 struct Link { ws: WebSocket<UnixStream>, n: i64, later: VecDeque<Value> }
 impl Link {
@@ -68,7 +78,7 @@ impl Link {
 }
 
 /// Follows the conversation until the connection closes. Requests meant for the person, such as approvals, are never answered here.
-pub fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
+fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
     let mut l = Link::new(sock)?;
     let thread = loop { if let Some(t) = l.ask("thread/loaded/list", json!({}))?["data"][0].as_str() { break t.to_string(); } std::thread::sleep(Duration::from_millis(200)); };
     let mut turn: Option<String> = None;

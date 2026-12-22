@@ -1,0 +1,29 @@
+//! What an adapter in this repository offers to an app that starts agents. Not a part of the protocol: an adapter
+//! in another language needs only the protocol.
+use crate::Client;
+use std::{any::Any, process::Command};
+
+/// The commands of the app with which a host, or an adapter, calls back into it.
+pub struct Back {
+    /// Serves the agent's tools.
+    pub tools: Vec<String>,
+    /// Runs one hook; the name of the event follows.
+    pub hook: Vec<String>,
+    /// Runs the command that follows, and ends it when the app is gone.
+    pub guard: Vec<String>,
+}
+pub struct Launch<'a> { pub reference: Option<&'a str>, pub resume: bool, pub notice: &'a str, pub args: &'a [String], pub back: &'a Back }
+/// The program for the person's terminal, and what has to stay alive beside it.
+pub struct Start { pub command: Command, pub beside: Option<Box<dyn Any>> }
+
+pub trait Adapter {
+    /// As it is typed and stored.
+    fn name(&self) -> &'static str;
+    /// As people know it.
+    fn title(&self) -> &'static str;
+    /// The id of a new conversation, if the host lets us choose it.
+    fn new_reference(&self) -> Option<String> { None }
+    fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start>;
+    /// One of the host's hooks ran. The result is the exit code.
+    fn hook(&self, _: &Client, _event: &str) -> i32 { 0 }
+}

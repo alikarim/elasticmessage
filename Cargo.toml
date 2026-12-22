@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/protocol", "crates/em", "crates/interop"]
+members = ["crates/protocol", "crates/broker", "crates/client", "crates/tools", "crates/adapter-claude", "crates/adapter-codex", "crates/em", "crates/interop"]
 
 [workspace.package]
 license = "Apache-2.0"

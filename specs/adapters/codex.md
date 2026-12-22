@@ -1,6 +1,6 @@
 # Codex (checked with 0.178.0)
 
-Code: [codex.rs](../../crates/em/src/codex.rs)
+Code: [adapter-codex](../../crates/adapter-codex/src/lib.rs)
 
 ## How it works
 

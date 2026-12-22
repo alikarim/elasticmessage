@@ -10,8 +10,13 @@ description = "The em command: a client app with the broker and the adapters bui
 
 [dependencies]
 em-broker = { path = "../broker" }
-em-protocol = { path = "../protocol" }
+em-adapter-claude = { path = "../adapter-claude" }
+em-adapter-codex = { path = "../adapter-codex" }
+em-client = { path = "../client" }
+em-tools = { path = "../tools" }
 anyhow = "1.0.105"
 libc = "0.2"
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+[dev-dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

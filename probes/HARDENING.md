@@ -42,7 +42,7 @@ Median / 95th percentile in milliseconds, 10 requests pending:
 
 ## Through the socket
 
-`em` as a process, with real connections (`cargo run --release -p em --example socket`, in a terminal):
+`em` as a process, with real connections (`cargo run --release -p em-client --example socket`, in a terminal):
 
 | Measured | Median | 95th percentile | Longest |
 |---|---|---|---|

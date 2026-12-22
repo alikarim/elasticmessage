@@ -1,6 +1,6 @@
 # Claude Code (checked with 2.1.354)
 
-Code: [claude.rs](../../crates/em/src/claude.rs)
+Code: [adapter-claude](../../crates/adapter-claude/src/lib.rs)
 
 ## How it works
 

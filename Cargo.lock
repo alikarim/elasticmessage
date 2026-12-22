@@ -911,8 +911,31 @@ name = "em"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "em-adapter-claude",
+ "em-adapter-codex",
  "em-broker",
- "em-protocol",
+ "em-client",
+ "em-tools",
+ "libc",
+ "serde_json",
+ "tungstenite 0.30.0",
+]
+
+[[package]]
+name = "em-adapter-claude"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "em-client",
+ "serde_json",
+]
+
+[[package]]
+name = "em-adapter-codex"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "em-client",
  "libc",
  "serde_json",
  "tungstenite 0.30.0",
@@ -927,6 +950,16 @@ dependencies = [
  "libc",
  "rusqlite",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "em-client"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "em-protocol",
+ "libc",
  "serde_json",
 ]
 
@@ -977,6 +1010,16 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "em-tools"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "em-client",
+ "em-protocol",
+ "serde_json",
 ]
 
 [[package]]

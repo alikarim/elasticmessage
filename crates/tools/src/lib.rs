@@ -1,5 +1,5 @@
 //! The agents' side: MCP tools over stdio. The host starts this outside its command sandbox, so no sandbox is opened for us.
-use crate::client::Client;
+use em_client::Client;
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 

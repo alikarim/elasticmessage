@@ -1,0 +1,14 @@
+[package]
+name = "em-adapter-claude"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Connects Claude Code to Elastic Message"
+
+[dependencies]
+em-client = { path = "../client" }
+anyhow = "1.0.105"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

@@ -1,6 +1,6 @@
 //! The way through the socket, as hooks and tools go it: a new connection for each call, the caller found by its process.
 //! It must run in a terminal, because only a person may open a session: script -q /dev/null target/release/examples/socket EM_BINARY
-use em::client::Client;
+use em_client::Client;
 use serde_json::{Value, json};
 use std::{process::Command, time::Instant};
 fn ms(mut v: Vec<f64>) -> String { v.sort_by(f64::total_cmp); format!("{:.2} / {:.2} / {:.2}", v[v.len() / 2], v[v.len() * 95 / 100], v[v.len() - 1]) }
@@ -11,10 +11,10 @@ fn receive(c: &Client) -> String { loop { if c.wait(false).is_none() { std::proc
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.get(1).is_some_and(|x| x == "echo") { // the second agent answers at once
-        let c = Client { home: a[2].clone().into() }; open(&c, "b"); std::fs::write(c.home.join("ready"), "").unwrap();
+        let c = Client { home: a[2].clone().into(), broker: vec![] }; open(&c, "b"); std::fs::write(c.home.join("ready"), "").unwrap();
         loop { let t = receive(&c); let id = t.split("id=\"").nth(1).unwrap().split('"').next().unwrap(); c.call("message.send", json!({"kind": "reply", "reply_to": id, "parts": [{"type": "text", "text": "yes"}]})).unwrap(); c.call("session.state", json!({"state": "idle"})).unwrap(); }
     }
-    let home = std::path::PathBuf::from(format!("/tmp/emsock{}", std::process::id())); std::fs::create_dir_all(&home).unwrap(); let c = Client { home: home.clone() };
+    let home = std::path::PathBuf::from(format!("/tmp/emsock{}", std::process::id())); std::fs::create_dir_all(&home).unwrap(); let c = Client { home: home.clone(), broker: vec![] };
     let mut broker = Command::new(&a[1]).arg("--home").arg(&home).arg("broker").spawn().unwrap(); while c.call("agents.list", json!({})).is_err() { std::thread::sleep(std::time::Duration::from_millis(20)); }
     let mut echo = Command::new(std::env::current_exe().unwrap()).arg("echo").arg(&home).spawn().unwrap(); while !home.join("ready").exists() { std::thread::sleep(std::time::Duration::from_millis(20)); } open(&c, "a");
     println!("median / p95 / longest, in ms");
