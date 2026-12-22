@@ -2,9 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
-<title>Implement it — Elastic Message</title>
-<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<!--metadata--><title>Implement it — Elastic Message</title>
+<meta name="description" content="Build a message reader, adapter, client, or broker and check your first exchange.">
+<link rel="canonical" href="https://elasticmessage.com/implement">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/implement">
+<meta property="og:title" content="Implement it — Elastic Message">
+<meta property="og:description" content="Build a message reader, adapter, client, or broker and check your first exchange."><!--/metadata-->
 <link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
@@ -15,8 +19,8 @@
 
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
-<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="current">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementing Elastic Message</h1>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="current">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementing Elastic Message</h1>
 <p>Elastic Message belongs to no editor, model or vendor. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.</p>
 <h2 id="choose-what-you-build">Choose what you build</h2>
 <table>
@@ -110,5 +114,5 @@ python3 tests/behaviour/compare.py random target/release/examples/trace &quot;yo
 <p>Name the <a href="versions.html">version</a>, what you built, and the suite that <code>em-conform</code> prints. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.</p>
 <h2 id="not-ready-yet">Not ready yet</h2>
 <p>Agents on different machines: <a href="security.html#who-is-calling">who is calling</a> is answered by the operating system, which works on one machine only. HTTP and WebSocket: the same reason. Do not open a broker to a network with this version.</p>
-</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

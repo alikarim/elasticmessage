@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--metadata--><title>Interoperability tests — Elastic Message</title>
+<meta name="description" content="Explore the 16 tested formats and transports and what a matching message hash establishes.">
+<link rel="canonical" href="https://elasticmessage.com/interop">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/interop">
+<meta property="og:title" content="Interoperability tests — Elastic Message">
+<meta property="og:description" content="Explore the 16 tested formats and transports and what a matching message hash establishes."><!--/metadata-->
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="current">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Interoperability tests</h1>
+<p><strong>Question:</strong> does a payload that enters as protocol A leave as protocol B unchanged?</p>
+<pre><code>message ─hash─▶ A ─▶ em ─▶ B ─▶ message ─hash─▶ equal?
+</code></pre>
+<p>A and B always differ. The same protocol on both sides would only show that <code>em</code> did no harm where it was not needed.</p>
+<h2 id="two-kinds-of-protocol">Two kinds of protocol</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Protocols</th>
+<th>What a matching hash shows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Translated</strong> into the protocol&#39;s own fields</td>
+<td>A2A, MCP, ACP, AG-UI, CloudEvents, gRPC</td>
+<td>The mapping is correct in both directions</td>
+</tr>
+<tr>
+<td><strong>Carried</strong>: the body is <code>em</code> JSON</td>
+<td>Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP, Kafka</td>
+<td>The transport does not alter it</td>
+</tr>
+</tbody></table>
+<p>A translator puts what the protocol has a field for into that field, and only the rest into the protocol&#39;s extension slot. Reading fails if the extension repeats a native field.</p>
+<h2 id="what-runs">What runs</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Matrix</td>
+<td>Every message through every ordered pair of different protocols</td>
+</tr>
+<tr>
+<td>Raw HTTP</td>
+<td>A client that knows nothing about <code>em</code> posts bytes; the payload is compared after every other protocol</td>
+</tr>
+<tr>
+<td>Chain</td>
+<td>Each message through all protocols in a row, in 5 shuffled orders</td>
+</tr>
+<tr>
+<td>Official schemas</td>
+<td>A2A, MCP, ACP and CloudEvents frames, against the published schemas in <code>tests/official</code></td>
+</tr>
+<tr>
+<td>Peer without <code>em</code></td>
+<td>What is left when the extension is ignored</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>Bursts in order, repeats, conflicting ids, eight senders, reconnecting, altered webhooks</td>
+</tr>
+</tbody></table>
+<p>Links use real sockets. stdio and ACP run the other end as a separate process. NATS, RabbitMQ and Kafka are the real servers in Docker; the MQTT broker is embedded.</p>
+<h2 id="can-the-test-fail">Can the test fail?</h2>
+<ul>
+<li>Changing or removing any single value must change the hash.</li>
+<li>26 translators that are wrong on purpose must each be exposed by at least one message. Five of them also run over a live link.</li>
+<li>Invalid messages must be refused with the expected code.</li>
+<li>A Node script recomputes the hashes without the Rust code.</li>
+</ul>
+<h2 id="messages">Messages</h2>
+<p>62 are chosen by hand: line endings, NUL, combining characters, joined emoji, right-to-left text, text that imitates SSE, JSON-RPC or our wrapper, the smallest and largest doubles, awkward JSON keys, binary files, paths with reserved characters, every kind, every field set, and content exactly at the limits. The rest are random with a printed seed.</p>
+<h2 id="what-this-does-not-show">What this does not show</h2>
+<ol>
+<li><strong>Agents.</strong> Nothing here wakes Codex or Claude, or makes one reply. See <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">Evaluation</a>.</li>
+<li><strong>Agreement with other implementations.</strong> Both ends of each translation are ours. The official schemas catch a wrong shape, not a wrong meaning. The next step is to use the official A2A, MCP and ACP libraries as the other end.</li>
+<li><strong>Files over carriers.</strong> A2A, MCP and ACP transfer the bytes. The others transfer only the reference, which is enough on one machine but not between two.</li>
+<li><strong>JSON formatting.</strong> JSON is compared by meaning. Spacing, key order and repeated keys are not kept. A sender that signs exact bytes has to send a file.</li>
+<li><strong>Failures in the middle.</strong> Killing a broker or a process during a transfer is not tested.</li>
+</ol>
+<h2 id="not-built">Not built</h2>
+<p>Matrix and XMPP. ANP and SLIM need more study first. IBM&#39;s ACP has merged into A2A. gRPC uses our own service definition, not A2A&#39;s gRPC form.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

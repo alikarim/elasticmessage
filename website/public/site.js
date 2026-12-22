@@ -65,3 +65,37 @@ select('#copy').onclick=async e=>{
  catch{const range=new Range();range.selectNodeContents(select('#json'));getSelection().removeAllRanges();getSelection().addRange(range);btn.textContent='Selected'}
  setTimeout(()=>btn.textContent='Copy',1600);
 };
+
+// Describe test routes locally. No messages leave the browser.
+const source=select('#source'),destination=select('#destination');
+const nativeFormats=new Set();
+for(const [id,title] of [['translated','Native translation'],['carriers','EM JSON carriers']]){
+ const group=document.createElement('optgroup');
+ group.label=title;
+ for(const item of document.querySelectorAll('#'+id+' li')){
+  const name=item.textContent;
+  if(id==='translated')nativeFormats.add(name);
+  group.append(new Option(name,name));
+ }
+ source.append(group);
+ destination.append(group.cloneNode(true));
+}
+function describeRoute(){
+ const a=source.value,b=destination.value;
+ for(const box of [source,destination]){
+  for(const option of box.options)option.disabled=option.value===(box===source?b:a);
+ }
+ const from=nativeFormats.has(a)?'Decode '+a+' fields into an EM message':'Read EM JSON from '+a;
+ const to=nativeFormats.has(b)?'map its fields into '+b:'send EM JSON over '+b;
+ const note=[a,b].includes('A2A')?' A2A refuses local file paths.':'';
+ select('#explanation').textContent=from+', then '+to+'. Compare the original and recovered EM hashes.'+note;
+}
+source.value='MCP';
+destination.value='Kafka';
+source.onchange=destination.onchange=describeRoute;
+select('#swap').onclick=()=>{
+ [source.value,destination.value]=[destination.value,source.value];
+ describeRoute();
+};
+describeRoute();
+select('#route').hidden=false;

@@ -8,6 +8,10 @@ Elastic Message is a protocol first and a program second. Useful contributions, 
 4. **An adapter** for another agent program. Say for each claim whether you [saw it or read it](specs/adapters/README.md#evidence-marks).
 5. Code for our broker.
 
+## Review
+
+Read [how decisions are made](GOVERNANCE.md). Use synthetic examples. Leave credentials, private conversations, customer data, and raw session logs out of issues, pull requests, and test fixtures. Describe any substantial AI assistance and how you checked the result.
+
 ## Rules
 
 - **Protocol before code.** A change of behaviour starts with an issue, then the page, then a vector, then the broker: [how the protocol changes](specs/15-versioning.md#how-the-protocol-changes).

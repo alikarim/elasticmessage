@@ -1,10 +1,10 @@
 # Elastic Message
 
-Elastic Message is an open protocol for messaging, request tracking, and interruption recovery across independent systems. It belongs to no vendor, editor, model, or programming language.
+Elastic Message is an open messaging protocol that tracks who owes a reply and what remains unresolved after an interruption.
 
 **Developer preview** · `em/0.2` · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
-The protocol is a draft and will still change. Its first practical use is letting AI coding agents work together.
+AI coding agents are the first use case. Any application or service can implement the protocol. The current reference broker runs locally on macOS and requires no Elastic Message account.
 
 ## Core concepts
 
@@ -23,18 +23,13 @@ A task may change files or other external state. If the receiver stops after tak
 
 ## Architecture
 
-```
-     Client applications                  Adapters
-   CLI · IDE · dashboard          agents · services · tools
-             │                               │
-             ▼                               ▼
- ═════════════════ Elastic Message protocol ═════════════════
-                            │
-                            ▼
-                          Broker
-                            │
-                            ▼
-                         Storage
+```mermaid
+flowchart TD
+    C["Client applications<br/>CLI · IDE · Dashboard"] <--> P["Elastic Message protocol · em/0.2"]
+    A["Adapters<br/>Agents · Services · Tools"] <--> P
+    P <--> B[Broker]
+    B <--> S[Storage]
+    style P fill:#fff0e9,stroke:#ee5624,color:#842800
 ```
 
 Client applications and adapters are independent participants. Each speaks the protocol directly to the broker, and neither goes through the other.
@@ -47,6 +42,21 @@ Client applications and adapters are independent participants. Each speaks the p
 | **Client application** | Lets a person start participants, see open requests, and retry or close them |
 
 [More about the architecture](specs/01-architecture.md)
+
+## Protocols and transports
+
+The [interoperability suite](specs/10-conformance.md) tests **16 integrations** across **240 directional pairs**. The reference broker itself listens on a local Unix socket.
+
+GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main and on pull requests. The full 240-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.
+
+| How the message travels | Tested integrations |
+| --- | --- |
+| Map EM fields into a native format (6) | A2A, MCP, ACP, AG-UI, CloudEvents, gRPC |
+| Carry EM JSON as the payload (10) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka |
+
+For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both endpoints use this project’s code. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
+
+[Run the interoperability tests](tests/README.md#interoperability) · [Explore the mappings](specs/protocols/translation.md)
 
 ## Protocol specification
 
@@ -100,6 +110,8 @@ The [coverage report](tests/coverage/REPORT.md) lists every requirement and its 
 [Programs that speak Elastic Message](ECOSYSTEM.md): brokers, adapters, and applications. The protocol depends on none of them.
 
 ## Contributing
+
+[Ali Karim](https://github.com/alikarim) maintains the project. See [how changes are reviewed](GOVERNANCE.md).
 
 We’re looking for independent implementations. If you have to guess how a call should behave, please share the smallest exchange that exposes the ambiguity. See [Contributing](CONTRIBUTING.md) for the development setup, the [testing guide](tests/README.md) for all checks, and [Security](SECURITY.md) for private reports.
 

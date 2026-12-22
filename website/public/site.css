@@ -100,6 +100,7 @@ h1{letter-spacing:-.068em;word-spacing:.045em}
 .reader pre{display:block;overflow:auto;white-space:pre}
 .reader table{display:block;overflow:auto;border-collapse:collapse}
 .reader td,.reader th{min-width:110px;overflow-wrap:break-word;line-height:1.5;padding:12px;border:1px solid #ddd;text-align:left;vertical-align:top}
+.coverage-scroll{overflow-x:auto}
 .figures{border-collapse:collapse;width:100%;max-width:640px;margin:36px 0 12px}
 .figures td,.figures th{padding:10px 0 10px 8px;border-bottom:1px solid #e5e5e5;text-align:left;font-size:15px}
 .figures td:not(:first-child),.figures th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
@@ -127,3 +128,56 @@ h1{letter-spacing:-.068em;word-spacing:.045em}
 }
 #scenario{float:right;margin:22px 0 14px;background:white;border:1px solid #ddd;border-radius:9px;padding:10px;color:var(--ink);font:500 14px Inter}
 @media(max-width:600px){#scenario{float:none}#exTitle{margin-top:4px}}
+
+/* Protocol architecture and route explorer */
+nav{gap:clamp(15px,2vw,30px)}
+.architecture,.catalog{display:grid;gap:6%;grid-template-columns:1fr 1fr}
+.architecture{align-items:center;grid-template-columns:4fr 6fr}
+.architecture p+p{margin-top:16px}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:34px 24px;margin:0;padding:28px;border:1px solid var(--rule);border-radius:20px;background:radial-gradient(#ddd 0.8px,transparent 1px) center/14px 14px #fafafa;text-align:center;font-weight:600;letter-spacing:-.03em}
+.layers>*{position:relative;padding:14px 6px;border:1px solid #dbdbdb;background:white;border-radius:11px;box-shadow:0 2px 4px #00000008}
+.layers small{display:block;color:var(--muted);font:400 13px/1.4 Inter;margin-top:5px}
+.layers a,.layer{grid-column:1/-1}
+.layers a{display:flex;align-items:center;justify-content:center;gap:8px;background:#fff1e9;border-color:#ff895c;color:#972d08;padding:10px}
+.layers a:hover{background:#ffe2d3}
+.layer{width:51%;justify-self:center}
+.participant:after,.layer:before{content:"↕";font:21px/34px Inter;position:absolute;left:50%;transform:translateX(-50%);color:#757575}
+.participant:after{top:100%}
+.layer:before{bottom:100%}
+#protocols>p{max-width:780px}
+.catalog{margin:30px 0;gap:4%}
+.catalog article{border-top:1px solid var(--rule)}
+.catalog small{margin-left:6px;vertical-align:middle}
+.catalog ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:18px 0 0}
+.catalog li{padding:7px 10px;border-radius:7px;background:#f5f5f4;font:13px var(--mono)}
+#translated li{color:#a2330a;background:#fff0e7}
+#route{background:#18191c;padding:26px 32px;border-radius:16px;color:white}
+.path,.path div{display:flex;gap:18px;align-items:center;justify-content:center}
+.path div{gap:7px;font-weight:600;white-space:nowrap}
+.path span{color:#ff895c;font-size:22px}
+.path label{font-size:13px;flex:1;display:flex;align-items:center;gap:14px;color:#d8dadf}
+.path select,.path button{background:#2a2b30;border:1px solid #56575c;border-radius:8px;color:white;padding:10px;min-width:0;font:500 15px Inter}
+.path select{flex:1;cursor:pointer}
+.path button{font-size:20px;line-height:1}
+.path button:hover{border-color:#ff895c}
+#explanation{color:#ddd;font-size:14px;border-top:1px solid #414246;margin-top:21px;padding-top:18px}
+@media(max-width:1020px){
+ nav>a[href$="#architecture"]{display:none}
+ .path{gap:10px}.path label{display:grid;gap:5px}
+}
+@media(max-width:850px){
+ nav>a[href$="#examples"]{display:none}
+ .architecture,.catalog{grid-template-columns:1fr;gap:28px}
+ .layers{gap:34px 10px;padding:15px;font-size:14px}
+ .layers small{font-size:12px}.layers a{gap:5px}
+ .path{display:grid;grid-template-columns:1fr auto;gap:10px}
+ .path label{grid-template-columns:40px minmax(0,1fr);grid-column:1;min-width:0}
+ .path button{grid-area:1/2/4/3;transform:rotate(90deg)}
+ .path div{grid-column:1;font-size:14px}
+ .path span{display:none}
+ #route{padding:16px}
+}
+@media(max-width:420px){
+ .layers{padding:12px 9px}.layers a{flex-wrap:wrap}.layers small{font-size:11px}
+ .path label{display:flex;flex-direction:column;align-items:stretch}.path select{font-size:13px}
+}

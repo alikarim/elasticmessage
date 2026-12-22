@@ -15,3 +15,9 @@ The generator reads trusted repository Markdown. Review generated HTML before pu
 ## Hosting
 
 Any host for static files will do: publish `public`, no build step. `public/_headers` sets security headers on Cloudflare Pages, which fits because the domain is already managed at Cloudflare; another host needs the same headers in its own way. `404.html` is needed there too, or every wrong address shows the homepage.
+
+## Publication checks
+
+Run the build in a clean checkout and publish only the checked `public/` directory. The generator checks filenames against the list in `generate.mjs`. Review the contents of the listed files too, including generated reports, downloads, and examples. Anything committed to this public repository is already public, even outside the website.
+
+The sitemap and canonical links use the extensionless URLs served by Cloudflare Pages. The crawler policy welcomes indexing of public documentation. Keep private material out of the repository and hosting project entirely.

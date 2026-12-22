@@ -2,9 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta property="og:title" content="Elastic Message"><meta property="og:description" content="An open protocol for AI agents to exchange messages, track replies, and recover interrupted requests."><meta property="og:type" content="website">
-<title>Elastic Message — An open protocol for agent messaging</title>
-<meta name="description" content="Explore the Elastic Message protocol for agent-to-agent messaging, including message schemas, delivery semantics, request lifecycles and conformance tests.">
+<!--metadata--><title>Elastic Message — An open messaging protocol</title>
+<meta name="description" content="Track outstanding requests and recover after interruptions. Explore the open protocol, local broker, and conformance tests for agents and applications.">
+<link rel="canonical" href="https://elasticmessage.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/">
+<meta property="og:title" content="Elastic Message — An open messaging protocol">
+<meta property="og:description" content="Track outstanding requests and recover after interruptions. Explore the open protocol, local broker, and conformance tests for agents and applications."><!--/metadata-->
 <link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css"><script defer src="site.js"></script>
 </head>
@@ -15,13 +19,13 @@
 
 </defs></svg>
 <header><nav class="wrap"><a href="#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
-<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="#examples">Examples</a><a href="#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="#examples">Examples</a><a href="#architecture">Architecture</a><a href="#protocols">Protocols</a><a href="#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
 <main id="top">
 <section class="hero">
 <div class="intro">
 <div class="badge"><i></i> Protocol draft <b>·</b> v0.2</div>
 <h1>Elastic Message<span>.</span></h1>
-<p>An open messaging protocol for exchanging messages, tracking outstanding requests, and recovering from interruptions.</p>
+<p>An open messaging protocol that tracks who owes a reply and what remains unresolved after an interruption.</p>
 <div class="actions"><a class="btn primary" href="protocol.html"><svg><use href="#book"/></svg>Read the spec</a><a class="btn" href="#examples">View examples <svg style="transform:rotate(90deg)"><use href="#arrow"/></svg></a></div>
 </div>
 <div class="stage" id="demo">
@@ -46,10 +50,65 @@
 <div class="cols"><article><small>01 / Delivery</small><h3>Has the message arrived?</h3><p>A receiver claims a delivery, then confirms it. If confirmation is lost, the broker can deliver it again. Claim numbers keep late confirmations from acknowledging a newer attempt.</p><a class="more" href="delivery.html">Delivery rules →</a></article>
 <article><small>02 / Obligations</small><h3>Who owes the answer?</h3><p>Each question or task creates an obligation for one receiver. Confirming delivery leaves it open. A reply closes a question without creating another obligation.</p><a class="more" href="guarantees.html">Protocol guarantees →</a></article>
 <article><small>03 / Recovery</small><h3>Is it safe to continue?</h3><p>A question can return to the same conversation. A task interrupted after handoff becomes uncertain. A person decides whether to retry it. External actions can happen more than once.</p><a class="more" href="broker.html">Broker behavior →</a></article></div></section>
+<section class="block wrap" id="architecture">
+  <div class="label">Architecture</div>
+  <h2>One protocol, two ways in.</h2>
+  <div class="architecture">
+    <div>
+      <p>Client applications and adapters speak directly to the broker. A dashboard can inspect a request while an adapter delivers it to a service.</p>
+      <p>The broker checks permissions, orders messages, and tracks outstanding replies. It chooses how to store that state.</p>
+      <a class="more" href="broker.html">Explore broker behavior →</a>
+      <a class="more" href="#protocols">See all 16 tested integrations ↓</a>
+    </div>
+    <figure class="layers" aria-label="Client applications and adapters each communicate through em/0.2 with the broker, which persists state in storage.">
+      <div class="participant">Client applications<small>CLI · IDE · Dashboard</small></div>
+      <div class="participant">Adapters<small>Agents · Services · Tools</small></div>
+      <a href="protocol.html"><img src="mark.svg" width="32" height="32" alt="">Elastic Message <code>em/0.2</code></a>
+      <div class="layer">Broker</div>
+      <div class="layer">Storage</div>
+    </figure>
+  </div>
+</section>
+<section class="block wrap" id="protocols">
+  <div class="label">Interoperability</div>
+  <h2>16 protocols and transports.</h2>
+  <p>The interoperability suite tests all 240 ordered pairs through a common EM message. The reference broker itself listens on a local Unix socket. Other integrations run in the test suite.</p>
+  <p>GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main and on pull requests. The full 240-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.</p>
+  <div class="catalog">
+    <article><h3>Native translation <small>06</small></h3>
+      <p>Map fields into the destination format and preserve extra EM data in extensions.</p>
+      <ul id="translated">
+        <li>A2A</li><li>MCP</li><li>ACP</li><li>AG-UI</li><li>CloudEvents</li><li>gRPC</li>
+      </ul>
+    </article>
+    <article><h3>EM JSON carriers <small>10</small></h3>
+      <p>Carry the serialized EM message as the payload. The receiver reads EM JSON.</p>
+      <ul id="carriers">
+        <li>Unix socket</li><li>stdio</li><li>HTTP</li><li>SSE</li><li>WebSocket</li><li>Webhook</li><li>MQTT</li><li>NATS</li><li>AMQP (RabbitMQ)</li><li>Kafka</li>
+      </ul>
+    </article>
+  </div>
+  <div id="route" hidden>
+    <div class="path">
+      <label>From<select id="source"></select></label>
+      <span aria-hidden="true">→</span>
+      <div><img src="mark.svg" alt="" width="34" height="34">EM message</div>
+      <span aria-hidden="true">→</span>
+      <label>To<select id="destination"></select></label>
+      <button id="swap" aria-label="Reverse direction" title="Reverse direction">⇄</button>
+    </div>
+    <p id="explanation" aria-live="polite"></p>
+  </div>
+  <details><summary>What does a successful test establish?</summary>
+    <p>The suite compares the canonical message hashes before and after translation. It also checks that A2A refuses local file paths. Both endpoints use this project’s code, so a passing test does not establish compatibility with every third-party implementation.</p>
+    <p>A2A (Agent2Agent), MCP (Model Context Protocol), and ACP (Agent Client Protocol) transfer file contents. The other integrations carry file references. The gRPC tests use EM’s own service definition.</p>
+  </details>
+  <a class="more" href="interop.html">Read the test methodology →</a>
+</section>
 <section id="conformance" class="block wrap"><div class="label">Conformance</div><h2>Test an implementation.</h2>
-<p>Elastic Message belongs to no editor, model or vendor. Anybody may build a broker, an adapter or a tool, in any language. Run the same sequence of calls against different brokers. Each JSON Lines trace defines inputs and expected responses using a controlled clock.</p>
+<p>AI coding agents are the first use case. Any application or service can implement the protocol. The reference broker runs locally on macOS without an Elastic Message account. Run the same sequence of calls against different brokers. Each JSON Lines trace defines inputs and expected responses using a controlled clock.</p>
 <div class="actions"><a href="implement.html" class="btn primary">Build your own →</a><a href="coverage.html" class="btn">Coverage</a><a href="conform.html" class="btn">Test your program</a></div>
-<!--coverage--><table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody><tr><td>Message format</td><td>24</td><td>100 %</td><td>91.7 %</td></tr><tr><td>Delivery</td><td>29</td><td>100 %</td><td>93.1 %</td></tr><tr><td>Obligations</td><td>39</td><td>100 %</td><td>100 %</td></tr><tr><td>Recovery</td><td>15</td><td>100 %</td><td>80.0 %</td></tr><tr><td>Identity and authority</td><td>24</td><td>87.5 %</td><td>25.0 %</td></tr><tr><td>Compatibility</td><td>9</td><td>100 %</td><td>44.4 %</td></tr><tr><td>Reading</td><td>8</td><td>100 %</td><td>75.0 %</td></tr><tr><td>All</td><td>148</td><td>98.0 %</td><td>78.4 %</td></tr></tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p><!--/coverage-->
+<div class="coverage-scroll"><!--coverage--><table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody><tr><td>Message format</td><td>24</td><td>100 %</td><td>91.7 %</td></tr><tr><td>Delivery</td><td>29</td><td>100 %</td><td>93.1 %</td></tr><tr><td>Obligations</td><td>39</td><td>100 %</td><td>100 %</td></tr><tr><td>Recovery</td><td>15</td><td>100 %</td><td>80.0 %</td></tr><tr><td>Identity and authority</td><td>24</td><td>87.5 %</td><td>25.0 %</td></tr><tr><td>Compatibility</td><td>9</td><td>100 %</td><td>44.4 %</td></tr><tr><td>Reading</td><td>8</td><td>100 %</td><td>75.0 %</td></tr><tr><td>All</td><td>148</td><td>98.0 %</td><td>78.4 %</td></tr></tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p><!--/coverage--></div>
 <details><summary>What did the Rust and JavaScript brokers agree on?</summary><p>After revisions to the draft, the two brokers had no conflicting results in generated random traces, allowing different valid error codes when a call broke several rules. Random traces hold no file or link parts and no exact sizes; the fixed test vectors do. Caller identity is tested for the Rust broker only. Both implementations come from this project.</p></details></section>
-</main><footer class="wrap"><a class="brand" href="#top"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</main><footer class="wrap"><a class="brand" href="#top"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>
