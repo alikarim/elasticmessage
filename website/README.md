@@ -21,3 +21,7 @@ Any host for static files will do: publish `public`, no build step. `public/_hea
 Run the build in a clean checkout and publish only the checked `public/` directory. The generator checks filenames against the list in `generate.mjs`. Review the contents of the listed files too, including generated reports, downloads, and examples. Anything committed to this public repository is already public, even outside the website.
 
 The sitemap and canonical links use the extensionless URLs served by Cloudflare Pages. The crawler policy welcomes indexing of public documentation. Keep private material out of the repository and hosting project entirely.
+
+## Preview image
+
+`public/preview.png` is what a shared link shows. After changing `preview.html`, open it at 1200 × 630 pixels and save a screenshot there. The build does not draw it.
