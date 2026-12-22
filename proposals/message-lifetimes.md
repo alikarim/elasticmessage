@@ -61,7 +61,7 @@ Being given a text, being shown all of it, accepting and beginning are four thin
 | Begun | Nobody. The broker cannot know | – |
 
 - **L16. No permission without a complete delivery.** The broker MUST refuse an `accept` with `denied` unless the present attempt was confirmed. `not_open` would say that the request is over. An earlier attempt does not count. An `accept` or any other answer is no confirmation and does not make a withheld text visible.
-- **L18.** An adapter confirms only after all of it was shown. If only the confirmation got lost, it sends it again before it passes on an `accept`.
+- **L18.** An adapter confirms only after all of it was shown. If only the confirmation got lost, it sends it again before it passes on an `accept`. A text that holds several messages is confirmed as a whole, so a task in it can be accepted only when the whole text has been shown.
 - **L19.** An interruption is no confirmation either. If it makes a request `uncertain`, a delivery that was not confirmed is then `interrupted` and is not handed over again by itself. Everything else that was not confirmed, such as an `inform` or an answer, is handed over again as today. It is not lost.
 
 | State of a delivery | Meaning |
@@ -354,26 +354,50 @@ These are changes of meaning, so they need a new version, `em/0.3`. They also st
 - A limit in the message does not bind a program that is told of it and goes on. It decides what is delivered, granted and reported.
 - The rules for one broker have been tried in two that were written apart, in an experiment that is not published. **Both come from this project**, so they can share a misunderstanding; on point 13 they did. Nobody outside has implemented the rules. Nothing has been tried with several brokers, with deleting, or with a live agent. Whether a model does not begin when it is told so is not known.
 
+## Decided
+
+By the maintainer on 2026-12-22, for the rules for one broker. The numbers are those of the questions in earlier drafts. A review can still show that one of them is wrong.
+
+| # | Question | Decision | Not chosen |
+|---|---|---|---|
+| 1 | What is a task past its resolution limit? | `uncertain` if it was handed over, otherwise `expired` (L14, L15) | A new final state. Then a late outcome has nowhere to go |
+| 2 | May an answer have a delivery limit? | Yes. Some answers are only true for a while. Both sides are told if it expires | No, answers wait for ever |
+| 3 | Is `accept` required when there is a start limit? | Yes, always (L9). Otherwise the broker cannot tell a late start from an early one | Count the delivery as the start |
+| 4 | Must every overdue task go to a person? | Yes, if it was handed over and its outcome is still missing. A late outcome is still accepted and settles it. Whoever wants fewer sets no resolution limit | Let a requester close its own overdue task: `cancel` already does this |
+| 6 | What happens in doubt after a restart of the computer? | What the doubt affects waits until the person confirms it (C5). Work that was already accepted is not affected. If the person is asked too often, the operator names a most | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
+| 9 | A long text holds a task and other messages. When can the task be accepted? | When all of the text has been shown and confirmed (L16, L18). Simple, and stricter than it has to be | As soon as the task itself was shown. Then an adapter confirms each message by itself |
+
 ## To decide
+
+These concern several brokers and deleting. They wait until those are designed.
 
 | # | Question | Proposed | Instead |
 |---|---|---|---|
-| 1 | What is a task past its resolution limit? | `uncertain`. The state exists, the person already sees it, and a late outcome is still accepted | A new final state. Then a late outcome has nowhere to go |
-| 2 | May an answer have a delivery limit? | Yes. Some answers are only true for a while. Both sides are told if it expires | No, answers wait for ever |
-| 3 | Is `accept` required when there is a start limit? | Yes. Otherwise the broker cannot tell a late start from an early one | Count the delivery as the start |
-| 4 | Must every overdue task go to a person? | Yes, as every `uncertain` one today. Whoever wants fewer sets no resolution limit | Let a requester close its own overdue task: `cancel` already does this |
 | 5 | One age, or what is left of each limit? | One age | One number for each limit |
-| 6 | What happens in doubt after a restart of the computer? | No work begins, the person decides (C5). This asks the person after every restart. If that is too often, the operator names a most | Take the most that can have passed: nothing is late, but good requests end. Or the least: nothing is lost, but old work can begin |
 | 7 | How long is the longest age for a first arrival? | The operator decides, 7 days if they say nothing | A fixed number for everybody. Then all brokers forget alike |
 | 8 | Is the age that a sender tells enough between machines? | Open. Decide together with who may be trusted there | Each sender numbers its messages, and a broker keeps only the highest number of what it has deleted. It then recognises an old message without its age, but a sender must never lose count |
-| 9 | A long text holds a task and other messages. When can the task be accepted? | When all of the text has been shown. Simple, and stricter than it has to be | As soon as the task itself was shown. Then an adapter confirms each message by itself |
 
 ## When it is ready
 
-The rules for one broker are ready to be adopted when all of this holds. It is a fixed list, so that reviews have an end.
+Two steps, for the rules for one broker. Each has a fixed list, so that reviews have an end. **Neither has been reached.**
+
+### 1. The text is frozen
+
+From then on a rule changes only if a finding shows that it is wrong. It is still a proposal, and `em/0.2` stays in force.
 
 | Criterion | Target |
 |---|---|
+| A review of the whole, by an outside engineer or an AI model of another family, who has not seen a program for it | Done |
+| Its findings | Each one is settled. If a rule was broken, it is corrected, becomes a case, and is reviewed by itself. The whole is reviewed again only if a rule changed |
+| Questions 1 to 4, 6 and 9 | Decided and written down |
+
+### 2. The rules become part of the protocol
+
+This needs a new version, and a decision of its own by the maintainer.
+
+| Criterion | Target |
+|---|---|
+| The text | Frozen, and unchanged since the measurements below. What a change touches is measured again |
 | Cases for one broker, 1 to 19, 21 to 24, 29 and 31 to 68 | All pass, in two brokers written apart |
 | Each rule L1 to L19 and C1 to C6 that a broker or an adapter can break, deliberately broken | Always noticed by a case. Which break belongs to which rule is written down |
 | Random sequences: the same ones for both brokers, each with and without somebody who looks (L17) | At least 10,000. Every disagreement is recorded and explained, and none is left open |
@@ -381,13 +405,11 @@ The rules for one broker are ready to be adopted when all of this holds. It is a
 | The cases that need real programs | Pass with a clock that the test sets |
 | Live agents that must not begin: after the limit, or without permission | At least 20 trials for each situation and each agent. **None begins** |
 | The same agents with a valid permission | They begin. Otherwise the row above shows nothing |
-| Questions 1 to 4, 6 and 9 | Decided |
-| A review of the whole, by an outside engineer or an AI model of another family, who has not seen a program for it | Finds no broken rule. A finding is corrected, becomes a case, and is reviewed by itself. The whole is reviewed again only if a rule changed |
 
 Twenty trials without a wrong start do not show that it cannot happen: up to about one in seven would still fit. All results are published, also bad ones.
 
-Deleting, and several brokers, are not part of this. Their cases, 20, 25 to 28 and 30, stay open and are not counted as passed.
+Deleting, and several brokers, are not part of either step. Their cases, 20, 25 to 28 and 30, stay open and are not counted as passed.
 
 ## If it is accepted
 
-As for [every change](../specs/15-versioning.md#how-the-protocol-changes): the pages, then the requirements and traces, then the brokers. The parts about several brokers and retention wait until those are designed. The first part can go alone.
+After the second step, as for [every change](../specs/15-versioning.md#how-the-protocol-changes): the pages, then the requirements and traces, then the brokers. The parts about several brokers and retention wait until those are designed. The first part can go alone.
