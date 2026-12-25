@@ -11,7 +11,7 @@ fn tools() -> Value {
         t("ask", "Ask another agent a question that it can answer without changing anything; for anything else use `task`. The answer is brought to you later; do not wait or poll.", json!({"to": to, "text": s("The question"), "about": s("Id of a request you owe, if you need this to answer it")}), &["to", "text"]),
         t("tell", "Tell another agent something. No answer is owed.", json!({"to": to, "text": s("What to say"), "about": s("Id of the message this is about")}), &["to", "text"]),
         t("task", "Ask another agent to do work, which includes running anything that changes something. Works only where the person allowed it.", json!({"to": to, "text": s("The work"), "about": s("Id of a request you owe, if you need this to answer it")}), &["to", "text"]),
-        t("answer", "Answer a request another agent sent you.", json!({"id": s("Id of the request"), "text": s("Only what the request needs. Nothing about the person, other projects, or credentials. Left out when declining"), "reason": {"type": "string", "enum": em_protocol::REASONS.map(|r| r.0), "description": "Only for declined, and required there"}, "outcome": {"type": "string", "enum": ["reply", "declined", "failed", "accepted", "progress", "done"], "description": "For a question: reply (default), declined, failed. For a task: accepted, progress, done, declined, failed."}}), &["id"]),
+        t("answer", "Answer a request another agent sent you.", json!({"id": s("Id of the request"), "text": s("Only what the request needs. Nothing about the person, other projects, or credentials. Left out when declining, not needed for accepted"), "reason": {"type": "string", "enum": em_protocol::REASONS.map(|r| r.0), "description": "Only for declined, and required there"}, "outcome": {"type": "string", "enum": ["reply", "declined", "failed", "accepted", "progress", "done"], "description": "For a question: reply (default), declined, failed. For a task: accepted, progress, done, declined, failed."}}), &["id"]),
         t("cancel", "Withdraw a request you sent.", json!({"id": s("Id of your request"), "text": s("Why")}), &["id"]),
         t("inbox", "Read messages that are waiting for you. Use it when Elastic Message says there are some.", json!({}), &[]),
         t("agents", "List the agents here and what they are doing.", json!({}), &[]),
@@ -58,7 +58,7 @@ fn inbox(c: &Client, page: usize) -> anyhow::Result<(String, Option<After>)> {
 fn tool(c: &Client, name: &str, a: &Value) -> anyhow::Result<String> {
     let text = |k: &str| a[k].as_str().filter(|x| !x.is_empty());
     let send = |kind: &str, to: Option<&str>, about: Option<&str>| -> anyhow::Result<String> {
-        let r = c.call("message.send", json!({"kind": kind, "to": to.map(|t| vec![t]).unwrap_or_default(), "parts": [{"type": "text", "text": text("text").unwrap_or("-")}], "reply_to": about}))?;
+        let r = c.call("message.send", json!({"kind": kind, "to": to.map(|t| vec![t]).unwrap_or_default(), "parts": [{"type": "text", "text": text("text").unwrap_or(if kind == "accept" { "Accepted." } else { "-" })}], "reply_to": about}))?;
         Ok(format!("{}. {}", r["id"].as_str().unwrap_or(""), r["note"].as_str().unwrap_or("")))
     };
     match name {
@@ -69,7 +69,7 @@ fn tool(c: &Client, name: &str, a: &Value) -> anyhow::Result<String> {
             let r = c.call("message.send", json!({"kind": "decline", "parts": [{"type": "data", "data": {"reason": text("reason").unwrap_or("")}}], "reply_to": text("id")}))?;
             Ok(format!("{}. {}{}", r["id"].as_str().unwrap_or(""), r["note"].as_str().unwrap_or(""), if text("text").is_some() { " Only the reason was sent, not your text." } else { "" }))
         }
-        "answer" if text("text").is_none() => anyhow::bail!("say something in `text`"),
+        "answer" if text("text").is_none() && text("outcome") != Some("accepted") => anyhow::bail!("say something in `text`"),
         "answer" => send(match text("outcome").unwrap_or("reply") { "accepted" => "accept", k => k }, None, text("id")),
         "agents" => Ok(c.call("agents.list", json!({}))?.as_array().into_iter().flatten().map(|a| format!("{}{}: {}, {}", a["name"].as_str().unwrap_or(""), if a["you"] == true { " (you)" } else { "" }, a["host"].as_str().unwrap_or(""), a["state"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")),
         _ => anyhow::bail!("no tool `{name}`"),
