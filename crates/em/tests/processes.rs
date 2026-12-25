@@ -4,6 +4,12 @@ use serde_json::{Value, json};
 use std::{io::{BufRead, BufReader, Write}, path::PathBuf, process::{Command, Stdio}, time::Duration};
 use world::*;
 
+#[test] fn accepting_a_task_needs_no_text() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &["--tasks-from", "a"]); let q = id(&w.tool("a", "task", json!({"to": "b", "text": "Fix the parser"}))); w.hook("b", "stop");
+    let t = w.tool("b", "answer", json!({"id": q, "outcome": "accepted"})); assert!(t.contains("Sent to a"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
+    let t = w.tool("b", "answer", json!({"id": q, "outcome": "done"})); assert!(t.contains("say something"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
+    w.tool("b", "answer", json!({"id": q, "outcome": "done", "text": "Fixed"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
+}
 #[test] fn a_question_travels_through_hooks_and_tools_and_survives_a_killed_broker() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); assert!(q.starts_with("msg_"), "{q}");
