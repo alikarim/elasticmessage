@@ -8,7 +8,7 @@
 | **[docs]** | Stated in the vendor's documentation |
 | **[untested]** | Inferred, or the sources disagree |
 
-Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.md)). Everything about the other hosts is from documents.
+Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.md)), Antigravity (`agy`) and Pi ([results](https://github.com/alikarim/elasticmessage/pull/8)). Everything about the other hosts is from documents.
 
 | Host | Working | End of turn | Idle | State |
 |---|---|---|---|---|
