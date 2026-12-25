@@ -5,6 +5,7 @@ import {resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const docs=[
+ ['status','Implementation status','STATUS.md','See what is specified, built, tested, and still missing in the Elastic Message developer preview.'],
  ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
  ['protocol','Message format','specs/02-protocol.md','Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.'],
  ['delivery','Delivery & obligations','specs/03-delivery-and-obligations.md','Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.'],
@@ -56,6 +57,13 @@ ${pages.map(page=>'  <url><loc>'+origin+'/'+page+'</loc></url>').join('\n')}
 const coverage=JSON.parse(readFileSync('../tests/coverage/report.json','utf8'));
 const rows=Object.entries(coverage.summary).map(([area,v])=>[area,v.requirements-v.later,v.verified,v.portable]);
 rows.push(['All',...[1,2,3].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
+// The status page is written by hand. Its figures have to be those of the last measurement.
+{
+ const status=readFileSync('../STATUS.md','utf8'), [,n,ok,any]=rows.at(-1), id=rows.find(r=>r[0]==='Identity and authority'), later=Object.values(coverage.summary).reduce((s,v)=>s+v.later,0);
+ for(const said of [`| Reference | ${ok} of ${n} |`,`| Portable | ${any} of ${n} |`,`| ${ok} of ${n} requirements are verified |`,`| ${any} of ${n} requirements |`,`**${ok} of ${n} requirements are verified.`,`has ${id[2]} of ${id[1]} for the reference and ${id[3]} of ${id[1]} portable`,`Another ${later} requirements`]) if(!status.includes(said)) throw Error('STATUS.md does not say: '+said);
+ const open=['behavioural','reviewed','failing','tested','untested'].map(k=>Object.values(coverage.summary).reduce((s,v)=>s+v[k],0));
+ if(open.join()!=='2,1,0,0,0') throw Error('STATUS.md describes other open requirements than '+open);
+}
 const pct=(k,n)=>(100*k/n).toFixed(1).replace('100.0','100')+' %';
 const table='<table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody>'+rows.map(([area,n,ok,any])=>`<tr><td>${area}</td><td>${n}</td><td>${pct(ok,n)}</td><td>${pct(any,n)}</td></tr>`).join('')+'</tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p>';
 const homeMetadata=metadata('','Elastic Message — An open messaging protocol','Track outstanding requests and recover after interruptions. Explore the open protocol, local broker, and conformance tests for agents and applications.');
