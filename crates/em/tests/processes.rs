@@ -262,6 +262,11 @@ impl World {
     let mut w = World::new(); w.start("a", &[]); w.launch("agy", "b", &[]);
     let args = std::fs::read_to_string(w.file("b.args")).unwrap();
     assert!(args.contains("--no-server") && args.contains("--add-dir") && args.contains("mcp(em_em/*)"), "{args}");
+    // The host runs no hook before its first turn, so a new session is given one that starts the waiter; a person's own prompt is one.
+    assert!(args.contains("-i Start the Elastic Message background waiter now") && args.contains(&format!("hook agy wait:{}", w.launcher("b"))), "{args}");
+    assert!(args.contains("BypassSandbox=true"), "{args}");
+    w.launch("agy", "c", &["--", "-i", "Hello"]);
+    let own = std::fs::read_to_string(w.file("c.args")).unwrap(); assert!(own.contains("-i Hello") && !own.contains("background waiter now"), "{own}");
     let plugin = w.file(&format!("h/run/agy-{}/.agents/plugins/em", w.launcher("b")));
     assert!(plugin.join("plugin.json").exists() && plugin.join("hooks.json").exists() && plugin.join("mcp_config.json").exists());
     assert_eq!(std::fs::read_to_string(plugin.join("rules/AGENTS.md")).unwrap(), std::fs::read_to_string(w.file("h/run/b.txt")).unwrap());
@@ -303,6 +308,24 @@ impl World {
     assert!(until(5, || woke.exists()), "agy waiter did not wake");
     let signal = std::fs::read_to_string(&woke).unwrap();
     assert!(signal.contains("Elastic Message") && !signal.contains("SECRET-IDLE-WORDS"), "{signal}");
+
+    // The first turn only starts the waiter: what comes meanwhile is not given to it, but by the waiter right after it.
+    w.launch("agy", "d", &[]); let d = w.launcher("d");
+    w.hook_on("d", "agy", &format!("start:{d}"), main(json!({})));
+    w.tool("a", "tell", json!({"to": "d", "text": "EARLY-WORDS"}));
+    assert_eq!(w.hook_on("d", "agy", &format!("pre-invocation:{d}"), main(json!({"invocationNum": 0}))).trim(), "{}");
+    let early = w.file("agy-early");
+    std::fs::write(w.file("d.do"), format!("({EM} --home {} hook agy wait:{d} > {1}.t; mv {1}.t {1}) &\n", w.home(), early.display())).unwrap();
+    assert!(until(5, || w.file(&format!("h/run/agy-{d}/wait.lock")).exists()), "waiter did not start"); std::thread::sleep(Duration::from_millis(150));
+    assert!(!early.exists());
+    assert_eq!(w.hook_on("d", "agy", &format!("stop:{d}"), main(json!({"terminationReason": "NO_TOOL_CALL"}))).trim(), "{}");
+    assert!(until(5, || early.exists()), "not woken after the first turn");
+    assert!(w.hook_on("d", "agy", &format!("pre-invocation:{d}"), main(json!({"invocationNum": 0}))).contains("EARLY-WORDS"));
+    // A waiter that ends at once and without a message is not asked for again and again.
+    let stop = || w.hook_on("d", "agy", &format!("stop:{d}"), main(json!({"terminationReason": "NO_TOOL_CALL"})));
+    assert!(stop().contains("background waiter now"));
+    w.hook_on("d", "agy", &format!("pre-invocation:{d}"), main(json!({"invocationNum": 0})));
+    assert_eq!(stop().trim(), "{}");
 
     // Ending cleans up the ephemeral plugin directory, and `--resume` passes the saved conversationId.
     unsafe { libc::kill(l, libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone"));
