@@ -1,11 +1,13 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
+use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
 use em_adapter_codex::{Codex, guard};
+use em_adapter_pi::Pi;
 use em_client::{Client, adapter::{Adapter, Back, Launch}, notice, private_dir, private_file, project};
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --resume      continue this agent's last conversation
@@ -15,7 +17,7 @@ em retry ID                  hand an escalated or interrupted request back to th
 em close ID                  close a request; nothing more is owed";
 
 /// The agents that this app can start.
-const ADAPTERS: [&dyn Adapter; 2] = [&Claude, &Codex];
+const ADAPTERS: [&dyn Adapter; 4] = [&Claude, &Codex, &Agy, &Pi];
 fn adapter(name: &str) -> Option<&'static dyn Adapter> { ADAPTERS.into_iter().find(|a| a.name() == name) }
 /// This one executable is also the broker, the hooks, the tools and the guard.
 fn back(home: &Path, host: &str) -> anyhow::Result<Back> {
@@ -43,7 +45,10 @@ fn main() {
 fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let (mine, theirs) = match a.iter().position(|x| x == "--") { Some(i) => (&a[..i], &a[i + 1..]), None => (a, &a[a.len()..]) };
     let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut resume, mut or_new) = (None, vec![], false, false);
-    let Some(adapter) = adapter(host) else { anyhow::bail!("which agent? {}", ADAPTERS.map(|a| format!("em run {}", a.name())).join(", or ")) };
+    let Some(adapter) = adapter(host) else {
+        let choices = ADAPTERS.map(|a| format!("em run {}", a.name()));
+        anyhow::bail!("which agent? {}, or {}", choices[..choices.len() - 1].join(", "), choices[choices.len() - 1]);
+    };
     let mut i = 1; while i < mine.len() { match (mine[i].as_str(), mine.get(i + 1)) {
         ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
         (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --") } i += 1; }

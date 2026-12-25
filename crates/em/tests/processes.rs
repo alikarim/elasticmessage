@@ -233,18 +233,176 @@ impl World {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     fn all(d: &std::path::Path, out: &mut Vec<(PathBuf, u32, i64, i64, Vec<u8>)>) { let mut l: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()).collect(); l.sort(); for p in l { let m = std::fs::symlink_metadata(&p).unwrap(); out.push((p.clone(), m.permissions().mode(), m.mtime(), m.mtime_nsec(), if m.is_file() { std::fs::read(&p).unwrap() } else { vec![] })); if m.is_dir() { all(&p, out); } } }
     let mut w = World::new(); let theirs = [
-        ("person/.claude/settings.json", "{\"permissions\": {\"deny\": [\"Bash\"]}, \"hooks\": {}}\n"), ("person/.claude.json", "{ \"projects\":{} }"), ("person/.claude/.credentials.json", "{}"), ("person/.codex/config.toml", "# mine\napproval_policy = \"on-request\"\n"), ("person/.codex/auth.json", "{}"), ("person/.codex/hooks.json", "{}"), ("person/.zshrc", "\n"),
-        ("proj/.claude/settings.local.json", "{}"), ("proj/.mcp.json", "{\"mcpServers\": {}}"), ("proj/.codex/config.toml", ""), ("proj/CLAUDE.md", "# Rules\n"), ("proj/AGENTS.md", "# Rules\n")];
+        ("person/.claude/settings.json", "{\"permissions\": {\"deny\": [\"Bash\"]}, \"hooks\": {}}\n"), ("person/.claude.json", "{ \"projects\":{} }"), ("person/.claude/.credentials.json", "{}"), ("person/.codex/config.toml", "# mine\napproval_policy = \"on-request\"\n"), ("person/.codex/auth.json", "{}"), ("person/.codex/hooks.json", "{}"), ("person/.gemini/antigravity-cli/settings.json", "{}"), ("person/.gemini/config/hooks.json", "{}"), ("person/.gemini/config/mcp_config.json", "{\"mcpServers\": {}}"), ("person/.pi/agent/settings.json", "{}"), ("person/.pi/agent/mcp.json", "{\"mcpServers\": {}}"), ("person/.zshrc", "\n"),
+        ("proj/.claude/settings.local.json", "{}"), ("proj/.mcp.json", "{\"mcpServers\": {}}"), ("proj/.codex/config.toml", ""), ("proj/.agents/hooks.json", "{}"), ("proj/.pi/mcp.json", "{\"mcpServers\": {}}"), ("proj/CLAUDE.md", "# Rules\n"), ("proj/AGENTS.md", "# Rules\n")];
     for (p, text) in theirs { let p = w.file(p); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, text).unwrap(); }
     let look = |w: &World| { let mut l = vec![]; for d in ["person", "proj"] { all(&w.file(d), &mut l); } l }; let before = look(&w);
-    // A whole life of both: started, asked, answered, killed, continued.
+    // A whole life of all four: started, asked, answered, killed, continued.
     w.start("a", &[]); w.codex("b", Some("completed")); assert!(until(10, || w.agent("b") == "idle"));
+    w.launch("agy", "c", &[]); w.hook_on("c", "agy", "start", json!({"conversationId": "conv-1", "rootConversationId": "conv-1"})); assert_eq!(w.agent("c"), "idle");
+    w.launch("pi", "d", &[]); w.hook_on("d", "pi", "start", json!({"sessionId": "pi-1", "reason": "startup", "idle": true})); assert_eq!(w.agent("d"), "idle");
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "Which port?"}))); assert!(until(5, || w.given("b", "Which port?"))); w.tool("b", "answer", json!({"id": q, "text": "80"})); assert!(w.hook("a", "stop").contains("80"));
-    w.hook("a", "permission"); unsafe { libc::kill(w.launcher("a"), libc::SIGKILL); } assert!(until(5, || w.agent("a") == "gone")); w.start("a", &["--resume"]); unsafe { libc::kill(w.launcher("b"), libc::SIGTERM); } assert!(until(8, || w.agent("b") == "gone"));
+    let q2 = id(&w.tool("c", "ask", json!({"to": "d", "text": "Which host?"})));
+    let taken: Value = serde_json::from_str(&w.hook_on("d", "pi", "take", json!({"point": "idle"}))).unwrap(); assert!(taken["text"].as_str().unwrap().contains("Which host?"));
+    w.hook_on("d", "pi", "confirm", json!({"receipt": taken["receipt"]}));
+    w.tool("d", "answer", json!({"id": q2, "text": "localhost"}));
+    assert!(w.hook_on("c", "agy", "stop", json!({"conversationId": "conv-1", "rootConversationId": "conv-1", "terminationReason": "NO_TOOL_CALL"})).contains("localhost"));
+    w.hook("a", "permission"); unsafe { libc::kill(w.launcher("a"), libc::SIGKILL); } assert!(until(5, || w.agent("a") == "gone")); w.start("a", &["--resume"]);
+    for n in ["b", "c", "d"] { unsafe { libc::kill(w.launcher(n), libc::SIGTERM); } assert!(until(8, || w.agent(n) == "gone")); }
     let after = look(&w); assert_eq!(before.len(), after.len(), "{:?}", after.iter().filter(|x| !before.iter().any(|y| y.0 == x.0)).map(|x| &x.0).collect::<Vec<_>>()); for (x, y) in before.iter().zip(&after) { assert!(x == y, "{} was changed", x.0.display()); }
     // What it asks for is said on the command line, for this launch only, and it is no more than its own tools.
-    let args = std::fs::read_to_string(w.file("a.args")).unwrap() + &std::fs::read_to_string(w.file("b.args")).unwrap(); assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp__em\"]}").count(), 2, "{args}"); assert_eq!(args.matches("approval").count(), args.matches("mcp_servers.em.default_tools_approval_mode").count(), "{args}");
+    let args = ["a", "b", "c", "d"].map(|n| std::fs::read_to_string(w.file(&format!("{n}.args"))).unwrap()).concat();
+    assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp__em\"]}").count(), 2, "{args}");
+    assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp(em_em/*)\",\"command(").count(), 1, "{args}");
+    assert_eq!(args.matches("approval").count(), args.matches("mcp_servers.em.default_tools_approval_mode").count(), "{args}");
     for x in ["dangerously", "bypass", "sandbox", "--yolo", "full-auto", "permission-mode", "trust"] { assert!(!args.contains(x), "{x}"); }
+}
+
+#[test] fn agy_delivers_through_hooks_skips_subagents_and_respects_user_cancel() {
+    let mut w = World::new(); w.start("a", &[]); w.launch("agy", "b", &[]);
+    let args = std::fs::read_to_string(w.file("b.args")).unwrap();
+    assert!(args.contains("--no-server") && args.contains("--add-dir") && args.contains("mcp(em_em/*)"), "{args}");
+    let plugin = w.file(&format!("h/run/agy-{}/.agents/plugins/em", w.launcher("b")));
+    assert!(plugin.join("plugin.json").exists() && plugin.join("hooks.json").exists() && plugin.join("mcp_config.json").exists());
+    assert_eq!(std::fs::read_to_string(plugin.join("rules/AGENTS.md")).unwrap(), std::fs::read_to_string(w.file("h/run/b.txt")).unwrap());
+
+    let main = |more: Value| { let mut v = json!({"conversationId": "c1", "rootConversationId": "c1"}); v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); v };
+    w.hook_on("b", "agy", "start", main(json!({}))); assert_eq!(w.agent("b"), "idle");
+    let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "Does agy work?"})));
+    // Subagent hooks must not consume messages meant for the main conversation.
+    assert_eq!(w.hook_on("b", "agy", "pre-invocation", json!({"conversationId": "sub1", "rootConversationId": "c1", "invocationNum": 0})), "");
+    let pre: Value = serde_json::from_str(&w.hook_on("b", "agy", "pre-invocation", main(json!({"invocationNum": 0})))).unwrap();
+    assert!(pre["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap().contains("Does agy work?"), "{pre}");
+    assert_eq!(w.agent("b"), "working");
+    // A user cancellation marks the agent blocked and does not force continuation.
+    let cancel: Value = serde_json::from_str(&w.hook_on("b", "agy", "stop", main(json!({"terminationReason": "USER_CANCELED"})))).unwrap();
+    assert_eq!(cancel, json!({})); assert_eq!(w.agent("b"), "blocked");
+    // A normal turn end continues when a request is still owed.
+    let stop: Value = serde_json::from_str(&w.hook_on("b", "agy", "stop", main(json!({"terminationReason": "NO_TOOL_CALL"})))).unwrap();
+    assert_eq!(stop["decision"], "continue"); assert!(stop["reason"].as_str().unwrap().contains("Does agy work?"), "{stop}");
+    assert!(w.tool("b", "answer", json!({"id": q, "text": "Yes"})).contains("Sent to a"));
+    let done: Value = serde_json::from_str(&w.hook_on("b", "agy", "stop", main(json!({"terminationReason": "NO_TOOL_CALL"})))).unwrap();
+    assert_eq!(done, json!({})); assert_eq!(w.agent("b"), "idle");
+
+    // In interactive mode (`stop:<pid>`), once nothing is pending and no waiter runs, `Stop` asks once to arm the background waiter; once `wait:<pid>` is alive, `Stop` allows idle and `wait:<pid>` wakes on a new message with no peer words.
+    let l = w.launcher("b");
+    let arm: Value = serde_json::from_str(&w.hook_on("b", "agy", &format!("stop:{l}"), main(json!({"terminationReason": "NO_TOOL_CALL"})))).unwrap();
+    assert_eq!(arm["decision"], "continue"); assert!(arm["reason"].as_str().unwrap().contains(&format!("hook agy wait:{l}")), "{arm}");
+    // Asking a second time in the same turn does not loop.
+    let no_loop: Value = serde_json::from_str(&w.hook_on("b", "agy", &format!("stop:{l}"), main(json!({"terminationReason": "NO_TOOL_CALL"})))).unwrap();
+    assert_eq!(no_loop, json!({}));
+    // Start the background waiter, reset turn via pre-invocation, then Stop sees the waiter is alive and stays idle.
+    let woke = w.file("agy-woke");
+    std::fs::write(w.file("b.do"), format!("({EM} --home {} hook agy wait:{l} > {1}.t; mv {1}.t {1}) &\n", w.home(), woke.display())).unwrap();
+    assert!(until(5, || w.file(&format!("h/run/agy-{l}/wait.lock")).exists()), "waiter did not start");
+    std::thread::sleep(Duration::from_millis(150));
+    w.hook_on("b", "agy", &format!("pre-invocation:{l}"), main(json!({"invocationNum": 0})));
+    let idle: Value = serde_json::from_str(&w.hook_on("b", "agy", &format!("stop:{l}"), main(json!({"terminationReason": "NO_TOOL_CALL"})))).unwrap();
+    assert_eq!(idle, json!({})); assert_eq!(w.agent("b"), "idle");
+    w.tool("a", "tell", json!({"to": "b", "text": "SECRET-IDLE-WORDS"}));
+    assert!(until(5, || woke.exists()), "agy waiter did not wake");
+    let signal = std::fs::read_to_string(&woke).unwrap();
+    assert!(signal.contains("Elastic Message") && !signal.contains("SECRET-IDLE-WORDS"), "{signal}");
+
+    // Ending cleans up the ephemeral plugin directory, and `--resume` passes the saved conversationId.
+    unsafe { libc::kill(l, libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone"));
+    assert!(until(3, || !w.file(&format!("h/run/agy-{l}")).exists()), "ephemeral plugin dir removed");
+    w.launch("agy", "b", &["--resume"]);
+    let args2 = std::fs::read_to_string(w.file("b.args")).unwrap();
+    assert!(args2.contains("--resume c1"), "{args2}");
+}
+
+#[test] fn pi_delivers_while_idle_working_and_at_settle_and_resumes_by_session_id() {
+    let mut w = World::new(); w.start("a", &[]); w.launch("pi", "b", &["--resume-or-new"]);
+    let args = std::fs::read_to_string(w.file("b.args")).unwrap();
+    assert!(args.contains("--session-id ") && args.contains("--extension ") && args.contains("--append-system-prompt "), "{args}");
+    let ext = w.file(&format!("h/run/pi-{}.mjs", w.launcher("b")));
+    let src = std::fs::read_to_string(&ext).unwrap();
+    assert!(src.contains("registerMcpServer") && src.contains("exposure: \"direct\""), "{src}");
+    assert!(src.contains("--page") && src.contains("19000"), "{src}");
+
+    w.hook_on("b", "pi", "start", json!({"reason": "startup", "idle": true})); assert_eq!(w.agent("b"), "idle");
+    // Idle waiter wakes on incoming question.
+    let out = w.file("pi-woken");
+    std::fs::write(w.file("b.do"), format!("({EM} --home {} hook pi wait > {1}.t; mv {1}.t {1}) &\n", w.home(), out.display())).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "Does pi work?"})));
+    assert!(until(5, || out.exists()), "pi waiter not woken");
+    assert_eq!(std::fs::read_to_string(&out).unwrap().trim(), "idle");
+    let taken: Value = serde_json::from_str(&w.hook_on("b", "pi", "take", json!({"point": "idle"}))).unwrap();
+    assert!(taken["text"].as_str().unwrap().contains("Does pi work?"), "{taken}");
+    w.hook_on("b", "pi", "confirm", json!({"receipt": taken["receipt"]}));
+    assert_eq!(w.agent("b"), "working");
+    // Blocking UI prompt marks blocked, then restores working.
+    w.hook_on("b", "pi", "blocked", json!({})); assert_eq!(w.agent("b"), "blocked");
+    w.hook_on("b", "pi", "unblocked", json!({"idle": false, "interrupted": false})); assert_eq!(w.agent("b"), "working");
+    // Aborted turn marks blocked and stays blocked until the person speaks.
+    w.hook_on("b", "pi", "interrupted", json!({})); assert_eq!(w.agent("b"), "blocked");
+    w.hook_on("b", "pi", "working", json!({})); assert_eq!(w.agent("b"), "working");
+    // Settling without answering triggers a turn_end reminder.
+    let stop: Value = serde_json::from_str(&w.hook_on("b", "pi", "take", json!({"point": "turn_end"}))).unwrap();
+    assert!(stop["text"].as_str().unwrap().contains("Does pi work?"), "{stop}");
+    w.hook_on("b", "pi", "confirm", json!({"receipt": stop["receipt"]}));
+    assert!(w.tool("b", "answer", json!({"id": q, "text": "Yes"})).contains("Sent to a"));
+    assert_eq!(w.hook_on("b", "pi", "take", json!({"point": "turn_end"})), "");
+    assert_eq!(w.agent("b"), "idle");
+
+    // Ending removes the ephemeral extension file, and `--resume-or-new` resumes with `--session <id>`.
+    let l = w.launcher("b"); unsafe { libc::kill(l, libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone"));
+    assert!(until(3, || !ext.exists()), "ephemeral extension removed");
+    w.launch("pi", "b", &["--resume-or-new"]);
+    let args2 = std::fs::read_to_string(w.file("b.args")).unwrap();
+    assert!(args2.contains("--session ") && !args2.lines().last().unwrap().contains("--session-id "), "{args2}");
+}
+
+/// The extension itself, run by Node with a stand-in for Pi. A message counts as delivered once Pi is about to send it to
+/// the model, not when Pi was handed it: if Pi ends in between, the next session gets it.
+#[test] fn pi_message_is_delivered_only_when_the_model_is_about_to_see_it() {
+    const PLAY: &str = r#"
+import { writeFileSync } from "node:fs";
+const [ext, out, what] = process.argv.slice(2);
+const on = {}, sent = [], steps = {}; let idle = true;
+const ctx = { isIdle: () => idle, sessionManager: { getSessionId: () => "s1" } };
+(await import(ext)).default({ registerMcpServer() {}, on: (e, f) => { on[e] = f; }, sendMessage: m => { sent.push(m); } });
+const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); };
+on.session_start({ reason: "startup" }, ctx);
+if (what === "wake") {
+  // Pi cannot start the turn: it says so to nobody, and the message is offered again after its claim has ended.
+  await until(() => sent.length === 1); steps.first = sent[0]?.content;
+  for (let i = 0; i < 3 && sent.length < 2; i++) await until(() => sent.length === 2);
+  steps.again = sent[1]?.content; steps.different = sent[0]?.details.em !== sent[1]?.details.em;
+} else {
+  idle = false; on.before_agent_start({ messageType: "user" }, ctx);
+  const end = (outcome, tools) => on.turn_end({ outcome, toolResults: tools, entries: ["theirs"] }, ctx)?.entries;
+  steps.aborted = end("aborted", [1]) ?? null; steps.last = end("completed", []) ?? null;
+  steps.next = end("completed", [1]) ?? null;
+  // An older message of a continued conversation confirms nothing; the new one does.
+  const old = { role: "custom", customType: "elastic-message", content: "old", details: { em: 1 } };
+  on.context({ messages: [old, { role: "user", content: "x" }] }, ctx);
+  if (what === "seen") on.context({ messages: [old, { role: "custom", ...steps.next.at(-1) }] }, ctx);
+}
+on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process.exit(0);
+"#;
+    let mut w = World::new(); w.start("a", &[]); w.launch("pi", "b", &[]); std::fs::write(w.file("play.mjs"), PLAY).unwrap();
+    let play = |w: &World, what: &str| -> Value {
+        let ext = w.file(&format!("h/run/pi-{}.mjs", w.launcher("b"))); let out = w.file(&format!("{what}.json"));
+        std::fs::write(w.file("b.do"), format!("node {} {} {} {what} > {}.log 2>&1 &\n", w.file("play.mjs").display(), ext.display(), out.display(), out.display())).unwrap();
+        assert!(until(25, || std::fs::read_to_string(&out).is_ok_and(|s| serde_json::from_str::<Value>(&s).is_ok())), "this test needs Node: {}", std::fs::read_to_string(format!("{}.log", out.display())).unwrap_or_default());
+        serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap()
+    };
+    let state = |w: &World| { let d = rusqlite::Connection::open(w.file("h/em.db")).unwrap(); d.query_row("SELECT state FROM deliveries WHERE recipient='b' ORDER BY message_seq DESC LIMIT 1", [], |r| r.get::<_, String>(0)).unwrap() };
+    let again = |w: &mut World| { unsafe { libc::kill(w.launcher("b"), libc::SIGTERM); } assert!(until(8, || w.agent("b") == "gone")); w.launch("pi", "b", &["--resume-or-new"]); };
+
+    // Handed to Pi, which ends before it asks the model.
+    w.hook_on("b", "pi", "start", json!({"reason": "startup", "idle": false})); w.tool("a", "tell", json!({"to": "b", "text": "KEPT-WORDS"})); w.hook_on("b", "pi", "working", json!({}));
+    let r = play(&w, "unseen"); assert_eq!((&r["aborted"], &r["last"]), (&Value::Null, &Value::Null), "{r}");
+    assert_eq!(r["next"][0], "theirs"); assert!(r["next"][1]["type"] == "custom_message" && r["next"][1]["content"].as_str().unwrap().contains("KEPT-WORDS"), "{r}");
+    assert_eq!(state(&w), "claimed"); again(&mut w);
+    // The next session gets it, and this time the model is about to see it.
+    w.hook_on("b", "pi", "working", json!({}));
+    let r = play(&w, "seen"); assert!(r["next"][1]["content"].as_str().is_some_and(|t| t.contains("KEPT-WORDS")), "{r}"); assert_eq!(state(&w), "injected");
+    again(&mut w); w.tool("a", "tell", json!({"to": "b", "text": "WAKING-WORDS"}));
+    let r = play(&w, "wake"); assert!(["first", "again"].iter().all(|k| r[k].as_str().is_some_and(|t| t.contains("WAKING-WORDS") && !t.contains("KEPT-WORDS"))) && r["different"] == true, "{r}");
 }
 
 // ---- What other programs rely on

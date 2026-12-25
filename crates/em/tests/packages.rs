@@ -11,9 +11,11 @@ use std::{collections::BTreeMap, process::Command};
         ("em-broker", vec!["em-clock", "em-protocol"]),
         ("em-client", vec!["em-clock", "em-protocol"]),
         ("em-tools", vec!["em-client", "em-protocol"]),
+        ("em-adapter-agy", vec!["em-client"]),
         ("em-adapter-claude", vec!["em-client"]),
         ("em-adapter-codex", vec!["em-client"]),
-        ("em", vec!["em-adapter-claude", "em-adapter-codex", "em-broker", "em-client", "em-tools"]),
+        ("em-adapter-pi", vec!["em-client"]),
+        ("em", vec!["em-adapter-agy", "em-adapter-claude", "em-adapter-codex", "em-adapter-pi", "em-broker", "em-client", "em-tools"]),
         ("em-interop", vec!["em-protocol"]),
     ].into();
     assert_eq!(uses, may);
@@ -23,7 +25,7 @@ use std::{collections::BTreeMap, process::Command};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for p in ["protocol", "clock", "broker", "client", "tools"] { for f in std::fs::read_dir(root.join(p).join("src")).unwrap() {
         let f = f.unwrap().path(); let t = std::fs::read_to_string(&f).unwrap().to_lowercase();
-        for (n, l) in t.lines().enumerate() { for x in ["claude", "codex", "anthropic", "openai", "sona"] { assert!(!l.contains(x), "{}:{} names {x}", f.display(), n + 1); } }
+        for (n, l) in t.lines().enumerate() { for x in ["claude", "codex", "anthropic", "openai", "antigravity", "sona"] { assert!(!l.contains(x), "{}:{} names {x}", f.display(), n + 1); } }
     } }
 }
 /// Nobody can set the time of the ordinary program. `clock.rs` finds the same word in the test build, so this looks for the right one.

@@ -1,32 +1,25 @@
-# Antigravity CLI, `agy` (checked with 1.6.1)
+# Antigravity CLI, `agy` (checked with 1.6.4)
 
-Strong while working, weak while idle.
+Code: [adapter-agy](../../crates/adapter-agy/src/lib.rs)
 
-## Routes
+## How it works
 
-| State | Route | Evidence |
+Everything is passed for this launch only: an ephemeral plugin directory under `EM_HOME/run/agy-<pid>/.agents/plugins/em/` passed via `--add-dir` (`plugin.json`, `hooks.json`, `mcp_config.json`, and `rules/AGENTS.md` holding the notice), `--no-server` so the language server, hooks and MCP server run inside `em run`'s process tree, and `--settings '{"permissions":{"allow":["mcp(em_em/*)","command(<em_wait_cmd>)"]}}'` (plugins namespace MCP servers as `<plugin>_<server>`) to allow only `em`'s tools and exact background waiter command. No file of the host or project is changed.
+
+| Moment | Hook | What `em` does |
 |---|---|---|
-| Working | `PreInvocation` hook returning `injectSteps`. It runs before **every** model call, so delivery does not wait for a tool | [docs] |
-| End of turn | `Stop` hook returning `{"decision":"continue","reason":"…"}`; `reason` is injected as a system message | [docs] |
-| Idle | No documented command for sending to an open conversation | — |
-| Idle | `em wait` as a background command whose completion wakes the agent | [untested] Q5; the changelog mentions background wake-ups |
-| Hosted | `agy acp` | [local] help |
-| Start | `SessionStart` hook returning `injectSteps` | [docs] |
-
-## Plan
-
-1. Attached hooks for start, activity and turn end.
-2. For idle, test Q5. If it holds, the `Stop` hook checks that a waiter is alive and, if not, continues the turn once asking the agent to start one. This relies on the model, but the hook verifies it.
-3. Otherwise offer hosted mode, and show attached sessions as "cannot be woken while idle".
+| Start, resume | `SessionStart` | Records `conversationId` via `session.ref`, sets state `idle` |
+| Working | `PreInvocation` | At `invocationNum == 0` sets state `working`; injects pending messages via `injectSteps` (`systemMessage`) before each model call |
+| End of turn | `Stop` | On `USER_CANCELED` sets state `blocked` and allows stop; otherwise continues with `{"decision":"continue","reason":"…"}` if messages/owed requests remain, or asks once to arm the background waiter if none is alive, then transitions to `idle` |
+| Idle | Background waiter (`em hook agy wait:<pid>`) | Holds a shared lock on `wait.lock` while blocking on `delivery.wait(only_idle=true)`; exits with a signal (no peer words) when a message arrives, triggering Antigravity's reactive background-task wakeup so `PreInvocation` delivers the message immediately |
 
 ## Things to watch
 
-- The continuation value is `continue` here and `block` in Claude Code and Codex.
-- `Stop` provides `terminationReason`. On `USER_CANCELED`, always allow the stop.
-- `continuationActive` marks a turn already continued by a hook. `fullyIdle` is false while background tasks run, and a waiter would keep it false.
-- Injected steps stay in the history, so inject only when there is something new. Use `systemMessage`; a `userMessage` would present a peer's text as the person's.
-- Hook failures are ignored by the host, so a crash looks like "no messages".
-- Hooks load from `.agents/hooks.json` in the workspace or `~/.gemini/config/hooks.json`.
-- `agy server` and `--hub` imply a local interface, but it is not documented. Do not build on it.
+- `--no-server` is required: attaching to a shared `agy server` would run hooks and MCP tools outside `em run`'s process tree, where the broker cannot identify the agent.
+- Subagent hooks carry `conversationId != rootConversationId` and are skipped so messages go to the main conversation.
+- The continuation value is `continue` here and `block` in Claude Code.
+- `Stop` provides `terminationReason`. On `USER_CANCELED`, the adapter marks the session `blocked` and allows the stop.
+- Hook text above 10,000 UTF-16 code units is held and read through `inbox` in parts of at most 24,000 bytes.
+- `em run agy` refuses `--settings`, `--resume`, `-r`, `--conversation`, `--continue`, `-c`, `--server`, and `--remote-agent` among the host's arguments, because it sets them.
 
 Source: [hooks](https://antigravity.google/docs/hooks)
