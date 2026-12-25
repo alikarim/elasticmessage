@@ -9,8 +9,11 @@ impl World {
         use std::os::unix::fs::PermissionsExt;
         let dir = PathBuf::from("/tmp").join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
         // The stand-in runs commands from a pipe, as the host would run hooks and tools.
-        let f = dir.join("bin/claude"); std::fs::write(&f, "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n").unwrap();
-        std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap();
+        let stand_in = "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n";
+        for host in ["claude", "agy", "pi"] {
+            let f = dir.join("bin").join(host); std::fs::write(&f, stand_in).unwrap();
+            std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap();
+        }
         // Codex is two programs: its server, played by `codex_stand_in` below, and the terminal interface.
         let f = dir.join("bin/codex"); std::fs::write(&f, format!("#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\nif [ \"$1\" = app-server ]; then CODEX_STAND_IN=\"${{3#unix://}}\" exec '{}' codex_stand_in --exact --nocapture; fi\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n", std::env::current_exe().unwrap().display())).unwrap();
         std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap(); std::fs::create_dir_all(dir.join("person")).unwrap();
@@ -25,7 +28,7 @@ impl World {
         let p = self.file(&format!("{name}.do")); let _ = std::fs::remove_file(&p); assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
         let _ = std::fs::remove_file(self.file(&format!("{name}.em")));
         let path = format!("{}:{}", self.dir.join("bin").display(), std::env::var("PATH").unwrap());
-        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", host, "--name", name]).args(more).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env("AGENT", self.file(name)).envs(self.vars.iter().cloned()).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
+        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", host, "--name", name]).args(more).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env_remove("PI_CODING_AGENT_DIR").env_remove("PI_CODING_AGENT_SESSION_DIR").env("AGENT", self.file(name)).envs(self.vars.iter().cloned()).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
         assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start");
     }
     pub fn run(&self, name: &str, cmd: &str) -> String {
@@ -33,7 +36,11 @@ impl World {
         std::fs::write(self.file(&format!("{name}.do")), format!("({cmd}) > {0}.t 2>&1; mv {0}.t {0}\n", out.display())).unwrap();
         assert!(until(10, || out.exists()), "no result: {cmd}"); std::fs::read_to_string(out).unwrap()
     }
-    pub fn hook(&self, name: &str, event: &str) -> String { self.run(name, &format!("echo '{{}}' | {EM} --home {} hook claude {event}", self.home())) }
+    pub fn hook(&self, name: &str, event: &str) -> String { self.hook_on(name, "claude", event, json!({})) }
+    pub fn hook_on(&self, name: &str, host: &str, event: &str, payload: Value) -> String {
+        let f = self.file(&em_broker::new_id("hi")); std::fs::write(&f, payload.to_string()).unwrap();
+        self.run(name, &format!("{EM} --home {} hook {host} {event} < {}", self.home(), f.display()))
+    }
     pub fn tool(&self, name: &str, tool: &str, args: Value) -> String {
         let q = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}});
         let r: Value = serde_json::from_str(&self.run(name, &format!("echo '{q}' | {EM} --home {} mcp --page 24000", self.home()))).unwrap(); r["result"]["content"][0]["text"].as_str().unwrap().into()
@@ -44,7 +51,7 @@ impl World {
     pub fn broker(&self) -> i32 { std::fs::read_to_string(self.dir.join("h/broker.pid")).unwrap().parse().unwrap() }
 }
 impl Drop for World { fn drop(&mut self) {
-    for n in ["a", "b"] { if let Ok(p) = std::fs::read_to_string(self.file(&format!("{n}.em"))) { unsafe { libc::kill(p.trim().parse().unwrap(), libc::SIGTERM); } } }
+    for n in ["a", "b", "c", "d"] { if let Ok(p) = std::fs::read_to_string(self.file(&format!("{n}.em"))) { unsafe { libc::kill(p.trim().parse().unwrap(), libc::SIGTERM); } } }
     for k in &mut self.kids { let _ = k.kill(); let _ = k.wait(); }
     if self.dir.join("h/broker.pid").exists() { unsafe { libc::kill(self.broker(), libc::SIGTERM); } }
     let _ = std::fs::remove_dir_all(&self.dir);

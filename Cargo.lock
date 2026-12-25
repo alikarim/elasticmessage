@@ -911,8 +911,10 @@ name = "em"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "em-adapter-agy",
  "em-adapter-claude",
  "em-adapter-codex",
+ "em-adapter-pi",
  "em-broker",
  "em-client",
  "em-tools",
@@ -920,6 +922,16 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tungstenite 0.30.0",
+]
+
+[[package]]
+name = "em-adapter-agy"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "em-client",
+ "libc",
+ "serde_json",
 ]
 
 [[package]]
@@ -940,6 +952,15 @@ dependencies = [
  "libc",
  "serde_json",
  "tungstenite 0.30.0",
+]
+
+[[package]]
+name = "em-adapter-pi"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "em-client",
+ "serde_json",
 ]
 
 [[package]]

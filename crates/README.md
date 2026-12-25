@@ -47,8 +47,10 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 | [`em-broker`](broker/src/broker.rs) | Rules, store, socket server, who is calling | protocol, clock |
 | [`em-client`](client/src/lib.rs) | The client SDK: calls, waiting, sessions, starting a broker, what an adapter offers | protocol, clock |
 | [`em-tools`](tools/src/lib.rs) | The tools an agent calls, over MCP | protocol, client |
+| [`em-adapter-agy`](adapter-agy/src/lib.rs) | Antigravity CLI (`agy`) | client |
 | [`em-adapter-claude`](adapter-claude/src/lib.rs) | Claude Code | client |
 | [`em-adapter-codex`](adapter-codex/src/lib.rs) | Codex | client |
+| [`em-adapter-pi`](adapter-pi/src/lib.rs) | Pi | client |
 | [`em`](em/src/main.rs) | The command-line app, and the one executable with all parts inside | all of the above |
 | [`em-interop`](interop/src/main.rs) | The test of translations between protocols | protocol |
 
@@ -83,6 +85,10 @@ A host may show the model less than it was handed, and say so to nobody. An adap
 | Claude Code, tool result | 25,000 tokens, 50,000 characters | `inbox` gives parts of at most 24,000 bytes |
 | Codex, turn | No limit found | – |
 | Codex, tool result | 10,000 tokens | `inbox` gives parts of at most 9,000 bytes |
+| Antigravity CLI (`agy`), hook text | Conservative 10,000 UTF-16 code units | Gives a signal without the peer's words; the agent reads with `inbox` |
+| Antigravity CLI (`agy`), tool result | 25,000 tokens | `inbox` gives parts of at most 24,000 bytes |
+| Pi, custom message | No limit found | – |
+| Pi, MCP tool result | 20 KB | `inbox` gives parts of at most 19,000 bytes |
 
 A token is at least one byte, so a part fits however the text is made up. Bytes are counted as they stand in JSON.
 

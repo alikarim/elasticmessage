@@ -1,5 +1,5 @@
 $ em help
-em run claude|codex --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --resume      continue this agent's last conversation
@@ -32,11 +32,11 @@ $ em status --json
 exit 0
 
 $ em run
-em: which agent? em run claude, or em run codex
+em: which agent? em run claude, em run codex, em run agy, or em run pi
 exit 1
 
 $ em run other
-em: which agent? em run claude, or em run codex
+em: which agent? em run claude, em run codex, em run agy, or em run pi
 exit 1
 
 $ em run claude

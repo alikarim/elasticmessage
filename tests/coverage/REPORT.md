@@ -243,7 +243,7 @@ For each requirement without a test, the question was what is missing: a test, a
 | **EM-IDN-020**<br>Not measured enough | A message does not vouch for itself, and a refusal stands | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first) | none |
 | **EM-IDN-021**<br>Not measured enough | A question is answered without changing anything | [Kinds](../../specs/02-protocol.md#kinds)<br>[Rules](../../specs/04-security.md#rules) | none |
 | **EM-IDN-022**<br>Not reviewed | The text of an error says what to do next | [Errors](../../specs/02-protocol.md#errors)<br>[broker/broker.rs:answer](../../crates/broker/src/broker.rs#L297) | none |
-| **EM-IDN-023**<br>Verified | The person can read every word that an agent is told in their name | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[em/main.rs:connected](../../crates/em/src/main.rs#L77) | **positive:** [the_person_can_read_all_that_an_agent_is_told](../../crates/em/tests/processes.rs) |
+| **EM-IDN-023**<br>Verified | The person can read every word that an agent is told in their name | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[em/main.rs:connected](../../crates/em/src/main.rs#L82) | **positive:** [the_person_can_read_all_that_an_agent_is_told](../../crates/em/tests/processes.rs) |
 | **EM-IDN-024**<br>Verified | The notice says that the person's own words come first | [Consent comes first](../../specs/03-delivery-and-obligations.md#consent-comes-first)<br>[client/lib.rs:notice](../../crates/client/src/lib.rs#L73) | **positive:** [the_notice_puts_the_person_first](../../crates/em/tests/processes.rs) |
 
 ## Compatibility
