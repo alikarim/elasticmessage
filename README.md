@@ -12,7 +12,7 @@ Any application or service can take part, and anyone can implement the protocol.
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
 | Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
 
-We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use, or whether it [works better than going without it](specs/16-questions.md#does-it-give-better-results-than-working-without-it).
+We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. In [100 trials with interruptions](probes/COMPARISON.md) it repeated no work and forgot no request, but it used the most tokens and asked the person most often.
 
 ## Core concepts
 
@@ -125,7 +125,7 @@ We’re looking for independent implementations. If you have to guess how a call
 
 - [Overview](specs/00-overview.md) · [Storage schema](schemas/broker.sql) · [Examples](examples/)
 - [Interoperability](specs/06-interop.md) · [Protocol comparisons](specs/protocols/README.md)
-- [Evaluation plan](specs/07-evaluation.md) · [Agent trials](probes/NATIVE.md) · [Shared coding assignment](probes/STAGE3.md)
+- [Evaluation plan](specs/07-evaluation.md) · [Agent trials](probes/NATIVE.md) · [Shared coding assignment](probes/STAGE3.md) · [Comparison with other ways](probes/COMPARISON.md)
 - [Failure simulations](probes/HARDENING.md) · [Second broker comparison](probes/SECOND-BROKER.md)
 - [Roadmap](specs/08-roadmap.md) · [Open questions](specs/09-open-questions.md)
 

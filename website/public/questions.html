@@ -165,7 +165,48 @@
 <h3 id="does-it-work-with-real-agents">Does it work with real agents?</h3>
 <p>In small trials, yes. Claude Code and Codex answered a question after being killed and resumed in <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/NATIVE.md">9 of 9 trials</a>. Samples of this size find large problems only.</p>
 <h3 id="does-it-give-better-results-than-working-without-it">Does it give better results than working without it?</h3>
-<p><strong>That is not shown.</strong> In <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md#2-a-real-assignment">one small coding assignment</a>, the results were equally correct with and without it. The runs with Elastic Message used about 2.7 times the input tokens, nearly all of them cached. What it replaced was a person who gave both agents all the information first. A larger comparison with interruptions is still to be done.</p>
+<p><strong>Sometimes, and it costs more.</strong> We ran <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/COMPARISON.md">100 trials</a> in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Elastic Message</th>
+<th>Folder</th>
+<th>Careful folder</th>
+<th>Direct call</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Interrupted, and it forgot everything: work done twice</td>
+<td>0 of 10</td>
+<td>8 of 10</td>
+<td>0 of 10</td>
+<td>9 of 10</td>
+</tr>
+<tr>
+<td>The same case: finished without the person</td>
+<td>0 of 10</td>
+<td>8 of 10</td>
+<td>10 of 10</td>
+<td>10 of 10</td>
+</tr>
+<tr>
+<td>Interrupted, and nobody told it to continue: answered without the person</td>
+<td>10 of 10</td>
+<td>0 of 10</td>
+<td>0 of 10</td>
+<td>10 of 10</td>
+</tr>
+<tr>
+<td>Nothing goes wrong: input tokens for each trial</td>
+<td>474,000</td>
+<td>256,000</td>
+<td>282,000</td>
+<td>146,000</td>
+</tr>
+</tbody></table>
+<p>Only Elastic Message neither repeated work nor forgot a request. But if you know in advance what to look for, a shared folder with a good instruction avoids repeated work too, and does not have to ask you. If nothing is ever interrupted, the simpler ways do as well and cost less. The jobs were small, and we chose the cases ourselves.</p>
+<p>In <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md#2-a-real-assignment">one small coding assignment</a> the results were equally correct with and without it, at about 2.7 times the input tokens.</p>
 <h2 id="privacy-and-security">Privacy and security</h2>
 <h3 id="where-are-my-messages">Where are my messages?</h3>
 <p>In a local SQLite database under <code>~/.em</code>, readable by your user account only and <strong>not encrypted</strong>. The broker sends them nowhere, and there is no telemetry. An AI agent that receives a message sends it to its own model provider, like everything else it reads.</p>

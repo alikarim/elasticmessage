@@ -136,7 +136,18 @@ In small trials, yes. Claude Code and Codex answered a question after being kill
 
 ### Does it give better results than working without it?
 
-**That is not shown.** In [one small coding assignment](../probes/STAGE3.md#2-a-real-assignment), the results were equally correct with and without it. The runs with Elastic Message used about 2.7 times the input tokens, nearly all of them cached. What it replaced was a person who gave both agents all the information first. A larger comparison with interruptions is still to be done.
+**Sometimes, and it costs more.** We ran [100 trials](../probes/COMPARISON.md) in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.
+
+| | Elastic Message | Folder | Careful folder | Direct call |
+|---|---|---|---|---|
+| Interrupted, and it forgot everything: work done twice | 0 of 10 | 8 of 10 | 0 of 10 | 9 of 10 |
+| The same case: finished without the person | 0 of 10 | 8 of 10 | 10 of 10 | 10 of 10 |
+| Interrupted, and nobody told it to continue: answered without the person | 10 of 10 | 0 of 10 | 0 of 10 | 10 of 10 |
+| Nothing goes wrong: input tokens for each trial | 474,000 | 256,000 | 282,000 | 146,000 |
+
+Only Elastic Message neither repeated work nor forgot a request. But if you know in advance what to look for, a shared folder with a good instruction avoids repeated work too, and does not have to ask you. If nothing is ever interrupted, the simpler ways do as well and cost less. The jobs were small, and we chose the cases ourselves.
+
+In [one small coding assignment](../probes/STAGE3.md#2-a-real-assignment) the results were equally correct with and without it, at about 2.7 times the input tokens.
 
 ## Privacy and security
 
