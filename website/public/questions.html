@@ -47,9 +47,24 @@
 <h3 id="is-it-only-for-ai-agents">Is it only for AI agents?</h3>
 <p>No. The rules do not depend on what kind of program takes part. AI coding agents are the first use, and the only one tried so far. The shop and the warehouse in the README are made up.</p>
 <h3 id="can-i-connect-my-own-service-today">Can I connect my own service today?</h3>
-<p>Not easily. The protocol is <a href="protocol.html#methods">documented</a> and can be spoken from any language over a local Unix socket. But the reference broker accepts a participant only if a person <a href="security.html#who-is-calling">started it from a terminal</a>, and there is no ready adapter for services. Today it is best suited to trying the protocol, or to <a href="implement.html">building your own part</a>.</p>
+<p>Not easily. The protocol is <a href="protocol.html#methods">documented</a> and can be spoken from any language over a local Unix socket. But today&#39;s broker accepts only participants that a person <a href="security.html#who-is-calling">has started</a>, and there is no ready adapter for services. That is a limit of this broker, not of the protocol, which leaves open how a participant is recognized. Today it is best suited to trying the protocol, or to <a href="implement.html">building your own part</a>.</p>
 <h3 id="is-it-ready-for-production">Is it ready for production?</h3>
 <p>No. It is a developer preview. It runs on one Mac, for one person, and any <code>em/0.x</code> version may <a href="versions.html">change the rules</a>.</p>
+<h2 id="what-can-it-do">What can it do?</h2>
+<h3 id="is-there-an-inbox">Is there an inbox?</h3>
+<p>Yes. Each agent has one: it shows new messages and every request that the agent still owes an answer. Opening it is not just looking: new messages are <a href="broker.html">handed over</a> to the agent. A request stays in it until it is closed, however often it was read.</p>
+<p>The agent does not have to keep looking. Messages are put into its work when it can take them, and an idle agent is woken where its program allows that.</p>
+<h3 id="can-an-agent-receive-a-message-study-it-and-act-on-it">Can an agent receive a message, study it and act on it?</h3>
+<p>Yes, that is the main use. A question may be answered without changing anything. For work that changes something, the sender uses a task, and the receiver takes tasks only from senders that the person allowed when starting it. What the agent may do on your computer is still decided by its own permissions, not by the message.</p>
+<h3 id="does-the-sender-have-to-know-how-the-receiver-is-connected">Does the sender have to know how the receiver is connected?</h3>
+<p>No, and it should not have to. The sender names the receiver and writes one kind of message. The <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/01-architecture.md">adapter</a> of the receiver knows how to reach that program, and the answer comes back in the same way. The receiver can change how it is connected, and the sender does not notice.</p>
+<p>If a message contains something that the receiver&#39;s side cannot take, it is refused and the sender is told. It is not changed silently.</p>
+<h3 id="can-i-send-to-several-receivers-or-to-everyone">Can I send to several receivers, or to everyone?</h3>
+<p>A <strong>notice</strong> can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for &quot;everyone&quot; yet.</p>
+<p>A <strong>question or a task</strong> has exactly one receiver, so that it is always clear who owes the answer. To ask three, send three requests. Groups, roles and topics to subscribe to do not exist.</p>
+<h3 id="can-i-send-a-message-at-a-set-time-or-every-day">Can I send a message at a set time, or every day?</h3>
+<p>No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or set a time after which a request ends.</p>
+<p>A timer such as <code>cron</code> cannot simply send one either, because today&#39;s broker accepts only participants that a person <a href="security.html#who-is-calling">has started</a>. Letting other programs take part is still to be designed.</p>
 <h2 id="what-happens-when-something-goes-wrong">What happens when something goes wrong?</h2>
 <h3 id="does-interrupted-work-continue-where-it-stopped">Does interrupted work continue where it stopped?</h3>
 <p>The broker does not store half-finished work. It remembers the <strong>request</strong>, and what happens next depends on its kind:</p>
@@ -119,10 +134,33 @@
 </tr>
 </tbody></table>
 <p>If you already have a queue and a table of open requests, you may have most of this. What you would gain is a written set of rules, with tests that check them. More: <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/protocols/README.md">protocol survey</a>.</p>
+<h3 id="how-does-it-relate-to-ssh-and-ftp">How does it relate to SSH and FTP?</h3>
+<p>They do other jobs. <strong>SSH</strong> opens a protected connection to another computer. <strong>FTP</strong> and its safer relatives, such as SFTP, move files. None of them records that somebody owes an answer.</p>
+<table>
+<thead>
+<tr>
+<th>You want to</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Work on another computer</td>
+<td>SSH</td>
+</tr>
+<tr>
+<td>Move a file</td>
+<td>SFTP, or a shared folder</td>
+</tr>
+<tr>
+<td>Ask for something to be done with that file, and know whether it was</td>
+<td>Elastic Message. The message names the file; the receiver opens it with its own permissions</td>
+</tr>
+</tbody></table>
+<p>They can also <strong>carry</strong> Elastic Message: both are among the <a href="interop.html">18 tested formats and transports</a>, and messages came out unchanged. That was tested on one computer. Connecting brokers or participants on different computers is not built yet.</p>
 <h3 id="does-it-replace-a2a-or-mcp">Does it replace A2A or MCP?</h3>
 <p>No. Messages can be <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/protocols/translation.md">translated</a> to and from both. That translation is tested code in this repository, not a bridge that you can install.</p>
-<h3 id="what-do-the-240-pairs-show">What do the 240 pairs show?</h3>
-<p>That a message goes from each of 16 formats and transports to each other one and comes out unchanged. This project&#39;s own code sends and receives in every pair. So it does not show that another vendor&#39;s program understands the message in the same way. See <a href="interop.html">Interoperability tests</a>.</p>
+<h3 id="what-do-the-306-pairs-show">What do the 306 pairs show?</h3>
+<p>That a message goes from each of 18 formats and transports to each other one and comes out unchanged. This project&#39;s own code sends and receives in every pair. So it does not show that another vendor&#39;s program understands the message in the same way. See <a href="interop.html">Interoperability tests</a>.</p>
 <h2 id="what-was-measured">What was measured?</h2>
 <h3 id="does-it-work-with-real-agents">Does it work with real agents?</h3>
 <p>In small trials, yes. Claude Code and Codex answered a question after being killed and resumed in <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/NATIVE.md">9 of 9 trials</a>. Samples of this size find large problems only.</p>

@@ -1,6 +1,6 @@
 # 06. Interoperability
 
-- [protocols/README.md](protocols/README.md): twenty protocols compared, and what `em` takes from each.
+- [protocols/README.md](protocols/README.md): twenty-two protocols compared, and what `em` takes from each.
 - [protocols/translation.md](protocols/translation.md): how each maps to `em`, and what is lost.
 
 ## Three ways to connect

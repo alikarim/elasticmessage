@@ -250,6 +250,7 @@ async fn main() -> Result<()> {
     let secs = t0.elapsed().as_secs_f32();
     std::fs::write("report/report.json", serde_json::to_vec_pretty(&json!({"messages":ms.len(),"seed":seed,"seconds":secs,"failed":r.failed,"stages":r.stages,"native":native,"passed_per_pair":grid}))?)?;
     println!("\n{} in {secs:.1} s", if r.failed == 0 { "ALL PASSED".into() } else { format!("{} FAILURES", r.failed) });
+    links::tidy();
     std::process::exit((r.failed > 0) as i32)
 }
 

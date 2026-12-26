@@ -14,7 +14,7 @@ const docs=[
  ['broker','Broker behavior','specs/12-broker.md','Implement broker calls and state transitions consistently across programs.'],
  ['security','Security','specs/04-security.md','Review the trust model, permissions, and limits of local agent identity.'],
  ['versions','Versions','specs/15-versioning.md','Check version compatibility and how a change becomes part of the protocol.'],
- ['interop','Interoperability tests','specs/10-conformance.md','Explore the 16 tested formats and transports and what a matching message hash establishes.'],
+ ['interop','Interoperability tests','specs/10-conformance.md','Explore the 18 tested formats and transports and what a matching message hash establishes.'],
  ['coverage','Conformance coverage','tests/coverage/REPORT.md','Compare reference and portable test coverage for each protocol requirement.'],
  ['conform','Test your program','tests/conform/README.md','Run em-conform against a broker and interpret the results.'],
  ['traces','Conformance traces','tests/behaviour/README.md','Replay the shared broker traces to check behavior across implementations.'],

@@ -13,7 +13,7 @@ A and B always differ. The same protocol on both sides would only show that `em`
 | Kind | Protocols | What a matching hash shows |
 |---|---|---|
 | **Translated** into the protocol's own fields | A2A, MCP, ACP, AG-UI, CloudEvents, gRPC | The mapping is correct in both directions |
-| **Carried**: the body is `em` JSON | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP, Kafka | The transport does not alter it |
+| **Carried**: the body is `em` JSON | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP, Kafka, SSH, FTP | The transport does not alter it |
 
 A translator puts what the protocol has a field for into that field, and only the rest into the protocol's extension slot. Reading fails if the extension repeats a native field.
 
@@ -30,6 +30,8 @@ A translator puts what the protocol has a field for into that field, and only th
 
 Links use real sockets. stdio and ACP run the other end as a separate process. NATS, RabbitMQ and Kafka are the real servers in Docker; the MQTT broker is embedded.
 
+**SSH** starts the other end through the real `ssh` and `sshd`, with keys made for the run, over one connection on the same computer. **FTP** sends each message as a file, which is moved into the receiver's folder only when it is whole. Its server and client are libraries by others, joined over a real socket and without encryption. For use between computers it would have to be SFTP or FTPS, which is not tested.
+
 ## Can the test fail?
 
 - Changing or removing any single value must change the hash.
@@ -45,7 +47,7 @@ Links use real sockets. stdio and ACP run the other end as a separate process. N
 
 1. **Agents.** Nothing here wakes Codex or Claude, or makes one reply. See [07](07-evaluation.md).
 2. **Agreement with other implementations.** Both ends of each translation are ours. The official schemas catch a wrong shape, not a wrong meaning. The next step is to use the official A2A, MCP and ACP libraries as the other end.
-3. **Files over carriers.** A2A, MCP and ACP transfer the bytes. The others transfer only the reference, which is enough on one machine but not between two.
+3. **Files over carriers.** A2A, MCP and ACP transfer the bytes. The others, FTP too, transfer only the reference, which is enough on one machine but not between two.
 4. **JSON formatting.** JSON is compared by meaning. Spacing, key order and repeated keys are not kept. A sender that signs exact bytes has to send a file.
 5. **Failures in the middle.** Killing a broker or a process during a transfer is not tested.
 

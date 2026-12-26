@@ -17,12 +17,12 @@ ${body.join('\n')}
 // ---- protocols
 // All around the middle: a left and a right side would look like an input and an output, and each one is tested to and from every other.
 // Those that are translated are spread over all sides, for the same reason. Colour tells them apart.
-const around={top:['HTTP','A2A','WebSocket','gRPC','SSE'],left:['Unix socket','MCP','stdio'],right:['CloudEvents','Webhook','ACP'],bottom:['MQTT','AG-UI','Kafka','NATS','AMQP (RabbitMQ)']};
+const around={top:['HTTP','A2A','WebSocket','gRPC','SSE'],left:['Unix socket','MCP','stdio','SSH'],right:['CloudEvents','FTP','ACP','Webhook'],bottom:['MQTT','AG-UI','Kafka','NATS','AMQP (RabbitMQ)']};
 const translated=['CloudEvents','gRPC','A2A','MCP','ACP','AG-UI'];
 // These need a real server in Docker, so the tests of a pull request leave them out.
 const manual=['NATS','AMQP (RabbitMQ)','Kafka'];
 const all=Object.values(around).flat(),carried=all.filter(n=>!translated.includes(n));
-if(new Set(all).size!==16||carried.length!==10) throw Error('The graph names '+all.length+' protocols');
+if(new Set(all).size!==18||carried.length!==12) throw Error('The graph names '+all.length+' protocols');
 {
  const h=632,CW=158,H=40,CX=W/2,CY=316,HW=124,HH=74,top=112,bottom=2*CY-top-H,out=[],lines=[];
  const chip=(name,x,y,side)=>{
@@ -40,12 +40,12 @@ if(new Set(all).size!==16||carried.length!==10) throw Error('The graph names '+a
  };
  const M=40,step=(W-2*M-CW)/4;
  around.top.forEach((n,i)=>chip(n,M+i*step,top,'top')); around.bottom.forEach((n,i)=>chip(n,M+i*step,bottom,'bottom'));
- around.left.forEach((n,i)=>chip(n,M,CY-H/2+(i-1)*70,'left')); around.right.forEach((n,i)=>chip(n,W-M-CW,CY-H/2+(i-1)*70,'right'));
+ around.left.forEach((n,i)=>chip(n,M,CY-H/2+(i-1.5)*62,'left')); around.right.forEach((n,i)=>chip(n,W-M-CW,CY-H/2+(i-1.5)*62,'right'));
  out.push(box(CX-HW,CY-HH,2*HW,2*HH,{fill:'#fff0e9',stroke:ACCENT,width:2,r:20}),mark(CX-23,CY-64,46),text(CX,CY+13,'Elastic Message',{size:22,weight:680,fill:'#842800'}),text(CX,CY+44,'em/0.2',{size:16,fill:'#842800',mono:true}));
- out.push(text(CX,48,'From any of the 16 to any other',{size:21,weight:650}),text(CX,75,'Tested in both directions, 240 pairs, always through the same EM message',{size:14.5,fill:MUTED}));
+ out.push(text(CX,48,'From any of the 18 to any other',{size:21,weight:650}),text(CX,75,'Tested in both directions, 306 pairs, always through the same EM message',{size:14.5,fill:MUTED}));
  const y=h-62,L=130,key=(x,s)=>text(x,y+4.5,s,{size:13.5,fill:MUTED,anchor:'start'});
  out.push(box(L,y-9,26,18,{r:5,fill:'#ffe3d6',stroke:'#f3a486'}),key(L+35,'Translated into its own fields'),box(L+262,y-9,26,18,{r:5,stroke:'#cfcfce'}),key(L+297,'Carries EM JSON'),`<path d="M${L+440} ${y}h30" stroke="${ACCENT}" stroke-width="1.8" stroke-dasharray="5 4"/>`,key(L+480,'Full run only, started by hand'),text(CX,h-24,'Not yet tested with another vendor’s program as sender or receiver',{size:13.5,weight:600,fill:MUTED}));
- file('protocols.svg',h,'Protocols and transports tested with Elastic Message','Any of the 16 can be the source or the destination. Translated into their own fields: '+translated.join(', ')+'. Carry EM JSON: '+carried.join(', ')+'. '+manual.join(', ')+' are tested in the full run, which is started by hand. Not yet tested with another vendor’s program as sender or receiver.',[...lines,...out]);
+ file('protocols.svg',h,'Protocols and transports tested with Elastic Message','Any of the 18 can be the source or the destination. Translated into their own fields: '+translated.join(', ')+'. Carry EM JSON: '+carried.join(', ')+'. '+manual.join(', ')+' are tested in the full run, which is started by hand. Not yet tested with another vendor’s program as sender or receiver.',[...lines,...out]);
 }
 
 // ---- architecture

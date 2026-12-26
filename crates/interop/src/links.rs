@@ -7,7 +7,7 @@ use futures::{FutureExt, SinkExt, StreamExt, future::BoxFuture};
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc, time::Duration};
-use tokio::{io::{AsyncBufReadExt, AsyncWriteExt, BufReader}, net::{TcpListener, UnixListener, UnixStream}, sync::{Mutex, Notify, mpsc::{UnboundedReceiver as Rx, UnboundedSender as Tx, unbounded_channel}}};
+use tokio::{io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader}, net::{TcpListener, UnixListener, UnixStream}, sync::{Mutex, Notify, mpsc::{UnboundedReceiver as Rx, UnboundedSender as Tx, unbounded_channel}}};
 
 type SendFn = Arc<dyn Fn(Vec<u8>) -> BoxFuture<'static, Result<()>> + Send + Sync>;
 pub struct Link { pub name: &'static str, pub codec: Arc<dyn Codec>, rx_codec: Arc<dyn Codec>, tx: SendFn, rx: Mutex<(Rx<Vec<u8>>, Blobs)> }
@@ -213,7 +213,73 @@ pub fn mcp_call(id: u64) -> Value {
 
 /// The other end is a separate process. It decodes the frame itself and answers with what it understood.
 pub async fn child(name: &'static str, codec: Arc<dyn Codec>) -> Result<Link> {
-    let mut p = tokio::process::Command::new(std::env::current_exe()?).args(["peer", name]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).kill_on_drop(true).spawn()?;
+    let mut p = tokio::process::Command::new(std::env::current_exe()?); p.args(["peer", name]);
+    talk(name, codec, p).await
+}
+/// The same other end, started through SSH: the real `ssh` and the real `sshd`, with keys made for this run. The server is
+/// started for one connection on this computer and ends with it. Nothing of the person's own `~/.ssh` is read or written.
+async fn ssh() -> Result<Link> {
+    let d = std::env::temp_dir().join(format!("em-ssh-{}", std::process::id())); std::fs::create_dir_all(&d)?;
+    std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+    let f = |n: &str| d.join(n).display().to_string();
+    for k in ["host", "user"] { if !std::process::Command::new("ssh-keygen").args(["-q", "-t", "ed25519", "-N", "", "-C", "em-test", "-f", &f(k)]).status()?.success() { bail!("ssh-keygen"); } }
+    std::fs::copy(f("user.pub"), f("allowed"))?;
+    std::fs::write(f("known"), format!("em-test {}", std::fs::read_to_string(f("host.pub"))?))?;
+    std::fs::write(f("sshd_config"), format!("HostKey {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPidFile none\n", f("host"), f("allowed")))?;
+    let me = String::from_utf8(std::process::Command::new("id").arg("-un").output()?.stdout)?;
+    let l = TcpListener::bind("127.0.0.1:0").await?; let port = l.local_addr()?.port().to_string(); let conf = f("sshd_config");
+    tokio::spawn(async move {
+        let r: Result<()> = async {
+            let s = l.accept().await?.0.into_std()?; s.set_nonblocking(false)?; let io = |s: std::net::TcpStream| std::process::Stdio::from(std::os::fd::OwnedFd::from(s));
+            tokio::process::Command::new("/usr/sbin/sshd").args(["-i", "-f", &conf]).stdin(io(s.try_clone()?)).stdout(io(s)).spawn()?.wait().await?; Ok(())
+        }.await;
+        if let Err(e) = r { eprintln!("sshd: {e:#}"); }
+    });
+    let mut p = tokio::process::Command::new("ssh");
+    p.args(["-F", "/dev/null", "-T", "-p", &port, "-i", &f("user"), "-l", me.trim()]);
+    for o in ["BatchMode=yes", "IdentitiesOnly=yes", "IdentityAgent=none", "StrictHostKeyChecking=yes", "GlobalKnownHostsFile=/dev/null", "LogLevel=ERROR", "HostKeyAlias=em-test", &format!("UserKnownHostsFile={}", f("known"))] { p.args(["-o", o]); }
+    p.args(["127.0.0.1", &format!("'{}' peer ssh", std::env::current_exe()?.display())]);
+    let l = talk("ssh", Arc::new(EmJson), p).await?;
+    l.send(&hello(), &Blobs::default()).await.context("ssh")?; l.recv().await?;
+    std::fs::remove_dir_all(&d)?; // the connection stands, and the keys are not needed again
+    Ok(l)
+}
+fn hello() -> Message { serde_json::from_value(json!({"v":VERSION,"id":"msg_HELLO0000001","seq":1,"thread":"thr_HELLO0000001","from":"agent-1","to":["agent-2"],"kind":"inform","parts":[{"type":"text","text":"hello"}],"hops":0,"created_at":"2026-12-26T12:00:00Z"})).unwrap() }
+/// A message is a file. It is sent into one folder and moved into another when it is whole; the receiver looks only there, takes the files in the
+/// order of their names and deletes what it has read. With one folder, a listing failed now and then because a file was renamed meanwhile. The server and the client are libraries, both by others.
+async fn ftp() -> Result<Link> {
+    use suppaftp::{tokio::AsyncFtpStream, types::FileType};
+    let d = ftp_folder(); for x in ["sending", "inbox"] { std::fs::create_dir_all(d.join(x))?; }
+    let l = TcpListener::bind("127.0.0.1:0").await?; let addr = l.local_addr()?; let root = d.clone();
+    let s = libunftp::ServerBuilder::new(Box::new(move || unftp_sbe_fs::Filesystem::new(root.clone()).expect("the folder of the FTP server"))).build()?;
+    tokio::spawn(async move { if let Err(e) = s.listen_with_listener(l).await { eprintln!("ftp server: {e}"); } });
+    let mk = || async move { let mut c = AsyncFtpStream::connect(addr).await?; c.login("anonymous", "em").await?; c.transfer_type(FileType::Binary).await?; anyhow::Ok(c) };
+    let (put, mut get) = (Arc::new(Mutex::new((mk().await?, 0u64))), mk().await?);
+    get.cwd("inbox").await?;
+    let (tx, rx) = unbounded_channel();
+    tokio::spawn(async move {
+        let r: Result<()> = async { loop {
+            let mut names = get.nlst(None).await?; names.sort();
+            if names.is_empty() { tokio::time::sleep(Duration::from_millis(50)).await; } // each look is a connection of its own
+            for n in names {
+                let mut s = get.retr_as_stream(&n).await?; let mut b = vec![]; s.read_to_end(&mut b).await?; s.finish().await?;
+                get.rm(&n).await?;
+                if tx.send(b).is_err() { return Ok(()); }
+            }
+        } }.await;
+        if let Err(e) = r { eprintln!("ftp receiver: {e:#}"); }
+    });
+    Ok(Link::new("ftp", Arc::new(EmJson), rx, move |b| { let put = put.clone(); async move {
+        let mut g = put.lock().await; g.1 += 1; let n = format!("{:010}.json", g.1);
+        g.0.put_file(format!("sending/{n}"), &mut b.as_slice()).await?;
+        Ok(g.0.rename(format!("sending/{n}"), format!("inbox/{n}")).await?)
+    }}))
+}
+fn ftp_folder() -> std::path::PathBuf { std::env::temp_dir().join(format!("em-ftp-{}", std::process::id())) }
+/// At the end of the run.
+pub fn tidy() { let _ = std::fs::remove_dir_all(ftp_folder()); }
+async fn talk(name: &'static str, codec: Arc<dyn Codec>, mut p: tokio::process::Command) -> Result<Link> {
+    let mut p = p.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).kill_on_drop(true).spawn()?;
     let (i, o) = (p.stdin.take().unwrap(), BufReader::new(p.stdout.take().unwrap()));
     let io = Arc::new(Mutex::new((p, i, o, 0u64)));
     async fn call(g: &mut (tokio::process::Child, tokio::process::ChildStdin, BufReader<tokio::process::ChildStdout>, u64), mut v: Value) -> Result<Value> {
@@ -352,7 +418,7 @@ pub async fn all() -> Result<Vec<Arc<Link>>> {
     if std::env::var_os("EM_BROKERS").is_some() { brokers = vec![nats("127.0.0.1:14222").await?, amqp("amqp://guest:guest@127.0.0.1:15672/%2f").await?, kafka("127.0.0.1:19092").await?]; }
     Ok(vec![unix().await?, child("stdio", Arc::new(EmJson)).await?, http("http", Arc::new(EmJson), "application/json").await?.0, sse("sse", Arc::new(EmJson)).await?, websocket().await?, grpc().await?,
         http("webhook", Arc::new(EmJson), "application/json").await?.0, mqtt().await?, http("cloudevents", Arc::new(CloudEvents), "application/cloudevents+json").await?.0,
-        mcp().await?, http("a2a", Arc::new(A2a), "application/json").await?.0, child("acp", Arc::new(Acp)).await?, sse("ag-ui", Arc::new(AgUi)).await?]
+        mcp().await?, http("a2a", Arc::new(A2a), "application/json").await?.0, child("acp", Arc::new(Acp)).await?, sse("ag-ui", Arc::new(AgUi)).await?, ssh().await?, ftp().await?]
         .into_iter().chain(brokers).map(Arc::new).collect())
 }
 

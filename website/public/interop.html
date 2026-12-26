@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!--metadata--><title>Interoperability tests — Elastic Message</title>
-<meta name="description" content="Explore the 16 tested formats and transports and what a matching message hash establishes.">
+<meta name="description" content="Explore the 18 tested formats and transports and what a matching message hash establishes.">
 <link rel="canonical" href="https://elasticmessage.com/interop">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://elasticmessage.com/interop">
 <meta property="og:title" content="Interoperability tests — Elastic Message">
-<meta property="og:description" content="Explore the 16 tested formats and transports and what a matching message hash establishes.">
+<meta property="og:description" content="Explore the 18 tested formats and transports and what a matching message hash establishes.">
 <meta property="og:image" content="https://elasticmessage.com/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -46,7 +46,7 @@
 </tr>
 <tr>
 <td><strong>Carried</strong>: the body is <code>em</code> JSON</td>
-<td>Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP, Kafka</td>
+<td>Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP, Kafka, SSH, FTP</td>
 <td>The transport does not alter it</td>
 </tr>
 </tbody></table>
@@ -85,6 +85,7 @@
 </tr>
 </tbody></table>
 <p>Links use real sockets. stdio and ACP run the other end as a separate process. NATS, RabbitMQ and Kafka are the real servers in Docker; the MQTT broker is embedded.</p>
+<p><strong>SSH</strong> starts the other end through the real <code>ssh</code> and <code>sshd</code>, with keys made for the run, over one connection on the same computer. <strong>FTP</strong> sends each message as a file, which is moved into the receiver&#39;s folder only when it is whole. Its server and client are libraries by others, joined over a real socket and without encryption. For use between computers it would have to be SFTP or FTPS, which is not tested.</p>
 <h2 id="can-the-test-fail">Can the test fail?</h2>
 <ul>
 <li>Changing or removing any single value must change the hash.</li>
@@ -98,7 +99,7 @@
 <ol>
 <li><strong>Agents.</strong> Nothing here wakes Codex or Claude, or makes one reply. See <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">Evaluation</a>.</li>
 <li><strong>Agreement with other implementations.</strong> Both ends of each translation are ours. The official schemas catch a wrong shape, not a wrong meaning. The next step is to use the official A2A, MCP and ACP libraries as the other end.</li>
-<li><strong>Files over carriers.</strong> A2A, MCP and ACP transfer the bytes. The others transfer only the reference, which is enough on one machine but not between two.</li>
+<li><strong>Files over carriers.</strong> A2A, MCP and ACP transfer the bytes. The others, FTP too, transfer only the reference, which is enough on one machine but not between two.</li>
 <li><strong>JSON formatting.</strong> JSON is compared by meaning. Spacing, key order and repeated keys are not kept. A sender that signs exact bytes has to send a file.</li>
 <li><strong>Failures in the middle.</strong> Killing a broker or a process during a transfer is not tested.</li>
 </ol>

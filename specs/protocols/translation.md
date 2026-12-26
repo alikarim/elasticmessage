@@ -5,7 +5,7 @@ A2A ─▶ gateway ─▶ em ─▶ broker ─▶ em ─▶ adapter ─▶ ACP �
        translate in                     translate out
 ```
 
-Every protocol is translated to `em` and back, never directly to another. Twenty protocols need 20 translators this way, and 190 if each pair were translated directly.
+Every protocol is translated to `em` and back, never directly to another. Twenty-two protocols need 22 translators this way, and 231 if each pair were translated directly.
 
 ## Rules
 
