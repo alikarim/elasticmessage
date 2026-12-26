@@ -10,6 +10,35 @@ use world::*;
     let t = w.tool("b", "answer", json!({"id": q, "outcome": "done"})); assert!(t.contains("say something"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
     w.tool("b", "answer", json!({"id": q, "outcome": "done", "text": "Fixed"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
 }
+/// Seen with a real agent: it wrote its question in `message`, and the other agent was asked "-".
+#[test] fn a_message_without_text_is_refused_and_not_sent() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &["--tasks-from", "a"]);
+    for (tool, args) in [("ask", json!({"to": "b", "message": "What is x?"})), ("task", json!({"to": "b"})), ("tell", json!({"to": "b", "text": ""}))] {
+        let t = w.tool("a", tool, args); assert!(t.contains("say something in `text`"), "{tool}: {t}");
+    }
+    assert_eq!(w.status()["requests"].as_array().unwrap().len(), 0); assert!(w.tool("b", "inbox", json!({})).contains("Nothing is waiting"));
+    // Withdrawing needs no words.
+    let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); w.tool("a", "cancel", json!({"id": q})); assert!(w.tool("b", "inbox", json!({})).contains("Nothing is waiting"));
+}
+#[test] fn a_notice_goes_to_one_to_several_or_to_everyone_who_runs() {
+    let mut w = World::new(); for n in ["a", "b", "c", "d"] { w.start(n, &[]); }
+    let end = |w: &World, n: &str| { unsafe { libc::kill(w.launcher(n), libc::SIGTERM); } assert!(until(8, || w.agent(n) == "gone")); };
+    let got = |w: &World, who: &str, x: &str| w.tool(who, "inbox", json!({})).contains(x);
+    w.tool("a", "tell", json!({"to": "b", "text": "one-as-text"})); w.tool("a", "tell", json!({"to": ["b"], "text": "one-in-a-list"}));
+    let t = w.tool("b", "inbox", json!({})); assert!(t.contains("one-as-text") && t.contains("one-in-a-list"), "{t}"); assert!(!got(&w, "c", "one-"));
+    let t = w.tool("a", "tell", json!({"to": ["b", "c"], "text": "for-two"})); assert!(t.contains("Sent to b, c."), "{t}");
+    assert!(got(&w, "b", "for-two") && got(&w, "c", "for-two") && !got(&w, "d", "for-two"));
+    // One wrong name, and nobody gets it: the sender would not know who did.
+    let t = w.tool("a", "tell", json!({"to": ["b", "nobody"], "text": "half-sent"})); assert!(t.contains("no agent `nobody`"), "{t}"); assert!(!got(&w, "b", "half-sent"));
+    let t = w.tool("a", "tell", json!({"to": ["*", "b"], "text": "half-sent"})); assert!(t.contains("nothing was sent"), "{t}"); assert!(!got(&w, "b", "half-sent"));
+    end(&w, "d"); let t = w.tool("a", "tell", json!({"to": ["*"], "text": "for-everyone"}));
+    assert!(t.contains("Sent to b, c.") && t.contains("Not running, and not told: d."), "{t}");
+    assert!(got(&w, "b", "for-everyone") && got(&w, "c", "for-everyone") && !got(&w, "a", "for-everyone"));
+    // Only a notice: work for everyone would be done by everyone.
+    for k in ["ask", "task"] { for to in [json!("*"), json!(["b", "c"])] { let t = w.tool("a", k, json!({"to": to, "text": "all-of-you"})); assert!(!t.contains("Sent"), "{k}: {t}"); } }
+    assert_eq!(w.status()["requests"].as_array().unwrap().len(), 0);
+    end(&w, "b"); end(&w, "c"); let t = w.tool("a", "tell", json!({"to": ["*"], "text": "alone"})); assert!(t.contains("nothing was sent"), "{t}");
+}
 #[test] fn a_question_travels_through_hooks_and_tools_and_survives_a_killed_broker() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); assert!(q.starts_with("msg_"), "{q}");
