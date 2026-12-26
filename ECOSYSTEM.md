@@ -15,7 +15,9 @@ What speaks Elastic Message today. Nothing on this page is part of the protocol,
 |---|---|---|
 | Claude Code | Works | [How](specs/adapters/claude-code.md) |
 | Codex | Works | [How](specs/adapters/codex.md) |
-| Antigravity, Kiro, Gemini, OpenCode | Studied, not built | [Table](specs/adapters/README.md) |
+| Antigravity | Works | [How](specs/adapters/agy.md) |
+| Pi | Works | [How](specs/adapters/pi.md) |
+| Kiro, Gemini, OpenCode | Studied, not built | [Table](specs/adapters/README.md) |
 
 ## Client applications
 

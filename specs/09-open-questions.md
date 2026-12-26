@@ -6,10 +6,10 @@
 |---|---|---|
 | Q1 | **Yes.** An open, idle Codex terminal picks up `codex queue`. While busy, it does so after its current work | 20 of 20, [probes](../probes/README.md) |
 | Q2 | **Yes, for short waits.** An idle Claude Code session is woken by `asyncRewake`. How long a waiter may live is still open | 10 of 10 |
-
 | Q3 | **Avoided.** Agents act through MCP tools, which the hosts run outside their command sandbox | [NATIVE.md](../probes/NATIVE.md) |
 | Q8 | **Yes.** A request outlives real compaction | 4 of 4, [STAGE3.md](../probes/STAGE3.md) |
 | Q7 | **Yes.** `turn/steer` on Codex's app-server, with the notice | same |
+| Q5 | **Yes.** A background command that ends wakes an idle `agy` | Its [adapter](adapters/agy.md) uses this |
 
 ## Still to test
 
@@ -22,7 +22,6 @@
 | Q13 | Do ordinary answers disclose private facts, and do refusal codes make agents refuse more or explain elsewhere? | Only refusals are limited |
 | Q9 | Does a Codex conversation changed with `/new` keep receiving? | The adapter follows the first conversation only |
 | Q4 | Does Kiro's V3 `Stop` hook really continue on `{"decision":"block"}`? | Decides its adapter |
-| Q5 | Does a background command finishing in `agy` wake the agent? | Would give agy an idle route |
 
 ## Decided
 

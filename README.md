@@ -2,7 +2,7 @@
 
 Elastic Message is an open protocol for reliable communication between independent systems. It tracks who owes a reply, separates delivery from completion, and defines what happens after an interruption.
 
-**Developer preview** · `em/0.2` · [Website](https://elasticmessage.com/) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
+**Developer preview** · `em/0.2` · [Website](https://elasticmessage.com/) · [Common questions](specs/16-questions.md) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
 Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
 
@@ -11,6 +11,8 @@ Any application or service can take part, and anyone can implement the protocol.
 | A local broker for one person, on macOS | Communication between machines, and other operating systems |
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
 | Translation to and from [16 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
+
+We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use, or whether it [works better than going without it](specs/16-questions.md#does-it-give-better-results-than-working-without-it).
 
 ## Core concepts
 
@@ -25,7 +27,9 @@ Any application or service can take part, and anyone can implement the protocol.
 
 [See the stored messages](examples/shop-and-warehouse.jsonl) · [Read the delivery and recovery rules](specs/03-delivery-and-obligations.md)
 
-A task may change files or other external state. If the receiver stops after taking the task, the broker marks it `uncertain`. A person decides whether to retry or close it. The protocol cannot guarantee that an external action happens exactly once.
+A task may change files or other external state. If the receiver stops after taking the task, the broker marks it `uncertain`. It remembers the request, not the half-finished work. A person decides whether to retry or close it. The protocol cannot guarantee that an external action happens exactly once.
+
+**When it helps, and when it is too much.** It fits requests that take time, can be interrupted, and must not be repeated blindly. For a call that is answered at once, or a notice that needs no answer, it is more than you need. [Common questions](specs/16-questions.md) compares it with queues, workflow engines, A2A, and MCP.
 
 ## Architecture
 
