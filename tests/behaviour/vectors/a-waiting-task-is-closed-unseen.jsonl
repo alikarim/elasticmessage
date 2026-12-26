@@ -1,0 +1,19 @@
+{"about": "A task that went to the person because of a missing permission was given to nobody, so its receiver hears nothing of a close or a cancel", "rules": ["EM-IDN-025"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c-a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "state", "session": "B", "state": "working"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "text 2"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 2, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "c-b"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "state", "session": "B2", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated", "msg_0000000002": "escalated"}}}
+{"ask": {"at": 4, "op": "take", "session": "A", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"notice": "msg_0000000001"}, {"notice": "msg_0000000002"}]}}
+{"ask": {"at": 4, "op": "confirm", "session": "A", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "pending", "session": "B2"}, "answer": {"ok": false}}
+{"ask": {"at": 5, "op": "close", "id": "msg_0000000001"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "send", "session": "A", "id": "msg_0000000003", "kind": "cancel", "to": [], "parts": [{"type": "text", "text": "text 3"}], "reply_to": "msg_0000000002", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000003", "repeat": false}}}
+{"ask": {"at": 5, "op": "take", "session": "B2", "point": "idle", "claim": "k2"}, "answer": {"ok": []}}
+{"ask": {"at": 5, "op": "take", "session": "A", "point": "idle", "claim": "k3"}, "answer": {"ok": [{"notice": "msg_0000000001"}]}}
+{"ask": {"at": 5, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "cancelled", "msg_0000000002": "cancelled"}}}

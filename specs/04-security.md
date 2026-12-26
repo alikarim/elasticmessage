@@ -26,6 +26,7 @@ There are no tokens to leak, copy or renew. A reused process id is not mistaken 
 3. **Messages never answer permission prompts.** Nothing is put into a `blocked` session while its prompt may be open ([when](12-broker.md#take)).
 4. **All messages stay within one project.** A project is a repository, or a folder outside one.
 5. **Tasks need the person's word,** given when the agent is started. In our client app that is `--tasks-from`.
+   It counts for the session that is given the task, not only for the one that ran when it was sent.
    A question may not change anything, so that it cannot be used to get work done without this permission. The receiving agent applies this, not the broker.
 6. **Connecting an agent changes no configuration.** Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.
 7. **Peer text is escaped** so that it cannot leave its wrapper.

@@ -60,6 +60,12 @@ function sessionOf(q) {
   return s && s.state !== 'gone' ? s : refuse('denied');
 }
 
+// R7: whether the live session of the debtor, if there is one, takes this request from its requester.
+function allowed(r) {
+  const s = db.sessions[db.latest[r.debtor]];
+  return r.kind !== 'task' || s.state === 'gone' || s.tasksFrom.includes(r.requester);
+}
+
 function open(q) {
   if (!NAME.test(q.agent) || q.agent === 'broker' || q.agent === 'user') refuse('invalid');
   const last = db.sessions[db.latest[q.agent]];
@@ -67,8 +73,10 @@ function open(q) {
   const conversation = q.conversation ?? null;
   db.sessions[q.session] = { label: q.session, agent: q.agent, project: q.project, tasksFrom: q.tasks_from ?? [], conversation, state: 'starting', prolonged: 0 };
   db.latest[q.agent] = q.session;
-  for (const r of liveOf(q.agent))                                           // I2
-    if (givenOut(r) && (conversation === null || db.sessions[r.seenBy].conversation !== conversation)) handOver(r, 'uncertain');
+  for (const r of liveOf(q.agent)) {
+    if (givenOut(r) && (conversation === null || db.sessions[r.seenBy].conversation !== conversation)) handOver(r, 'uncertain'); // I2
+    else if (r.state === 'open' && !allowed(r)) handOver(r, 'escalated');    // R7
+  }
 }
 
 function conversation(q) {
@@ -155,11 +163,11 @@ function send(q, at) {
   if (kind !== 'cancel' || everGivenOut(r)) for (const name of to) enqueue(id, name, content.timing);
   if (REQUEST.includes(kind)) {
     db.requests[id] = { id, seq: db.seq, kind, requester: s.agent, debtor: to[0], state: 'open', ends: life === null ? null : at + life,
-      reminders: 0, progress: 0, waitsFor: null, seenBy: null, acceptedBy: null, retried: false };
+      reminders: 0, progress: 0, waitsFor: null, seenBy: null, acceptedBy: null, begun: false, retried: false };
     const about = db.requests[reply_to];
     if (about && about.debtor === s.agent && !closed(about)) about.waitsFor = id; // the newest question (N1)
-  } else if (kind === 'accept') { r.state = 'accepted'; r.acceptedBy = id; }
-  else if (kind === 'progress') { r.progress++; r.reminders = 0; }           // W2
+  } else if (kind === 'accept') { r.state = 'accepted'; r.acceptedBy = id; r.begun = true; }
+  else if (kind === 'progress') { r.progress++; r.reminders = 0; r.begun = true; }           // W2
   else if (CLOSES[kind]) finish(r, CLOSES[kind]);
   return { id, repeat: false };
 }
@@ -192,6 +200,7 @@ function checkAnswer(m) {
     if (twin) return twin.id;
   }
   if (closed(r)) refuse('not_open');
+  if (m.kind === 'decline' && r.begun) refuse('denied');                      // R8
   if (CLOSES[m.kind]) return;
   if (withPerson(r)) refuse('denied');                                       // R3
   if (m.kind === 'accept' && r.state === 'accepted') return same(db.messages[r.acceptedBy].content, m) ? r.acceptedBy : refuse('not_open');
@@ -274,7 +283,8 @@ function confirm(q) {                                                        // 
 function retry(q) {
   const r = db.requests[q.id];
   if (!r || !withPerson(r)) refuse('not_open');
-  Object.assign(r, { state: 'open', reminders: 0, retried: true });
+  if (!allowed(r)) refuse('denied');                                         // R7
+  Object.assign(r, { state: 'open', reminders: 0, begun: false, retried: true });
   Object.assign(deliveryOf(r), { state: 'queued', attempts: 0, session: null }); // the number stays: D2
 }
 

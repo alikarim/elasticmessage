@@ -34,7 +34,7 @@ In Claude Code, try this prompt.
 ./target/release/em status
 ```
 
-By default, agents can exchange questions and notes. To let one give tasks to another, use [`--tasks-from`](../specs/05-interfaces.md) when starting the receiving agent.
+By default, agents can exchange questions and notes. To let one give tasks to another, use [`--tasks-from`](../specs/05-interfaces.md) when starting the receiving agent. Give it each time you start that agent: a task still waiting from an agent you leave out comes to you instead.
 
 `em run claude` is a command of the client application, not of the protocol. It starts Claude Code with its adapter; from then on the adapter talks to the broker itself. Another application may start agents in its own way.
 
