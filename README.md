@@ -38,9 +38,9 @@ Client applications and adapters are independent participants. Each speaks the p
 
 ## Protocols and transports
 
-The [interoperability suite](specs/10-conformance.md) tests **16 integrations** across **240 directional pairs**. The reference broker itself listens on a local Unix socket.
+The [interoperability suite](specs/10-conformance.md) tests **16 integrations**, each to and from every other: **240 directional pairs**. The reference broker itself listens on a local Unix socket.
 
-![Six protocols are translated into their own fields: CloudEvents, gRPC, A2A, MCP, ACP, AG-UI. Ten carry EM JSON unchanged: Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka.](website/public/protocols.svg)
+![Sixteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The table below names them.](website/public/protocols.svg)
 
 GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main and on pull requests. The full 240-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.
 

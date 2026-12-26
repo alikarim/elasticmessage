@@ -15,32 +15,37 @@ ${body.join('\n')}
 `);
 
 // ---- protocols
-// The three with `manual` need a real server in Docker, so the tests of a pull request leave them out.
-const translated=[['Events and calls',['CloudEvents','gRPC']],['Agents and tools',['A2A','MCP','ACP','AG-UI']]];
-const carried=[['Local',['Unix socket','stdio']],['Web',['HTTP','SSE','WebSocket','Webhook']],['Message brokers',['MQTT','NATS','AMQP (RabbitMQ)','Kafka']]];
+// All around the middle: a left and a right side would look like an input and an output, and each one is tested to and from every other.
+// Those that are translated are spread over all sides, for the same reason. Colour tells them apart.
+const around={top:['HTTP','A2A','WebSocket','gRPC','SSE'],left:['Unix socket','MCP','stdio'],right:['CloudEvents','Webhook','ACP'],bottom:['MQTT','AG-UI','Kafka','NATS','AMQP (RabbitMQ)']};
+const translated=['CloudEvents','gRPC','A2A','MCP','ACP','AG-UI'];
+// These need a real server in Docker, so the tests of a pull request leave them out.
 const manual=['NATS','AMQP (RabbitMQ)','Kafka'];
+const all=Object.values(around).flat(),carried=all.filter(n=>!translated.includes(n));
+if(new Set(all).size!==16||carried.length!==10) throw Error('The graph names '+all.length+' protocols');
 {
- const top=104,H=36,GAP=8,LABEL=26,BETWEEN=16,CW=190,CX=W/2,bodyH=10*H+7*GAP+3*LABEL+2*BETWEEN,cy=top+bodyH/2,h=top+bodyH+74,out=[],lines=[];
- const column=(groups,x,left)=>{
-  const n=groups.reduce((k,g)=>k+g[1].length,0),free=bodyH-n*H-groups.length*LABEL-(groups.length-1)*BETWEEN,gap=left?Math.min(20,free/(n-groups.length)):GAP;
-  let y=top+(bodyH-(n*H+(n-groups.length)*gap+groups.length*LABEL+(groups.length-1)*BETWEEN))/2;
-  for(const [name,items] of groups){
-   out.push(text(x,y+14,name,{size:13,weight:600,fill:MUTED,anchor:'start'})); y+=LABEL;
-   items.forEach((s,i)=>{
-    const dash=manual.includes(s),m=y+H/2,from=left?x+CW:x,to=left?CX-104:CX+104,bend=(to-from)*.55,end=cy+(m-cy)*.17;
-    lines.push(`<path d="M${from} ${m}C${from+bend} ${m} ${to-bend} ${end.toFixed(1)} ${to} ${end.toFixed(1)}" fill="none" stroke="${ACCENT}" stroke-opacity=".55" stroke-width="1.6"${dash?' stroke-dasharray="5 4"':''}/>`);
-    out.push(box(x,y,CW,H,{dash}),text(x+CW/2,m+5.5,s,{weight:550})); y+=H+(i<items.length-1?gap:0);
-   });
-   y+=BETWEEN;
+ const h=604,CW=158,H=40,CX=W/2,CY=316,HW=124,HH=74,top=112,bottom=2*CY-top-H,out=[],lines=[];
+ const chip=(name,x,y,side)=>{
+  const dash=manual.includes(name),own=translated.includes(name),mx=x+CW/2,my=y+H/2;
+  let d;
+  if(side==='top'||side==='bottom'){
+   const from=side==='top'?y+H:y,to=side==='top'?CY-HH:CY+HH,ex=CX+(mx-CX)*.24,b=(to-from)*.6;
+   d=`M${mx} ${from}C${mx} ${from+b} ${ex.toFixed(1)} ${to-b} ${ex.toFixed(1)} ${to}`;
+  }else{
+   const from=side==='left'?x+CW:x,to=side==='left'?CX-HW:CX+HW,ey=CY+(my-CY)*.5,b=(to-from)*.55;
+   d=`M${from} ${my}C${from+b} ${my} ${to-b} ${ey} ${to} ${ey}`;
   }
+  lines.push(`<path d="${d}" fill="none" stroke="${ACCENT}" stroke-opacity=".55" stroke-width="1.6"${dash?' stroke-dasharray="5 4"':''}/>`);
+  out.push(box(x,y,CW,H,{dash,fill:own?'#ffe3d6':'#fff',stroke:own?'#f3a486':'#cfcfce'}),text(mx,my+5.5,name,{weight:550,fill:own?'#842800':INK}));
  };
- const L=44,Rx=W-44-CW;
- out.push(text(L,46,'Translated',{size:20,weight:650,anchor:'start'}),text(L,69,'into the protocol’s own fields',{size:14,fill:MUTED,anchor:'start'}));
- out.push(text(Rx,46,'Carried',{size:20,weight:650,anchor:'start'}),text(Rx,69,'as EM JSON, unchanged',{size:14,fill:MUTED,anchor:'start'}));
- column(translated,L,true); column(carried,Rx,false);
- out.push(box(CX-104,cy-68,208,136,{fill:'#fff0e9',stroke:ACCENT,width:2,r:18}),mark(CX-21,cy-58,42),text(CX,cy+14,'Elastic Message',{size:20,weight:680,fill:'#842800'}),text(CX,cy+42,'em/0.2',{size:15,fill:'#842800',mono:true}));
- out.push(`<path d="M44 ${h-34}h30" stroke="${ACCENT}" stroke-width="1.8"/>`,text(84,h-29,'Tested with every change',{size:13.5,fill:MUTED,anchor:'start'}),`<path d="M274 ${h-34}h30" stroke="${ACCENT}" stroke-width="1.8" stroke-dasharray="5 4"/>`,text(314,h-29,'Tested in the full run, started by hand',{size:13.5,fill:MUTED,anchor:'start'}),text(W-44,h-29,'Both ends use this project’s code',{size:13.5,fill:MUTED,anchor:'end'}));
- file('protocols.svg',h,'Protocols and transports tested with Elastic Message','Six protocols are translated into their own fields: '+translated.flatMap(g=>g[1]).join(', ')+'. Ten carry EM JSON unchanged: '+carried.flatMap(g=>g[1]).join(', ')+'. '+manual.join(', ')+' are tested in the full run, which is started by hand.',[...lines,...out]);
+ const M=40,step=(W-2*M-CW)/4;
+ around.top.forEach((n,i)=>chip(n,M+i*step,top,'top')); around.bottom.forEach((n,i)=>chip(n,M+i*step,bottom,'bottom'));
+ around.left.forEach((n,i)=>chip(n,M,CY-H/2+(i-1)*70,'left')); around.right.forEach((n,i)=>chip(n,W-M-CW,CY-H/2+(i-1)*70,'right'));
+ out.push(box(CX-HW,CY-HH,2*HW,2*HH,{fill:'#fff0e9',stroke:ACCENT,width:2,r:20}),mark(CX-23,CY-64,46),text(CX,CY+13,'Elastic Message',{size:22,weight:680,fill:'#842800'}),text(CX,CY+44,'em/0.2',{size:16,fill:'#842800',mono:true}));
+ out.push(text(CX,48,'From any of the 16 to any other',{size:21,weight:650}),text(CX,75,'Tested in both directions, 240 pairs, always through the same EM message',{size:14.5,fill:MUTED}));
+ const y=h-34,key=(x,s)=>text(x,y+4.5,s,{size:13.5,fill:MUTED,anchor:'start'});
+ out.push(box(M,y-9,26,18,{r:5,fill:'#ffe3d6',stroke:'#f3a486'}),key(M+35,'Translated into its own fields'),box(M+262,y-9,26,18,{r:5,stroke:'#cfcfce'}),key(M+297,'Carries EM JSON'),`<path d="M${M+440} ${y}h30" stroke="${ACCENT}" stroke-width="1.8" stroke-dasharray="5 4"/>`,key(M+480,'Full run only, started by hand'),text(W-M,y+4.5,'Both ends: our own code',{size:13.5,fill:MUTED,anchor:'end'}));
+ file('protocols.svg',h,'Protocols and transports tested with Elastic Message','Any of the 16 can be the source or the destination. Translated into their own fields: '+translated.join(', ')+'. Carry EM JSON: '+carried.join(', ')+'. '+manual.join(', ')+' are tested in the full run, which is started by hand.',[...lines,...out]);
 }
 
 // ---- architecture
