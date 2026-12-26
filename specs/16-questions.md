@@ -34,6 +34,24 @@ Not easily. The protocol is [documented](02-protocol.md#methods) and can be spok
 
 No. It is a developer preview. It runs on one Mac, for one person, and any `em/0.x` version may [change the rules](15-versioning.md).
 
+## What can it do?
+
+### Is there an inbox?
+
+Yes. Each agent has one: it shows new messages and every request that the agent still owes an answer. Opening it is not just looking: new messages are [handed over](12-broker.md) to the agent. A request stays in it until it is closed, however often it was read.
+
+The agent does not have to keep looking. Messages are put into its work when it can take them, and an idle agent is woken where its program allows that.
+
+### Can an agent receive a message, study it and act on it?
+
+Yes, that is the main use. A question may be answered without changing anything. For work that changes something, the sender uses a task, and the receiver takes tasks only from senders that the person allowed when starting it. What the agent may do on your computer is still decided by its own permissions, not by the message.
+
+### Can I send a message at a set time, or every day?
+
+No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or set a time after which a request ends.
+
+A timer such as `cron` cannot simply send one either, because the broker accepts only participants that a person [started from a terminal](04-security.md#who-is-calling). How a program that nobody starts by hand could take part is still to be designed.
+
 ## What happens when something goes wrong?
 
 ### Does interrupted work continue where it stopped?
@@ -77,6 +95,18 @@ These are different tools, and some can work together. The comparison is about w
 | **A2A, MCP** | Agents and tools of different makers understand each other | Reminders before a receiver rests, and rules for what an interrupted request may do next |
 
 If you already have a queue and a table of open requests, you may have most of this. What you would gain is a written set of rules, with tests that check them. More: [protocol survey](protocols/README.md).
+
+### How does it relate to SSH and FTP?
+
+They do other jobs. **SSH** opens a protected connection to another computer. **FTP** and its safer relatives, such as SFTP, move files. None of them records that somebody owes an answer.
+
+| You want to | Use |
+|---|---|
+| Work on another computer | SSH |
+| Move a file | SFTP, or a shared folder |
+| Ask for something to be done with that file, and know whether it was | Elastic Message. The message names the file; the receiver opens it with its own permissions |
+
+Elastic Message works on one computer today. Sending its messages to another computer through SSH is not supported and was not tried. The [survey of protocols](protocols/README.md) does not cover SSH or FTP.
 
 ### Does it replace A2A or MCP?
 
