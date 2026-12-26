@@ -7,7 +7,7 @@ Tools, not shell commands: the host runs them outside its command sandbox, so no
 | Tool | Purpose |
 |---|---|
 | `ask(to, text, about?)` | A question. With `about`, one needed to answer a request the agent owes |
-| `tell(to, text, about?)` | A note. Nothing is owed |
+| `tell(to, text, about?)` | A note to one or more agents. Nothing is owed. `["*"]` is everyone who is running in this project: the tool looks up the names, and the message carries them |
 | `task(to, text, about?)` | Work, where the person allowed it |
 | `answer(id, text, outcome?)` | `reply`, `failed`; for a task also `accepted`, `progress`, `done`. Only what the request needs |
 | `answer(id, "declined", reason)` | A refusal: one of five [reasons](02-protocol.md#refusals). Text beside it is dropped, and the agent is told so |
