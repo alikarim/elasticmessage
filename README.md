@@ -49,7 +49,7 @@ GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main a
 | Translated into the protocol’s own fields (6) | CloudEvents, gRPC, A2A, MCP, ACP, AG-UI |
 | Carried as EM JSON (10) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka |
 
-For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both endpoints use this project’s code. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
+For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both the sender and the receiver are this project’s own code, so this does not yet show that it works with another vendor’s program. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
 
 [Run the interoperability tests](tests/README.md#interoperability) · [Explore the mappings](specs/protocols/translation.md)
 

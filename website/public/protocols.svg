@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 604" width="960" height="604" role="img" aria-labelledby="t d" font-family="Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 632" width="960" height="632" role="img" aria-labelledby="t d" font-family="Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <title id="t">Protocols and transports tested with Elastic Message</title>
-<desc id="d">Any of the 16 can be the source or the destination. Translated into their own fields: CloudEvents, gRPC, A2A, MCP, ACP, AG-UI. Carry EM JSON: HTTP, WebSocket, SSE, Unix socket, stdio, Webhook, MQTT, Kafka, NATS, AMQP (RabbitMQ). NATS, AMQP (RabbitMQ), Kafka are tested in the full run, which is started by hand.</desc>
-<rect x="0.75" y="0.75" width="958.5" height="602.5" rx="18" fill="#fcfcfb" stroke="#d9d9d8" stroke-width="1.25"/>
+<desc id="d">Any of the 16 can be the source or the destination. Translated into their own fields: CloudEvents, gRPC, A2A, MCP, ACP, AG-UI. Carry EM JSON: HTTP, WebSocket, SSE, Unix socket, stdio, Webhook, MQTT, Kafka, NATS, AMQP (RabbitMQ). NATS, AMQP (RabbitMQ), Kafka are tested in the full run, which is started by hand. Not yet tested with another vendor’s program as sender or receiver.</desc>
+<rect x="0.75" y="0.75" width="958.5" height="630.5" rx="18" fill="#fcfcfb" stroke="#d9d9d8" stroke-width="1.25"/>
 <path d="M119 152C119 206 393.4 188 393.4 242" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
 <path d="M299.5 152C299.5 206 436.7 188 436.7 242" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
 <path d="M480 152C480 206 480.0 188 480.0 242" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
@@ -56,11 +56,11 @@
 <text x="480" y="360" font-size="16" font-weight="400" fill="#842800" text-anchor="middle" font-family="SFMono-Regular,Consolas,'Liberation Mono',monospace">em/0.2</text>
 <text x="480" y="48" font-size="21" font-weight="650" fill="#181818" text-anchor="middle">From any of the 16 to any other</text>
 <text x="480" y="75" font-size="14.5" font-weight="400" fill="#5c5d61" text-anchor="middle">Tested in both directions, 240 pairs, always through the same EM message</text>
-<rect x="40" y="561" width="26" height="18" rx="5" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
-<text x="75" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Translated into its own fields</text>
-<rect x="302" y="561" width="26" height="18" rx="5" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
-<text x="337" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Carries EM JSON</text>
-<path d="M480 570h30" stroke="#ee5624" stroke-width="1.8" stroke-dasharray="5 4"/>
-<text x="520" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Full run only, started by hand</text>
-<text x="920" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="end">Both ends: our own code</text>
+<rect x="130" y="561" width="26" height="18" rx="5" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
+<text x="165" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Translated into its own fields</text>
+<rect x="392" y="561" width="26" height="18" rx="5" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
+<text x="427" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Carries EM JSON</text>
+<path d="M570 570h30" stroke="#ee5624" stroke-width="1.8" stroke-dasharray="5 4"/>
+<text x="610" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Full run only, started by hand</text>
+<text x="480" y="608" font-size="13.5" font-weight="600" fill="#5c5d61" text-anchor="middle">Not yet tested with another vendor’s program as sender or receiver</text>
 </svg>
