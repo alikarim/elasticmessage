@@ -28,7 +28,7 @@ No. The rules do not depend on what kind of program takes part. AI coding agents
 
 ### Can I connect my own service today?
 
-Not easily. The protocol is [documented](02-protocol.md#methods) and can be spoken from any language over a local Unix socket. But the reference broker accepts a participant only if a person [started it from a terminal](04-security.md#who-is-calling), and there is no ready adapter for services. Today it is best suited to trying the protocol, or to [building your own part](14-implementing.md).
+Not easily. The protocol is [documented](02-protocol.md#methods) and can be spoken from any language over a local Unix socket. But today's broker accepts only participants that a person [has started](04-security.md#who-is-calling), and there is no ready adapter for services. That is a limit of this broker, not of the protocol, which leaves open how a participant is recognized. Today it is best suited to trying the protocol, or to [building your own part](14-implementing.md).
 
 ### Is it ready for production?
 
@@ -46,11 +46,23 @@ The agent does not have to keep looking. Messages are put into its work when it 
 
 Yes, that is the main use. A question may be answered without changing anything. For work that changes something, the sender uses a task, and the receiver takes tasks only from senders that the person allowed when starting it. What the agent may do on your computer is still decided by its own permissions, not by the message.
 
+### Does the sender have to know how the receiver is connected?
+
+No, and it should not have to. The sender names the receiver and writes one kind of message. The [adapter](01-architecture.md) of the receiver knows how to reach that program, and the answer comes back in the same way. The receiver can change how it is connected, and the sender does not notice.
+
+If a message contains something that the receiver's side cannot take, it is refused and the sender is told. It is not changed silently.
+
+### Can I send to several receivers, or to everyone?
+
+A **notice** can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for "everyone" yet.
+
+A **question or a task** has exactly one receiver, so that it is always clear who owes the answer. To ask three, send three requests. Groups, roles and topics to subscribe to do not exist.
+
 ### Can I send a message at a set time, or every day?
 
 No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or set a time after which a request ends.
 
-A timer such as `cron` cannot simply send one either, because the broker accepts only participants that a person [started from a terminal](04-security.md#who-is-calling). How a program that nobody starts by hand could take part is still to be designed.
+A timer such as `cron` cannot simply send one either, because today's broker accepts only participants that a person [has started](04-security.md#who-is-calling). Letting other programs take part is still to be designed.
 
 ## What happens when something goes wrong?
 
@@ -106,15 +118,15 @@ They do other jobs. **SSH** opens a protected connection to another computer. **
 | Move a file | SFTP, or a shared folder |
 | Ask for something to be done with that file, and know whether it was | Elastic Message. The message names the file; the receiver opens it with its own permissions |
 
-Elastic Message works on one computer today. Sending its messages to another computer through SSH is not supported and was not tried. The [survey of protocols](protocols/README.md) does not cover SSH or FTP.
+They can also **carry** Elastic Message: both are among the [18 tested formats and transports](10-conformance.md), and messages came out unchanged. That was tested on one computer. Connecting brokers or participants on different computers is not built yet.
 
 ### Does it replace A2A or MCP?
 
 No. Messages can be [translated](protocols/translation.md) to and from both. That translation is tested code in this repository, not a bridge that you can install.
 
-### What do the 240 pairs show?
+### What do the 306 pairs show?
 
-That a message goes from each of 16 formats and transports to each other one and comes out unchanged. This project's own code sends and receives in every pair. So it does not show that another vendor's program understands the message in the same way. See [Interoperability tests](10-conformance.md).
+That a message goes from each of 18 formats and transports to each other one and comes out unchanged. This project's own code sends and receives in every pair. So it does not show that another vendor's program understands the message in the same way. See [Interoperability tests](10-conformance.md).
 
 ## What was measured?
 

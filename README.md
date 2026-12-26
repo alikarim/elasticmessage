@@ -10,7 +10,7 @@ Any application or service can take part, and anyone can implement the protocol.
 | --- | --- |
 | A local broker for one person, on macOS | Communication between machines, and other operating systems |
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
-| Translation to and from [16 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
+| Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
 
 We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use, or whether it [works better than going without it](specs/16-questions.md#does-it-give-better-results-than-working-without-it).
 
@@ -48,16 +48,16 @@ Client applications and adapters are independent participants. Each speaks the p
 
 ## Protocols and transports
 
-The [interoperability suite](specs/10-conformance.md) tests **16 integrations**, each to and from every other: **240 directional pairs**. The reference broker itself listens on a local Unix socket.
+The [interoperability suite](specs/10-conformance.md) tests **18 integrations**, each to and from every other: **306 directional pairs**. The reference broker itself listens on a local Unix socket.
 
-![Sixteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The table below names them.](website/public/protocols.svg)
+![Eighteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The table below names them.](website/public/protocols.svg)
 
-GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main and on pull requests. The full 240-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.
+GitHub Actions tests 15 integrations (210 directional pairs) on pushes to main and on pull requests. The full 306-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.
 
 | How the message travels | Tested integrations |
 | --- | --- |
 | Translated into the protocol’s own fields (6) | CloudEvents, gRPC, A2A, MCP, ACP, AG-UI |
-| Carried as EM JSON (10) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka |
+| Carried as EM JSON (12) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka, SSH, FTP |
 
 For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both the sender and the receiver are this project’s own code, so this does not yet show that it works with another vendor’s program. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
 

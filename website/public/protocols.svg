@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 632" width="960" height="632" role="img" aria-labelledby="t d" font-family="Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <title id="t">Protocols and transports tested with Elastic Message</title>
-<desc id="d">Any of the 16 can be the source or the destination. Translated into their own fields: CloudEvents, gRPC, A2A, MCP, ACP, AG-UI. Carry EM JSON: HTTP, WebSocket, SSE, Unix socket, stdio, Webhook, MQTT, Kafka, NATS, AMQP (RabbitMQ). NATS, AMQP (RabbitMQ), Kafka are tested in the full run, which is started by hand. Not yet tested with another vendor’s program as sender or receiver.</desc>
+<desc id="d">Any of the 18 can be the source or the destination. Translated into their own fields: CloudEvents, gRPC, A2A, MCP, ACP, AG-UI. Carry EM JSON: HTTP, WebSocket, SSE, Unix socket, stdio, SSH, FTP, Webhook, MQTT, Kafka, NATS, AMQP (RabbitMQ). NATS, AMQP (RabbitMQ), Kafka are tested in the full run, which is started by hand. Not yet tested with another vendor’s program as sender or receiver.</desc>
 <rect x="0.75" y="0.75" width="958.5" height="630.5" rx="18" fill="#fcfcfb" stroke="#d9d9d8" stroke-width="1.25"/>
 <path d="M119 152C119 206 393.4 188 393.4 242" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
 <path d="M299.5 152C299.5 206 436.7 188 436.7 242" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
@@ -12,12 +12,14 @@
 <path d="M480 480C480 426 480.0 444 480.0 390" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="5 4"/>
 <path d="M660.5 480C660.5 426 523.3 444 523.3 390" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="5 4"/>
 <path d="M841 480C841 426 566.6 444 566.6 390" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="5 4"/>
-<path d="M198 246C284.9 246 269.1 281 356 281" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
-<path d="M198 316C284.9 316 269.1 316 356 316" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
-<path d="M198 386C284.9 386 269.1 351 356 351" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
-<path d="M762 246C675.1 246 690.9 281 604 281" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
-<path d="M762 316C675.1 316 690.9 316 604 316" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
-<path d="M762 386C675.1 386 690.9 351 604 351" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M198 223C284.9 223 269.1 269.5 356 269.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M198 285C284.9 285 269.1 300.5 356 300.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M198 347C284.9 347 269.1 331.5 356 331.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M198 409C284.9 409 269.1 362.5 356 362.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M762 223C675.1 223 690.9 269.5 604 269.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M762 285C675.1 285 690.9 300.5 604 300.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M762 347C675.1 347 690.9 331.5 604 331.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
+<path d="M762 409C675.1 409 690.9 362.5 604 362.5" fill="none" stroke="#ee5624" stroke-opacity=".55" stroke-width="1.6"/>
 <rect x="40" y="112" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
 <text x="119" y="137.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">HTTP</text>
 <rect x="220.5" y="112" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
@@ -38,24 +40,28 @@
 <text x="660.5" y="505.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">NATS</text>
 <rect x="762" y="480" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25" stroke-dasharray="5 4"/>
 <text x="841" y="505.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">AMQP (RabbitMQ)</text>
-<rect x="40" y="226" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
-<text x="119" y="251.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">Unix socket</text>
-<rect x="40" y="296" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
-<text x="119" y="321.5" font-size="16" font-weight="550" fill="#842800" text-anchor="middle">MCP</text>
-<rect x="40" y="366" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
-<text x="119" y="391.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">stdio</text>
-<rect x="762" y="226" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
-<text x="841" y="251.5" font-size="16" font-weight="550" fill="#842800" text-anchor="middle">CloudEvents</text>
-<rect x="762" y="296" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
-<text x="841" y="321.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">Webhook</text>
-<rect x="762" y="366" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
-<text x="841" y="391.5" font-size="16" font-weight="550" fill="#842800" text-anchor="middle">ACP</text>
+<rect x="40" y="203" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
+<text x="119" y="228.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">Unix socket</text>
+<rect x="40" y="265" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
+<text x="119" y="290.5" font-size="16" font-weight="550" fill="#842800" text-anchor="middle">MCP</text>
+<rect x="40" y="327" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
+<text x="119" y="352.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">stdio</text>
+<rect x="40" y="389" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
+<text x="119" y="414.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">SSH</text>
+<rect x="762" y="203" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
+<text x="841" y="228.5" font-size="16" font-weight="550" fill="#842800" text-anchor="middle">CloudEvents</text>
+<rect x="762" y="265" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
+<text x="841" y="290.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">FTP</text>
+<rect x="762" y="327" width="158" height="40" rx="10" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
+<text x="841" y="352.5" font-size="16" font-weight="550" fill="#842800" text-anchor="middle">ACP</text>
+<rect x="762" y="389" width="158" height="40" rx="10" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>
+<text x="841" y="414.5" font-size="16" font-weight="550" fill="#181818" text-anchor="middle">Webhook</text>
 <rect x="356" y="242" width="248" height="148" rx="20" fill="#fff0e9" stroke="#ee5624" stroke-width="2"/>
 <g transform="translate(457 252) scale(0.71875)"><path d="M38 19H21a12 12 0 0 0 0 24h4M26 45h17a12 12 0 0 0 0-24h-4M22 32h20" fill="none" stroke="#ff5928" stroke-width="7" stroke-linecap="round" transform="rotate(-36 32 32)"/></g>
 <text x="480" y="329" font-size="22" font-weight="680" fill="#842800" text-anchor="middle">Elastic Message</text>
 <text x="480" y="360" font-size="16" font-weight="400" fill="#842800" text-anchor="middle" font-family="SFMono-Regular,Consolas,'Liberation Mono',monospace">em/0.2</text>
-<text x="480" y="48" font-size="21" font-weight="650" fill="#181818" text-anchor="middle">From any of the 16 to any other</text>
-<text x="480" y="75" font-size="14.5" font-weight="400" fill="#5c5d61" text-anchor="middle">Tested in both directions, 240 pairs, always through the same EM message</text>
+<text x="480" y="48" font-size="21" font-weight="650" fill="#181818" text-anchor="middle">From any of the 18 to any other</text>
+<text x="480" y="75" font-size="14.5" font-weight="400" fill="#5c5d61" text-anchor="middle">Tested in both directions, 306 pairs, always through the same EM message</text>
 <rect x="130" y="561" width="26" height="18" rx="5" fill="#ffe3d6" stroke="#f3a486" stroke-width="1.25"/>
 <text x="165" y="574.5" font-size="13.5" font-weight="400" fill="#5c5d61" text-anchor="start">Translated into its own fields</text>
 <rect x="392" y="561" width="26" height="18" rx="5" fill="#fff" stroke="#cfcfce" stroke-width="1.25"/>

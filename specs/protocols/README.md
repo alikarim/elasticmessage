@@ -1,6 +1,6 @@
 # Protocol survey
 
-Twenty protocols, what each does well, and what `em` takes from it. The mapping to `em` is in [translation.md](translation.md).
+Twenty-two protocols, what each does well, and what `em` takes from it. The mapping to `em` is in [translation.md](translation.md).
 
 **Checked** = the current specification or project page was read on 2026-12-21. **Known** = long-established and described from general knowledge; confirm against the standard before building a gateway.
 
@@ -12,7 +12,7 @@ Twenty protocols, what each does well, and what `em` takes from it. The mapping 
 | Session | How do I drive one agent or interface? | ACP, AG-UI |
 | Events | How do I learn that something happened? | MCP Events, CloudEvents, webhooks |
 | Brokers | How does it get to many receivers reliably? | MQTT, NATS, AMQP, Kafka |
-| Transport | How do bytes move? | HTTP, SSE, WebSocket, gRPC |
+| Transport | How do bytes move? | HTTP, SSE, WebSocket, gRPC, SSH, FTP |
 
 `em` is a **meaning** protocol. It can run on any transport, so HTTP or WebSocket are *bindings* of `em`, not translations.
 
@@ -50,6 +50,13 @@ Two different protocols share the name ACP. In these documents ACP means the Age
 | 16 | **AMQP** (RabbitMQ) | Queues and exchanges | At least once | No, consumed when acknowledged | Known | Claim, confirm, and a place for failed messages |
 | 17 | **Kafka** | Ordered log | At least once; exactly once within Kafka | Yes, by offset | Known | One ordered log with positions |
 | 18 | **CloudEvents** | Event envelope only | Not covered | Not covered | Checked | `source` + `id` identifies an event |
+
+## Remote access and files
+
+| # | Protocol | Pattern | Delivery | After a disconnect | Status | Role for `em` |
+|---|---|---|---|---|---|---|
+| 21 | **SSH** | An encrypted connection that starts a program on another computer | As its connection: in order, while it stands | Nothing built in | Known | Binding, like stdio. Also proves who both ends are |
+| 22 | **FTP**, SFTP | Files put into and taken from a folder | None of its own: the receiver looks for new files | The transfer can be repeated | Known | Binding for systems that only exchange files. FTP itself is not encrypted |
 
 ## People's chat
 

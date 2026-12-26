@@ -47,14 +47,14 @@ cargo run --locked --release -p em-broker \
 
 ## Interoperability
 
-Exercise 13 protocols with 200 random messages and seed 7. The Node.js script independently checks the hashes in `report/`.
+Exercise 15 protocols with 200 random messages and seed 7. The Node.js script independently checks the hashes in `report/`. SSH needs the programs of OpenSSH, including `/usr/sbin/sshd`: macOS has them, and on Linux the package is usually `openssh-server`.
 
 ```sh
 cargo run --locked -p em-interop -- 200 7
 node tests/verify/hashes.mjs
 ```
 
-To include NATS, RabbitMQ, and Kafka, start Docker and run the [16-protocol test](../specs/10-conformance.md).
+To include NATS, RabbitMQ, and Kafka, start Docker and run the [18-protocol test](../specs/10-conformance.md).
 
 ```sh
 tests/brokers.sh up
