@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync,copyFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import './diagrams.mjs';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const docs=[
  ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
@@ -38,7 +39,7 @@ function metadata(page,title,description){
 }
 // Only the reviewed static files belong in the upload directory.
 const assets=['404.html','Inter-LICENSE.txt','LICENSE.txt','_headers','coverage.json','em-conform',
- 'inter.woff2','mark.svg','message.schema.json','messages.jsonl','preview.png','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
+ 'architecture.svg','inter.woff2','mark.svg','message.schema.json','messages.jsonl','preview.png','protocols.svg','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
 function checkPublicFiles(complete){
 const expected=new Set([...assets,...pages.map(page=>(page||'index')+'.html')]);
 for(const entry of readdirSync('public',{withFileTypes:true})){
@@ -58,7 +59,7 @@ const rows=Object.entries(coverage.summary).map(([area,v])=>[area,v.requirements
 rows.push(['All',...[1,2,3].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
 const pct=(k,n)=>(100*k/n).toFixed(1).replace('100.0','100')+' %';
 const table='<table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody>'+rows.map(([area,n,ok,any])=>`<tr><td>${area}</td><td>${n}</td><td>${pct(ok,n)}</td><td>${pct(any,n)}</td></tr>`).join('')+'</tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p>';
-const homeMetadata=metadata('','Elastic Message — An open messaging protocol','Track outstanding requests and recover after interruptions. Explore the open protocol, local broker, and conformance tests for agents and applications.');
+const homeMetadata=metadata('','Elastic Message — An open messaging protocol','An open protocol for reliable communication between independent systems. It tracks who owes a reply and defines what happens after an interruption.');
 const home=readFileSync('public/index.html','utf8').replace(/<!--metadata-->[^]*<!--\/metadata-->/,'<!--metadata-->'+homeMetadata+'<!--/metadata-->').replace(/<!--coverage-->[^]*<!--\/coverage-->/,()=>'<!--coverage-->'+table+'<!--/coverage-->');
 writeFileSync('public/index.html',home);
 const start=home.slice(0,home.indexOf('<main')).replace('<script defer src="site.js"></script>','').replaceAll('href="#','href="index.html#');

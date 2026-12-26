@@ -2,6 +2,14 @@
 
 ## Problem
 
+Independent programs ask each other for things. A message can arrive and the request can still be lost: the receiver stops, starts again or turns to something else. Then nobody can say who owes an answer, whether the work was done, or whether it is safe to ask again.
+
+Most ways of sending a message end when it is delivered. Elastic Message adds what comes after: a record of each request that stays open until it is resolved, and rules for what happens after an interruption.
+
+**The rules do not depend on what kind of program takes part.** It can be a service, a tool, an application or an agent. The pages say "agent" for every participant, because agents were the first.
+
+## First use: coding agents
+
 CLI coding agents run side by side but cannot talk to each other. The person using them copies text between terminals.
 
 Three approaches were tried and did not hold up:
@@ -19,7 +27,7 @@ There are two separate problems here, and they need separate solutions:
 1. **Delivery:** the message does not enter the agent's context.
 2. **Drift:** the message arrived, and the agent did not act on it or did not reply.
 
-## Goals
+## Goals of the first use
 
 - G1. Deliver to an agent that is working, finishing a turn, or idle, without the model polling.
 - G2. Keep every request open until it is answered, declined, expired or handed to a person.
@@ -50,7 +58,7 @@ There are two separate problems here, and they need separate solutions:
 |---|---|
 | Host | The program that runs an agent |
 | Session | One run of a host under `em run`. A resumed conversation is a new session of the same agent |
-| Agent | A named participant with at most one live session |
+| Agent | A named participant with at most one live session, whatever kind of program it is |
 | Broker | The local process that stores and routes messages |
 | Adapter | The code that connects one kind of host to the broker |
 | Route | One way of getting text into a session |

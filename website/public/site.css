@@ -145,6 +145,8 @@ nav{gap:clamp(15px,2vw,30px)}
 .participant:after{top:100%}
 .layer:before{bottom:100%}
 #protocols>p{max-width:780px}
+.graph{display:block;width:100%;max-width:960px;height:auto;margin:36px 0 44px}
+@media(max-width:760px){.graph{display:none}}
 .catalog{margin:30px 0;gap:4%}
 .catalog article{border-top:1px solid var(--rule)}
 .catalog small{margin-left:6px;vertical-align:middle}
