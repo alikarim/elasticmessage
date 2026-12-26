@@ -6,9 +6,15 @@ Elastic Message is an open protocol for reliable communication between independe
 
 Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
 
+| Works today | Not yet |
+| --- | --- |
+| A local broker for one person, on macOS | Communication between machines, and other operating systems |
+| [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
+| Translation to and from [16 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
+
 ## Core concepts
 
-**Delivery and resolution are separate.** A participant can receive a question, start on it, and stop before answering. The broker keeps the question open.
+**Delivery and resolution are separate.** A participant can receive a question, start on it, and stop before answering. The broker keeps the question open. The shop and the warehouse below are made up, to show the idea; no such integration exists yet.
 
 | Step | Exchange | What the broker tracks |
 | --- | --- | --- |
