@@ -62,6 +62,8 @@ fn tool(c: &Client, name: &str, a: &Value) -> anyhow::Result<String> {
         Ok(format!("{}. {}", r["id"].as_str().unwrap_or(""), r["note"].as_str().unwrap_or("")))
     };
     match name {
+        // A caller that names the field wrongly learns it here. Without this, the other agent got a request that said nothing.
+        "ask" | "task" | "tell" if text("text").is_none() => anyhow::bail!("say something in `text`; nothing was sent"),
         "ask" | "task" => send(name, text("to"), text("about")),
         "tell" => send("inform", text("to"), text("about")),
         "cancel" => send("cancel", None, text("id")),

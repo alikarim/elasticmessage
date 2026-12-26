@@ -10,6 +10,16 @@ use world::*;
     let t = w.tool("b", "answer", json!({"id": q, "outcome": "done"})); assert!(t.contains("say something"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
     w.tool("b", "answer", json!({"id": q, "outcome": "done", "text": "Fixed"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
 }
+/// Seen with a real agent: it wrote its question in `message`, and the other agent was asked "-".
+#[test] fn a_message_without_text_is_refused_and_not_sent() {
+    let mut w = World::new(); w.start("a", &[]); w.start("b", &["--tasks-from", "a"]);
+    for (tool, args) in [("ask", json!({"to": "b", "message": "What is x?"})), ("task", json!({"to": "b"})), ("tell", json!({"to": "b", "text": ""}))] {
+        let t = w.tool("a", tool, args); assert!(t.contains("say something in `text`"), "{tool}: {t}");
+    }
+    assert_eq!(w.status()["requests"].as_array().unwrap().len(), 0); assert!(w.tool("b", "inbox", json!({})).contains("Nothing is waiting"));
+    // Withdrawing needs no words.
+    let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); w.tool("a", "cancel", json!({"id": q})); assert!(w.tool("b", "inbox", json!({})).contains("Nothing is waiting"));
+}
 #[test] fn a_question_travels_through_hooks_and_tools_and_survives_a_killed_broker() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); assert!(q.starts_with("msg_"), "{q}");
