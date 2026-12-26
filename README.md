@@ -12,7 +12,7 @@ Any application or service can take part, and anyone can implement the protocol.
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
 | Translation to and from [16 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
 
-The four agents are made by others and are not affiliated with this project. The adapters were tried in [small trials](probes/NATIVE.md), often fewer than ten per case. They show that it can work, not how reliably, and not yet that it gives [better results than working without it](specs/16-questions.md#does-it-give-better-results-than-working-without-it).
+We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use, or whether it [works better than going without it](specs/16-questions.md#does-it-give-better-results-than-working-without-it).
 
 ## Core concepts
 
