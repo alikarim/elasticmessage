@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!--metadata--><title>Elastic Message — An open messaging protocol</title>
-<meta name="description" content="Track outstanding requests and recover after interruptions. Explore the open protocol, local broker, and conformance tests for agents and applications.">
+<meta name="description" content="An open protocol for reliable communication between independent systems. It tracks who owes a reply and defines what happens after an interruption.">
 <link rel="canonical" href="https://elasticmessage.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://elasticmessage.com/">
 <meta property="og:title" content="Elastic Message — An open messaging protocol">
-<meta property="og:description" content="Track outstanding requests and recover after interruptions. Explore the open protocol, local broker, and conformance tests for agents and applications.">
+<meta property="og:description" content="An open protocol for reliable communication between independent systems. It tracks who owes a reply and defines what happens after an interruption.">
 <meta property="og:image" content="https://elasticmessage.com/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -30,19 +30,19 @@
 <div class="intro">
 <div class="badge"><i></i> Developer preview <b>·</b> em/0.2</div>
 <h1>Elastic Message<span>.</span></h1>
-<p>An open messaging protocol that tracks who owes a reply and what remains unresolved after an interruption.</p>
+<p>An open protocol for reliable communication between independent systems. It tracks who owes a reply and defines what happens after an interruption.</p>
 <div class="actions"><a class="btn primary" href="protocol.html"><svg><use href="#book"/></svg>Read the spec</a><a class="btn" href="#examples">View examples <svg style="transform:rotate(90deg)"><use href="#arrow"/></svg></a></div>
 </div>
 <div class="stage" id="demo">
 <svg id="stream" viewBox="0 0 1440 360" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div class="rig wrap">
 <article class="terminal" id="a">
-<div class="title"><span class="avatar">A</span>Agent A<span class="dots">sender</span></div>
-<div class="console"><div class="command">seq 412 · msg_01JFM3Q8Z0</div><div class="msg"><b>↗</b> <span>ask</span></div><div class="body">Does the parser accept empty input?</div></div></article>
+<div class="title"><span class="avatar">S</span>Shop<span class="dots">sender</span></div>
+<div class="console"><div class="command">seq 412 · msg_01JFM3Q8Z0</div><div class="msg"><b>↗</b> <span>ask</span></div><div class="body">Is order 4711 ready to ship?</div></div></article>
 <div class="middle"><div class="hub"><div class="symbol"></div></div><div class="note">EM broker</div></div>
 <article class="terminal" id="b">
-<div class="title"><span class="avatar">B</span>Agent B<span class="dots">receiver</span></div>
-<div class="console"><div class="command">seq 415 · msg_01JFM3T1K0</div><div class="msg"><b>↙</b> <span>reply</span></div><div class="body">Yes, it returns an empty tree.</div></div></article>
+<div class="title"><span class="avatar">W</span>Warehouse<span class="dots">receiver</span></div>
+<div class="console"><div class="command">seq 415 · msg_01JFM3T1K0</div><div class="msg"><b>↙</b> <span>reply</span></div><div class="body">Yes, it was packed today.</div></div></article>
 </div></div>
 <div class="controls" role="group" aria-label="Protocol scenario"><button aria-pressed="true">Ask &amp; reply</button><button aria-pressed="false">Task &amp; decline</button><button aria-pressed="false">Inform</button></div>
 <div id="announcement" aria-live="polite"></div>
@@ -67,7 +67,7 @@
     </div>
     <figure class="layers" aria-label="Client applications and adapters each communicate through em/0.2 with the broker, which persists state in storage.">
       <div class="participant">Client applications<small>CLI · IDE · Dashboard</small></div>
-      <div class="participant">Adapters<small>Agents · Services · Tools</small></div>
+      <div class="participant">Adapters<small>Services · Tools · Agents</small></div>
       <a href="protocol.html"><img src="mark.svg" width="32" height="32" alt="">Elastic Message <code>em/0.2</code></a>
       <div class="layer">Broker</div>
       <div class="layer">Storage</div>
@@ -77,13 +77,14 @@
 <section class="block wrap" id="protocols">
   <div class="label">Interoperability</div>
   <h2>16 protocols and transports.</h2>
-  <p>The interoperability suite tests all 240 ordered pairs through a common EM message. The reference broker itself listens on a local Unix socket. Other integrations run in the test suite.</p>
+  <p>The interoperability suite tests each of the 16 to and from every other, 240 directional pairs, through a common EM message. The reference broker itself listens on a local Unix socket. Other integrations run in the test suite.</p>
   <p>GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main and on pull requests. The full 240-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.</p>
+  <img class="graph" src="protocols.svg" width="960" height="632" loading="lazy" alt="Sixteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The two lists below name them.">
   <div class="catalog">
     <article><h3>Native translation <small>06</small></h3>
       <p>Map fields into the destination format and preserve extra EM data in extensions.</p>
       <ul id="translated">
-        <li>A2A</li><li>MCP</li><li>ACP</li><li>AG-UI</li><li>CloudEvents</li><li>gRPC</li>
+        <li>CloudEvents</li><li>gRPC</li><li>A2A</li><li>MCP</li><li>ACP</li><li>AG-UI</li>
       </ul>
     </article>
     <article><h3>EM JSON carriers <small>10</small></h3>
@@ -111,7 +112,7 @@
   <a class="more" href="interop.html">Read the test methodology →</a>
 </section>
 <section id="conformance" class="block wrap"><div class="label">Conformance</div><h2>Test an implementation.</h2>
-<p>AI coding agents are the first use case. Any application or service can implement the protocol. The reference broker runs locally on macOS without an Elastic Message account. Run the same sequence of calls against different brokers. Each JSON Lines trace defines inputs and expected responses using a controlled clock.</p>
+<p>Any application or service can implement the protocol. The reference broker runs locally on macOS without an Elastic Message account. The adapters available today connect AI coding agents. Run the same sequence of calls against different brokers. Each JSON Lines trace defines inputs and expected responses using a controlled clock.</p>
 <div class="actions"><a href="implement.html" class="btn primary">Build your own →</a><a href="coverage.html" class="btn">Coverage</a><a href="conform.html" class="btn">Test your program</a></div>
 <div class="coverage-scroll"><!--coverage--><table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody><tr><td>Message format</td><td>24</td><td>100 %</td><td>91.7 %</td></tr><tr><td>Delivery</td><td>29</td><td>100 %</td><td>93.1 %</td></tr><tr><td>Obligations</td><td>40</td><td>100 %</td><td>100 %</td></tr><tr><td>Recovery</td><td>15</td><td>100 %</td><td>80.0 %</td></tr><tr><td>Identity and authority</td><td>25</td><td>88.0 %</td><td>28.0 %</td></tr><tr><td>Compatibility</td><td>9</td><td>100 %</td><td>44.4 %</td></tr><tr><td>Reading</td><td>8</td><td>100 %</td><td>75.0 %</td></tr><tr><td>All</td><td>150</td><td>98.0 %</td><td>78.7 %</td></tr></tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p><!--/coverage--></div>
 <details><summary>What did the Rust and JavaScript brokers agree on?</summary><p>After revisions to the draft, the two brokers had no conflicting results in generated random traces, allowing different valid error codes when a call broke several rules. Random traces hold no file or link parts and no exact sizes; the fixed test vectors do. Caller identity is tested for the Rust broker only. Both implementations come from this project.</p></details></section>

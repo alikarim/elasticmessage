@@ -1,10 +1,10 @@
 # Elastic Message
 
-Elastic Message is an open messaging protocol that tracks who owes a reply and what remains unresolved after an interruption.
+Elastic Message is an open protocol for reliable communication between independent systems. It tracks who owes a reply, separates delivery from completion, and defines what happens after an interruption.
 
 **Developer preview** · `em/0.2` · [Website](https://elasticmessage.com/) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
-AI coding agents are the first use case. Any application or service can implement the protocol. The current reference broker runs locally on macOS and requires no Elastic Message account.
+Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
 
 ## Core concepts
 
@@ -12,25 +12,18 @@ AI coding agents are the first use case. Any application or service can implemen
 
 | Step | Exchange | What the broker tracks |
 | --- | --- | --- |
-| 1. Ask | A asks B, “Does the parser accept empty input?” | B owes A an answer. |
-| 2. Confirm | B confirms that the question arrived. | Delivery is complete. The question stays open. |
-| 3. Resume | B is interrupted and resumes the same conversation. | The broker restores the unanswered question. |
-| 4. Reply | B answers, “Yes, it returns an empty tree.” | The reply closes the question. A owes nothing in return. |
+| 1. Ask | A shop asks a warehouse, “Is order 4711 ready to ship?” | The warehouse owes the shop an answer. |
+| 2. Confirm | The warehouse confirms that the question arrived. | Delivery is complete. The question stays open. |
+| 3. Resume | The warehouse is interrupted and resumes the same conversation. | The broker restores the unanswered question. |
+| 4. Reply | The warehouse answers, “Yes, it was packed today.” | The reply closes the question. The shop owes nothing in return. |
 
-[See the stored messages](examples/ask-and-reply.jsonl) · [Read the delivery and recovery rules](specs/03-delivery-and-obligations.md)
+[See the stored messages](examples/shop-and-warehouse.jsonl) · [Read the delivery and recovery rules](specs/03-delivery-and-obligations.md)
 
 A task may change files or other external state. If the receiver stops after taking the task, the broker marks it `uncertain`. A person decides whether to retry or close it. The protocol cannot guarantee that an external action happens exactly once.
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    C["Client applications<br/>CLI · IDE · Dashboard"] <--> P["Elastic Message protocol · em/0.2"]
-    A["Adapters<br/>Agents · Services · Tools"] <--> P
-    P <--> B[Broker]
-    B <--> S[Storage]
-    style P fill:#fff0e9,stroke:#ee5624,color:#842800
-```
+![Client applications and adapters each speak em/0.2 directly to the broker, which keeps the state in its storage.](website/public/architecture.svg)
 
 Client applications and adapters are independent participants. Each speaks the protocol directly to the broker, and neither goes through the other.
 
@@ -45,16 +38,18 @@ Client applications and adapters are independent participants. Each speaks the p
 
 ## Protocols and transports
 
-The [interoperability suite](specs/10-conformance.md) tests **16 integrations** across **240 directional pairs**. The reference broker itself listens on a local Unix socket.
+The [interoperability suite](specs/10-conformance.md) tests **16 integrations**, each to and from every other: **240 directional pairs**. The reference broker itself listens on a local Unix socket.
+
+![Sixteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The table below names them.](website/public/protocols.svg)
 
 GitHub Actions tests 13 integrations (156 directional pairs) on pushes to main and on pull requests. The full 240-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.
 
 | How the message travels | Tested integrations |
 | --- | --- |
-| Map EM fields into a native format (6) | A2A, MCP, ACP, AG-UI, CloudEvents, gRPC |
-| Carry EM JSON as the payload (10) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka |
+| Translated into the protocol’s own fields (6) | CloudEvents, gRPC, A2A, MCP, ACP, AG-UI |
+| Carried as EM JSON (10) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka |
 
-For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both endpoints use this project’s code. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
+For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both the sender and the receiver are this project’s own code, so this does not yet show that it works with another vendor’s program. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
 
 [Run the interoperability tests](tests/README.md#interoperability) · [Explore the mappings](specs/protocols/translation.md)
 
@@ -90,7 +85,7 @@ cargo build --locked --release -p em
 
 [Start two agents and let them talk](crates/README.md#try-it) · [How it is built](crates/README.md)
 
-The broker stores messages locally in plain text. See the [security model](specs/04-security.md) before sharing sensitive information.
+The broker stores messages in a local SQLite database, without encryption. See the [security model](specs/04-security.md) before sharing sensitive information.
 
 ## Conformance
 
@@ -101,7 +96,7 @@ python3 website/public/em-conform \
   --driver "node tests/behaviour/second/broker.mjs"
 ```
 
-Expect `PARTIAL` in several areas. This means no tested rule failed, but some rules remain unchecked. To test your own broker, replace the Node.js command with a [driver](tests/behaviour/README.md) that reads one JSON call per line and writes one response per line.
+Expect `PARTIAL` in several areas. It means that every rule this file can test has passed. The others cannot be tested by asking a broker, or have no portable test yet; the coverage report below shows how each one is checked. To test your own broker, replace the Node.js command with a [driver](tests/behaviour/README.md) that reads one JSON call per line and writes one response per line.
 
 The [coverage report](tests/coverage/REPORT.md) lists every requirement and its tests. It keeps apart what is verified for the reference broker and what any implementation can test.
 
