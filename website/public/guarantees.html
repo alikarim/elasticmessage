@@ -166,6 +166,11 @@
 <td><code>uncertain</code></td>
 </tr>
 <tr>
+<td><code>open</code> task</td>
+<td>the debtor starts again without permission for this requester</td>
+<td><code>escalated</code></td>
+</tr>
+<tr>
 <td><code>escalated</code>, <code>uncertain</code></td>
 <td>the person retries</td>
 <td><code>open</code>, delivered again, reminders from zero</td>
@@ -224,6 +229,16 @@
 <td>R6</td>
 <td>A message, its deliveries, its request and its first event are stored together or not at all, and before the sender is told so</td>
 <td><code>a_kill_in_the_middle_of_a_write_leaves_all_or_nothing</code></td>
+</tr>
+<tr>
+<td>R7</td>
+<td>A task MUST NOT be given to a session that was started without permission for its requester, also if it was sent or retried before that session began</td>
+<td><code>a_task_that_waits_needs_the_permission_of_the_session_that_gets_it</code></td>
+</tr>
+<tr>
+<td>R8</td>
+<td>A task MUST NOT become <code>declined</code> once somebody accepted it or reported progress, until the person retries it. What was begun and stopped is <code>failed</code></td>
+<td><code>a_task_that_was_begun_is_not_declined</code></td>
 </tr>
 </tbody></table>
 <h2 id="reminders-and-waiting">Reminders and waiting</h2>

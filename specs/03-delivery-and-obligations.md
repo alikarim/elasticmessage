@@ -59,7 +59,7 @@ A session lives exactly as long as the process that started it. When that proces
 
 | Request | What happens |
 |---|---|
-| Not yet given out | Delivered normally to the next session |
+| Not yet given out | Delivered normally to the next session. A `task` only if that session was started with permission for its sender; otherwise it goes to the person, `escalated` |
 | `ask`, seen, and the **same conversation** is resumed | Given back: "You were interrupted before you answered this" |
 | `ask`, seen, and **another conversation** starts under this name | `uncertain`, as below. The new conversation cannot know what the old one did |
 | `task`, seen | `uncertain`. **It is not repeated.** It may be partly done, and only the world knows: the repository, the server. The person decides, and after a retry the agent is told to check first |

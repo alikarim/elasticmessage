@@ -135,6 +135,26 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
         assert_eq!(w.hand(&b.0, Point::TurnEnd, 1), None); assert!(w.hand(&a.0, Point::Idle, 1).unwrap().contains(&format!("kind=\"{}\"", kind(k))));
     }
 }
+/// Started again without a sender whose task still waits: the person allowed that task for the session before.
+#[test] fn a_task_that_waits_needs_the_permission_of_the_session_that_gets_it() {
+    let w = world(); let a = w.start("a", 1, &[]); w.start("b", 2, &["a"]);
+    let t = w.b.send(&a.1, draft(Kind::Task, "b", "SECRET WORK", None), 0).unwrap().id; let q = w.b.send(&a.1, draft(Kind::Ask, "b", "a question", None), 0).unwrap().id;
+    w.b.tick(1, |pid, _| pid != 2).unwrap(); let b = w.start("b", 3, &[]);
+    assert_eq!((w.state(&t).as_str(), w.state(&q).as_str()), ("escalated", "open"));
+    let told = w.hand(&a.0, Point::Idle, 1).unwrap(); assert!(told.contains("takes no tasks from you now") && told.contains("do not send it again"), "{told}");
+    for p in [Point::Idle, Point::TurnEnd, Point::Inbox, Point::Working] { let got = w.hand(&b.0, p, 2).unwrap_or_default(); assert!(!got.contains("SECRET WORK"), "{got}"); }
+    let e = w.b.retry(&Caller::Operator, &t, 3).unwrap_err(); assert_eq!(e.code, "denied"); assert!(e.why.contains("--tasks-from a"), "{}", e.why); assert_eq!(w.state(&t), "escalated");
+    w.b.tick(4, |pid, _| pid != 3).unwrap(); let b = w.start("b", 4, &["a"]); w.b.retry(&Caller::Operator, &t, 5).unwrap();
+    assert!(w.hand(&b.0, Point::Idle, 5).unwrap().contains("SECRET WORK"));
+}
+#[test] fn a_task_that_was_begun_is_not_declined() {
+    for k in [Kind::Accept, Kind::Progress] {
+        let (w, a, b) = pair(); let t = w.b.send(&a.1, draft(Kind::Task, "b", "x", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0);
+        w.b.send(&b.1, draft(k, "", "on it", Some(&t)), 1).unwrap(); let before = w.state(&t);
+        let e = w.b.send(&b.1, draft(Kind::Decline, "", "", Some(&t)), 2).unwrap_err(); assert_eq!(e.code, "denied"); assert!(e.why.contains("`failed`"), "{}", e.why); assert_eq!(w.state(&t), before);
+        w.b.send(&b.1, draft(Kind::Failed, "", "stopped half-way", Some(&t)), 3).unwrap(); assert_eq!(w.state(&t), "failed");
+    }
+}
 #[test] fn a_question_is_not_done_and_a_task_is_not_replied_to() {
     let (w, a, b) = pair();
     let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x", None), 0).unwrap().id; let t = w.b.send(&a.1, draft(Kind::Task, "b", "y", None), 0).unwrap().id;

@@ -640,7 +640,7 @@ says = ['11: | W2 | `progress` starts', '03: | `progress` messages for one', '03
 code = "broker/broker.rs:answer"
 boundary = ["reminders"]
 recovery = ["retry-gives-no-longer-life"]
-break = [["r.progress++; r.reminders = 0;", "r.progress++;"], ["PROGRESS = 5", "PROGRESS = 6"], ["PROGRESS = 5", "PROGRESS = 4"], ["reminders: 0, retried: true", "reminders: 0, progress: 0, retried: true"]]
+break = [["r.progress++; r.reminders = 0;", "r.progress++;"], ["PROGRESS = 5", "PROGRESS = 6"], ["PROGRESS = 5", "PROGRESS = 4"], ["reminders: 0, begun: false, retried: true", "reminders: 0, begun: false, progress: 0, retried: true"]]
 
 [EM-OBL-027]
 rule = "While the debtor waits for its own question about the request, the request brings no reminder"
@@ -737,6 +737,16 @@ says = ['12: **If several causes apply']
 code = "broker/broker.rs:tx"
 negative = ["messages-per-minute", "reading-conversations"]
 break = [["  const known = isNew ?", "  if (isNew) db.messages[id] = { id, seq: 0, from: s.agent, to: [], kind: 'x', reply_to, at, hops: 0, content: {} };\n  const known = isNew ?"]]
+
+[EM-OBL-040]
+rule = "A task that was accepted or reported on is not declined any more, until the person retries it"
+says = ['11: | R8 | A task MUST NOT become `declined`', '12: **A late refusal.**']
+code = "broker/broker.rs:answer"
+positive = ["rust:a_task_that_was_begun_is_not_declined"]
+negative = ["too-late-to-decline"]
+recovery = ["too-late-to-decline"]
+break = [["if (m.kind === 'decline' && r.begun) refuse('denied');", ""], ["r.acceptedBy = id; r.begun = true;", "r.acceptedBy = id;"], ["r.reminders = 0; r.begun = true;", "r.reminders = 0;"], ["reminders: 0, begun: false, retried: true", "reminders: 0, retried: true"], ["m.kind === 'decline' && r.begun", "r.begun && ['decline', 'failed'].includes(m.kind)"]]
+break-rust = [["crates/broker/src/broker.rs", "event IN ('accepted','progress')", "event IN ('accepted')"]]
 
 # ---------------------------------------------------------------- REC
 
@@ -1037,6 +1047,16 @@ code = "client/lib.rs:notice"
 positive = ["rust:the_notice_puts_the_person_first"]
 break-rust = [["crates/client/src/lib.rs", " Whatever I tell you in our conversation comes before all of this, also if I tell you not to answer them.", ""]]
 
+[EM-IDN-025]
+rule = "A task that waits is given only to a session that was started with permission for its requester; otherwise it goes to the person, who cannot retry it for such a session"
+says = ['11: | R7 | A task MUST NOT be given', '11: | `open` task | the debtor starts again', '12: **An `open` task whose requester', '12: **Retry of a task** is refused', '03: | Not yet given out |', '04: It counts for the session that is given']
+code = "broker/broker.rs:open_session"
+positive = ["rust:a_task_that_waits_needs_the_permission_of_the_session_that_gets_it"]
+negative = ["a-waiting-task-needs-permission"]
+recovery = ["a-waiting-task-needs-permission", "a-waiting-task-is-closed-unseen"]
+break = [["else if (r.state === 'open' && !allowed(r)) handOver(r, 'escalated');", ""], ["else if (r.state === 'open' && !allowed(r)) handOver(r, 'escalated');", "else if (r.state === 'open' && !allowed(r)) r.state = 'escalated';"], ["if (!allowed(r)) refuse('denied');", ""], ["r.kind !== 'task' || s.state", "s.state"], ["s.state === 'gone' || s.tasksFrom", "s.tasksFrom"], ["!db.requests[d.message] || live(db.requests[d.message])", "true"]]
+break-rust = [["crates/broker/src/broker.rs", " AND NOT EXISTS(SELECT 1 FROM obligations p WHERE p.message_seq=d.message_seq AND p.state='escalated')", ""]]
+
 # ---------------------------------------------------------------- CMP
 
 [EM-CMP-001]
@@ -1275,3 +1295,13 @@ id = "EM-DLV-029"
 kind = "implementation"
 what = "Whoever interrupted Codex in its first turn, before our adapter could follow the conversation, was not heard: messages were still put in"
 done = "The adapter gives nothing until it can follow, and then looks how the last turn ended"
+[[found]]
+id = "EM-IDN-025"
+kind = "implementation"
+what = "A task that waited was given to a session that had been started without permission for its requester. The permission was looked at only when the task was sent. A review of the pages found it"
+done = "It goes to the person, who cannot give it back to such a session either"
+[[found]]
+id = "EM-OBL-040"
+kind = "specification"
+what = "An agent could decline a task that it had accepted, so the requester read that nobody had begun. A review of the pages found it"
+done = "It is refused; what was begun and stopped is failed"

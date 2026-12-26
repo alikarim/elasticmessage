@@ -63,6 +63,7 @@
 <li><strong>Messages never answer permission prompts.</strong> Nothing is put into a <code>blocked</code> session while its prompt may be open (<a href="broker.html#take">when</a>).</li>
 <li><strong>All messages stay within one project.</strong> A project is a repository, or a folder outside one.</li>
 <li><strong>Tasks need the person&#39;s word,</strong> given when the agent is started. In our client app that is <code>--tasks-from</code>.
+It counts for the session that is given the task, not only for the one that ran when it was sent.
 A question may not change anything, so that it cannot be used to get work done without this permission. The receiving agent applies this, not the broker.</li>
 <li><strong>Connecting an agent changes no configuration.</strong> Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.</li>
 <li><strong>Peer text is escaped</strong> so that it cannot leave its wrapper.</li>

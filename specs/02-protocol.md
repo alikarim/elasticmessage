@@ -80,7 +80,7 @@ A matching hash shows that the content did not change. It does not show who sent
 | Close | `reply` | The answer | closes an `ask` |
 | | `done` | Finished, with the result | closes a `task` |
 | | `failed` | I tried and could not | closes either |
-| | `decline` | I will not, for one of five [reasons](#refusals) | closes either |
+| | `decline` | I will not, for one of five [reasons](#refusals). For a task only before anybody began: [when](12-broker.md#send) | closes either |
 | | `cancel` | The requester withdraws it | closes either |
 
 - **`ask` or `task` is decided by the effect, not by the wording.** "Can you run the build and tell me its number?" is a `task`, because a build is made. Running a check that changes nothing is an `ask`. The broker cannot judge this from text, so the receiver is told the rule with every `ask` and declines what does not fit; and recovery does not depend on the sender having chosen correctly ([interruption](03-delivery-and-obligations.md#interruption)).

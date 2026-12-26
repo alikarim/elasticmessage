@@ -15,7 +15,7 @@ Limits have the values of [03](03-delivery-and-obligations.md#limits). "Live" me
 
 | Call | Effect |
 |---|---|
-| Open | Refused with `denied` if the agent has a live session, or belongs to another project; with `invalid` if the name is reserved or malformed. The state is `starting`. Then the interruption rules are applied, at once: a live request that was given out to any other conversation becomes `uncertain`. **A session that names no conversation is another conversation**, also if it names one later |
+| Open | Refused with `denied` if the agent has a live session, or belongs to another project; with `invalid` if the name is reserved or malformed. The state is `starting`. Then the interruption rules are applied, at once: a live request that was given out to any other conversation becomes `uncertain`. **A session that names no conversation is another conversation**, also if it names one later. **An `open` task whose requester this session takes no tasks from becomes `escalated`.** The person allowed it for an earlier session. All of these changes are made in the order of the requests |
 | Conversation reported | The first name after none changes nothing. The same name changes nothing. **Another name means that the conversation has changed inside the program**: every live request that was given out becomes `uncertain` |
 | State reported | `working` and `idle` also start the count of prolonged turns again |
 | End | Every live task that was given out becomes `uncertain`. What was given out and not confirmed is `queued` again |
@@ -83,9 +83,11 @@ A request is **owed** when it is live and its delivery was confirmed. It is **du
 
 **Answers.** `accept`, `progress` and `done` belong to tasks, `reply` to questions, `failed` and `decline` to both. `to` is ignored: the answer goes to the other side. An answer does not have to wait for the debtor's own question. A sixth `progress` for one request is refused, or there would be no bound on them; a retry does not renew them.
 
+**A late refusal.** `decline` says that nobody began. For a task that was accepted or had a `progress` since it was sent or last retried, it is refused with `denied`, also while the task is with the person. What was begun and stopped is `failed`.
+
 **Cancel, and a close by the person.** If the request was never given out since it was sent, the debtor hears nothing. A retry does not change that: who saw it before is told. Otherwise the debtor is told, by the cancel message or a notice.
 
-**Retry** does not give a request a longer life.
+**Retry** does not give a request a longer life. **Retry of a task** is refused with `denied` while the debtor has a live session that takes no tasks from the requester: the person starts it again with that permission, or closes the request. Without a live session it is allowed, and the next one that opens decides.
 
 ## Notices
 
@@ -123,7 +125,7 @@ A notice comes from `broker`, goes to one agent, is about one message (`reply_to
 | More than one receiver for a request | `ambiguous_recipient` |
 | An answer about something that is not a request, or is closed; a retry of what is not with the person; a close of what is closed or unknown | `not_open` |
 | An answer by somebody else than the debtor, a cancel by somebody else than the requester, also if it is closed; `reply_to` of a new message between other agents | `not_yours` |
-| A task without permission; `accept` or `progress` for what is with the person; a sixth `progress`; an ended session; what only the person may do | `denied` |
+| A task without permission; `accept` or `progress` for what is with the person; a sixth `progress`; a late `decline`; a retry for a session that takes no tasks from the requester; an ended session; what only the person may do | `denied` |
 
 **If several causes apply, any of their errors is right.** A refused call changes nothing.
 

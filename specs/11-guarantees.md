@@ -49,6 +49,7 @@ What a broker does at each call is in [12](12-broker.md). What a broker promises
 | `open` task | `accept` | `accepted` |
 | `open`, `accepted` | the reminders are used up | `escalated` |
 | `open`, `accepted` | interruption, see below | `uncertain` |
+| `open` task | the debtor starts again without permission for this requester | `escalated` |
 | `escalated`, `uncertain` | the person retries | `open`, delivered again, reminders from zero |
 | any of these four | `reply` to an ask, `done` for a task | `answered` |
 | any of these four | `failed`, `decline`, `cancel`, or the person closes it | `failed`, `declined`, `cancelled` |
@@ -64,6 +65,8 @@ What a broker does at each call is in [12](12-broker.md). What a broker promises
 | R4 | An answer never opens a request | `every_outcome_closes…` |
 | R5 | Sending the same message again, or the same request while it is open, creates nothing | `the_same_message_twice_is_one_message` |
 | R6 | A message, its deliveries, its request and its first event are stored together or not at all, and before the sender is told so | `a_kill_in_the_middle_of_a_write_leaves_all_or_nothing` |
+| R7 | A task MUST NOT be given to a session that was started without permission for its requester, also if it was sent or retried before that session began | `a_task_that_waits_needs_the_permission_of_the_session_that_gets_it` |
+| R8 | A task MUST NOT become `declined` once somebody accepted it or reported progress, until the person retries it. What was begun and stopped is `failed` | `a_task_that_was_begun_is_not_declined` |
 
 ## Reminders and waiting
 

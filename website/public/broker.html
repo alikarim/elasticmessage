@@ -45,7 +45,7 @@
 </thead>
 <tbody><tr>
 <td>Open</td>
-<td>Refused with <code>denied</code> if the agent has a live session, or belongs to another project; with <code>invalid</code> if the name is reserved or malformed. The state is <code>starting</code>. Then the interruption rules are applied, at once: a live request that was given out to any other conversation becomes <code>uncertain</code>. <strong>A session that names no conversation is another conversation</strong>, also if it names one later</td>
+<td>Refused with <code>denied</code> if the agent has a live session, or belongs to another project; with <code>invalid</code> if the name is reserved or malformed. The state is <code>starting</code>. Then the interruption rules are applied, at once: a live request that was given out to any other conversation becomes <code>uncertain</code>. <strong>A session that names no conversation is another conversation</strong>, also if it names one later. <strong>An <code>open</code> task whose requester this session takes no tasks from becomes <code>escalated</code>.</strong> The person allowed it for an earlier session. All of these changes are made in the order of the requests</td>
 </tr>
 <tr>
 <td>Conversation reported</td>
@@ -181,8 +181,9 @@
 <p><strong>New messages.</strong> <code>inform</code>, <code>ask</code> and <code>task</code> go to agents of the same project; others are treated as unknown. An <code>inform</code> to several is sent to all or none. <code>reply_to</code> may name any message that the sender sent or that is addressed to it, also a closed one. The rate limit counts these three kinds over the last 60 seconds, per agent, without repeats and refusals. An <code>expires_in_s</code> on any other kind than <code>ask</code> and <code>task</code> has no effect.</p>
 <p><strong>Waiting.</strong> An <code>ask</code> <strong>or <code>task</code></strong> whose <code>reply_to</code> is a request the sender has to answer pauses that request, confirmed or not, also if it is sent to somebody else than the requester. A second one takes the place of the first; the answer to the first then brings nothing along.</p>
 <p><strong>Answers.</strong> <code>accept</code>, <code>progress</code> and <code>done</code> belong to tasks, <code>reply</code> to questions, <code>failed</code> and <code>decline</code> to both. <code>to</code> is ignored: the answer goes to the other side. An answer does not have to wait for the debtor&#39;s own question. A sixth <code>progress</code> for one request is refused, or there would be no bound on them; a retry does not renew them.</p>
+<p><strong>A late refusal.</strong> <code>decline</code> says that nobody began. For a task that was accepted or had a <code>progress</code> since it was sent or last retried, it is refused with <code>denied</code>, also while the task is with the person. What was begun and stopped is <code>failed</code>.</p>
 <p><strong>Cancel, and a close by the person.</strong> If the request was never given out since it was sent, the debtor hears nothing. A retry does not change that: who saw it before is told. Otherwise the debtor is told, by the cancel message or a notice.</p>
-<p><strong>Retry</strong> does not give a request a longer life.</p>
+<p><strong>Retry</strong> does not give a request a longer life. <strong>Retry of a task</strong> is refused with <code>denied</code> while the debtor has a live session that takes no tasks from the requester: the person starts it again with that permission, or closes the request. Without a live session it is allowed, and the next one that opens decides.</p>
 <h2 id="notices">Notices</h2>
 <p>A notice comes from <code>broker</code>, goes to one agent, is about one message (<code>reply_to</code>), and is delivered like any message. If it fails, nobody is told. It is not withdrawn when its request closes.</p>
 <table>
@@ -251,7 +252,7 @@
 <td><code>not_yours</code></td>
 </tr>
 <tr>
-<td>A task without permission; <code>accept</code> or <code>progress</code> for what is with the person; a sixth <code>progress</code>; an ended session; what only the person may do</td>
+<td>A task without permission; <code>accept</code> or <code>progress</code> for what is with the person; a sixth <code>progress</code>; a late <code>decline</code>; a retry for a session that takes no tasks from the requester; an ended session; what only the person may do</td>
 <td><code>denied</code></td>
 </tr>
 </tbody></table>

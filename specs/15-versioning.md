@@ -59,3 +59,4 @@ Correcting a page so that it says what the vectors already demand is not a new v
 | Version | Date | |
 |---|---|---|
 | `em/0.2` | 2026-12-21 | First version meant for others |
+| `em/0.2`, corrected | 2026-12-26 | Two gaps are closed. A task that waits needs the permission of the session that gets it ([R7](11-guarantees.md#requests)), and a task that was begun is not declined ([R8](11-guarantees.md#requests)). No message or call has another form, and no recorded trace had another answer, so the version is the same |
