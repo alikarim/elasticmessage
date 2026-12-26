@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--metadata--><title>Common questions — Elastic Message</title>
+<meta name="description" content="What Elastic Message is for, when it is too much, how it compares, and what has been measured.">
+<link rel="canonical" href="https://elasticmessage.com/questions">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/questions">
+<meta property="og:title" content="Common questions — Elastic Message">
+<meta property="og:description" content="What Elastic Message is for, when it is too much, how it compares, and what has been measured.">
+<meta property="og:image" content="https://elasticmessage.com/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
+<meta name="twitter:card" content="summary_large_image"><!--/metadata-->
+<link rel="icon" href="mark.svg"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="current">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Common questions</h1>
+<p>Short answers, with links to the pages that hold the rules. This page sets no rules of its own.</p>
+<h2 id="is-it-for-me">Is it for me?</h2>
+<h3 id="what-problem-does-it-solve">What problem does it solve?</h3>
+<p>A message can arrive and the request can still be lost, because the receiver stops, restarts or turns to something else. Elastic Message records who owes an answer. The request stays open until it is answered, refused, withdrawn, out of time or decided by a person.</p>
+<h3 id="when-does-it-help">When does it help?</h3>
+<ul>
+<li>The receiver may be interrupted between taking a request and answering it.</li>
+<li>An answer can take minutes or hours, and somebody has to know that it is still owed.</li>
+<li>Repeating the work could do harm, so an interrupted task should wait for a decision.</li>
+<li>A person wants to see what is open and decide what is stuck.</li>
+</ul>
+<h3 id="when-is-it-too-much">When is it too much?</h3>
+<ul>
+<li>A call that is answered at once, where the caller can simply try again.</li>
+<li>A notice that nobody has to answer.</li>
+<li>A program that runs once, from start to end.</li>
+<li>Live chat between people, or a stream of many small events.</li>
+</ul>
+<h3 id="is-it-only-for-ai-agents">Is it only for AI agents?</h3>
+<p>No. The rules do not depend on what kind of program takes part. AI coding agents are the first use, and the only one tried so far. The shop and the warehouse in the README are made up.</p>
+<h3 id="can-i-connect-my-own-service-today">Can I connect my own service today?</h3>
+<p>Not easily. The protocol is <a href="protocol.html#methods">documented</a> and can be spoken from any language over a local Unix socket. But the reference broker accepts a participant only if a person <a href="security.html#who-is-calling">started it from a terminal</a>, and there is no ready adapter for services. Today it is best suited to trying the protocol, or to <a href="implement.html">building your own part</a>.</p>
+<h3 id="is-it-ready-for-production">Is it ready for production?</h3>
+<p>No. It is a developer preview. It runs on one Mac, for one person, and any <code>em/0.x</code> version may <a href="versions.html">change the rules</a>.</p>
+<h2 id="what-happens-when-something-goes-wrong">What happens when something goes wrong?</h2>
+<h3 id="does-interrupted-work-continue-where-it-stopped">Does interrupted work continue where it stopped?</h3>
+<p>The broker does not store half-finished work. It remembers the <strong>request</strong>, and what happens next depends on its kind:</p>
+<table>
+<thead>
+<tr>
+<th>Interrupted</th>
+<th>What the broker does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A question, and the same conversation returns</td>
+<td>Gives the question back, marked as interrupted</td>
+</tr>
+<tr>
+<td>A question, and a different conversation returns</td>
+<td>Marks it <code>uncertain</code>. A person decides</td>
+</tr>
+<tr>
+<td>A task that may have begun</td>
+<td>Marks it <code>uncertain</code>. A person decides</td>
+</tr>
+</tbody></table>
+<p>Whether the receiver can continue from where it was depends on the receiver. See <a href="guarantees.html#interruption">Interruption</a>.</p>
+<h3 id="is-every-message-delivered-exactly-once">Is every message delivered exactly once?</h3>
+<p>No. Delivery is <strong>at least once</strong>: without a confirmation, a message is given out again and marked as a repeat. Sending the same message twice, with the same <code>id</code>, stores it once.</p>
+<h3 id="is-work-done-exactly-once">Is work done exactly once?</h3>
+<p>Elastic Message cannot promise that. A payment or a deletion may have happened just before the crash that hid it. What it promises is narrower: a task that may have begun is not given to another session unless a person says so. See <a href="guarantees.html#not-guaranteed">what is not guaranteed</a>.</p>
+<h3 id="what-if-nobody-answers">What if nobody answers?</h3>
+<p>An agent that is about to rest gets up to two reminders. Then the request goes to the person. A question ends after 30 minutes, unless the sender chose another time. A task has no time limit and waits for the person.</p>
+<h3 id="what-if-the-broker-stops">What if the broker stops?</h3>
+<p>Messages and open requests are on disk. A message is stored before its sender is told so. This was tested by killing the broker while it was writing. A crash of the whole system was <a href="guarantees.html#not-guaranteed">not tested</a>.</p>
+<h2 id="how-does-it-compare">How does it compare?</h2>
+<p>These are different tools, and some can work together. The comparison is about what each does <strong>by itself</strong>; much of it can be built on top.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does well</th>
+<th>What Elastic Message adds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>HTTP or gRPC call</strong></td>
+<td>A direct call with an answer</td>
+<td>The request outlives a lost connection or a restart</td>
+</tr>
+<tr>
+<td><strong>Message queue</strong>, such as RabbitMQ</td>
+<td>Many messages and receivers. Work that was not confirmed is given out again</td>
+<td>Confirming a message does not close the request. An interrupted task waits for a decision instead of being repeated</td>
+</tr>
+<tr>
+<td><strong>Event log</strong>, such as Kafka</td>
+<td>Large, ordered streams that can be read again</td>
+<td>A record of who still owes an answer</td>
+</tr>
+<tr>
+<td><strong>Workflow engine</strong></td>
+<td>Runs the steps of a process and continues after a crash</td>
+<td>Less, not more: it runs no steps. It is for participants that decide by themselves how they work</td>
+</tr>
+<tr>
+<td><strong>A2A, MCP</strong></td>
+<td>Agents and tools of different makers understand each other</td>
+<td>Reminders before a receiver rests, and rules for what an interrupted request may do next</td>
+</tr>
+</tbody></table>
+<p>If you already have a queue and a table of open requests, you may have most of this. What you would gain is a written set of rules, with tests that check them. More: <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/protocols/README.md">protocol survey</a>.</p>
+<h3 id="does-it-replace-a2a-or-mcp">Does it replace A2A or MCP?</h3>
+<p>No. Messages can be <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/protocols/translation.md">translated</a> to and from both. That translation is tested code in this repository, not a bridge that you can install.</p>
+<h3 id="what-do-the-240-pairs-show">What do the 240 pairs show?</h3>
+<p>That a message goes from each of 16 formats and transports to each other one and comes out unchanged. This project&#39;s own code sends and receives in every pair. So it does not show that another vendor&#39;s program understands the message in the same way. See <a href="interop.html">Interoperability tests</a>.</p>
+<h2 id="what-was-measured">What was measured?</h2>
+<h3 id="does-it-work-with-real-agents">Does it work with real agents?</h3>
+<p>In small trials, yes. Claude Code and Codex answered a question after being killed and resumed in <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/NATIVE.md">9 of 9 trials</a>. Samples of this size find large problems only.</p>
+<h3 id="does-it-give-better-results-than-working-without-it">Does it give better results than working without it?</h3>
+<p><strong>That is not shown.</strong> In <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md#2-a-real-assignment">one small coding assignment</a>, the results were equally correct with and without it. The runs with Elastic Message used about 2.7 times the input tokens, nearly all of them cached. What it replaced was a person who gave both agents all the information first. A larger comparison with interruptions is still to be done.</p>
+<h2 id="privacy-and-security">Privacy and security</h2>
+<h3 id="where-are-my-messages">Where are my messages?</h3>
+<p>In a local SQLite database under <code>~/.em</code>, readable by your user account only and <strong>not encrypted</strong>. The broker sends them nowhere, and there is no telemetry. An AI agent that receives a message sends it to its own model provider, like everything else it reads.</p>
+<h3 id="how-do-i-delete-them">How do I delete them?</h3>
+<p>Nothing is deleted automatically yet. To delete everything, end all agents, then remove the folder <code>~/.em</code>. This also removes open requests. See the <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/09-open-questions.md#d10-how-long-messages-are-kept">open question</a>.</p>
+<h3 id="can-one-agent-take-over-another">Can one agent take over another?</h3>
+<p>An agent cannot send in another&#39;s name, and it cannot approve anything for the person. A task needs permission that the person gave at launch. But a message is text that a model reads, and it can still persuade. The broker is also no protection against a hostile program running under your user account. See <a href="security.html">Security</a>.</p>
+<h2 id="taking-part">Taking part</h2>
+<h3 id="do-i-need-your-code">Do I need your code?</h3>
+<p>No. The specification, the <a href="message.schema.json">message schema</a> and the <a href="conform.html">test file</a> are enough to begin. A second broker was <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">written from the pages alone</a>, but inside this project. One by somebody else is the <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/08-roadmap.md#next-an-implementation-by-somebody-else">next milestone</a>.</p>
+<h3 id="what-does-it-cost">What does it cost?</h3>
+<p>The protocol and all code here are free under <a href="https://github.com/alikarim/elasticmessage/blob/main/LICENSE">Apache-2.0</a>. No account is needed. AI agents use your own provider account, and messages add to what they use.</p>
+<h3 id="my-question-is-not-here">My question is not here</h3>
+<p><a href="https://github.com/alikarim/elasticmessage/issues">Open an issue</a>. If a page left you guessing, that is a fault of the page.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import './diagrams.mjs';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const docs=[
+ ['questions','Common questions','specs/16-questions.md','What Elastic Message is for, when it is too much, how it compares, and what has been measured.'],
  ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
  ['protocol','Message format','specs/02-protocol.md','Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.'],
  ['delivery','Delivery & obligations','specs/03-delivery-and-obligations.md','Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.'],
