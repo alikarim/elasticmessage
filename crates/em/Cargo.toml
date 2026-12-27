@@ -18,6 +18,7 @@ em-adapter-agy = { path = "../adapter-agy" }
 em-adapter-claude = { path = "../adapter-claude" }
 em-adapter-codex = { path = "../adapter-codex" }
 em-adapter-pi = { path = "../adapter-pi" }
+em-adapter-mcp = { path = "../adapter-mcp" }
 em-client = { path = "../client" }
 em-tools = { path = "../tools" }
 anyhow = "1.0.105"

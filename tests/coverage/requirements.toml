@@ -899,7 +899,7 @@ note = "Nothing deletes yet"
 rule = "The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent"
 method = "platform"
 says = ["04: | runs below a launcher with a live", "04: A **launcher** is the program", "02: | `from` | broker | Taken from the calling", "04: The broker does not ask; the operating"]
-code = "broker/peer.rs:of"
+code = "peer/lib.rs:of"
 positive = ["rust:identity_comes_from_the_process_tree"]
 break-rust = [["crates/broker/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().take(1) {"], ["crates/broker/src/broker.rs", "for (pid, start) in ancestors {", "for (pid, start) in ancestors.iter().rev() {"]]
 
@@ -933,7 +933,7 @@ break-rust = [["crates/broker/src/server.rs", "\"request.close\" => { person()?;
 rule = "A reused process number is not taken for the old process"
 method = "platform"
 says = ["04: There are no tokens to leak"]
-code = "broker/peer.rs:alive"
+code = "peer/lib.rs:alive"
 negative = ["rust:identity_comes_from_the_process_tree"]
 break-rust = [["crates/broker/src/broker.rs", "WHERE pid=? AND pid_start=? ORDER", "WHERE pid=? AND (1 OR pid_start=?) ORDER"]]
 

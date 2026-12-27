@@ -8,7 +8,7 @@ A message becomes text in another agent's context, and that agent has its own pe
 
 The broker does not ask; the operating system tells it. It reads the process id at the other end of the socket and follows its parents.
 
-A **launcher** is the program that opened an agent's session and below which the agent runs. Any client app can be one; in ours it is `em run`.
+A **launcher** is the program that opened an agent's session and below which the agent runs. Any client app can be one; in ours it is `em run`. An application that was not started below one can [connect through one](adapters/mcp.md), if the person allows it there.
 
 | The caller | Is |
 |---|---|

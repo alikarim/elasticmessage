@@ -16,6 +16,7 @@ Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.m
 | [Codex](codex.md) 0.178.0 | steer | new turn | new turn | **built** |
 | [agy](agy.md) 1.6.4 | `PreInvocation` hook before each model call | `Stop` hook | background waiter (`em hook agy wait`) wakes idle session | **built** |
 | [Pi](pi.md) 1.11.0 | `sendMessage` (`steer`) | `agent_before_settle` | `sendMessage` (`triggerTurn`) | **built** |
+| [Any program that uses MCP servers](mcp.md) | – | – | – | **built**, with limits: it looks for its messages itself and takes no tasks |
 | [Kiro](kiro.md) 2.36.0 | unclear | sources disagree | ACP | not built |
 | [Gemini, OpenCode](others.md) | see page | see page | see page | not built |
 

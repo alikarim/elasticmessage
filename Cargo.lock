@@ -1064,6 +1064,7 @@ dependencies = [
  "em-adapter-agy",
  "em-adapter-claude",
  "em-adapter-codex",
+ "em-adapter-mcp",
  "em-adapter-pi",
  "em-broker",
  "em-client",
@@ -1105,6 +1106,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "em-adapter-mcp"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "em-client",
+ "em-peer",
+ "em-tools",
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "em-adapter-pi"
 version = "0.3.0"
 dependencies = [
@@ -1119,6 +1132,7 @@ version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-clock",
+ "em-peer",
  "em-protocol",
  "libc",
  "rusqlite",
@@ -1181,6 +1195,13 @@ dependencies = [
  "tonic-prost",
  "tonic-prost-build",
  "unftp-sbe-fs",
+]
+
+[[package]]
+name = "em-peer"
+version = "0.3.0"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

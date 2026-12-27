@@ -2544,7 +2544,7 @@
     "02-protocol.md:36",
     "04-security.md:9"
    ],
-   "code": "crates/broker/src/peer.rs:38"
+   "code": "crates/peer/src/lib.rs:47"
   },
   "EM-IDN-002": {
    "rule": "A program below a launcher whose session has ended is refused everything",
@@ -2621,7 +2621,7 @@
    "specification": [
     "04-security.md:20"
    ],
-   "code": "crates/broker/src/peer.rs:35"
+   "code": "crates/peer/src/lib.rs:44"
   },
   "EM-IDN-006": {
    "rule": "No agent can be named broker or user, or have a malformed name",
@@ -2938,7 +2938,7 @@
    "specification": [
     "03-delivery-and-obligations.md:11"
    ],
-   "code": "crates/em/src/main.rs:84"
+   "code": "crates/em/src/main.rs:89"
   },
   "EM-IDN-024": {
    "rule": "The notice says that the person's own words come first",

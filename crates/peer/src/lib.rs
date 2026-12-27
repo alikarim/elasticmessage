@@ -32,6 +32,15 @@ fn stat(line: &str) -> Option<(i64, bool, i64)> {
     if ["Z", "X", "x"].contains(f.first()?) { return None; }
     Some((f.get(1)?.parse().ok()?, f.get(4)?.parse::<i64>().ok()? != 0, f.get(19)?.parse().ok()?))
 }
+/// The program file of a process, for the person to read. None if the system does not say.
+#[cfg(target_os = "macos")]
+pub fn program(pid: i64) -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let mut b = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize]; let n = unsafe { libc::proc_pidpath(pid as i32, b.as_mut_ptr().cast(), b.len() as u32) };
+    if n <= 0 { return None; } b.truncate(n as usize); Some(std::ffi::OsString::from_vec(b).into())
+}
+#[cfg(target_os = "linux")]
+pub fn program(pid: i64) -> Option<std::path::PathBuf> { std::fs::read_link(format!("/proc/{pid}/exe")).ok() }
 pub fn alive(pid: i64, start: i64) -> bool { process(pid).is_some_and(|p| p.start == start) }
 
 pub struct Peer { pub chain: Vec<(i64, i64)>, pub tty: bool }
@@ -63,6 +72,7 @@ fn caller(s: &UnixStream) -> Option<i64> {
 #[test] fn a_process_and_its_parent_are_found() {
     let me = process(std::process::id() as i64).unwrap(); assert_eq!(me.parent, unsafe { libc::getppid() } as i64); assert!(me.start > 0 && alive(me.pid, me.start) && !alive(me.pid, me.start + 1));
     let mut k = std::process::Command::new("sleep").arg("60").spawn().unwrap(); let p = process(k.id() as i64).unwrap(); assert_eq!(p.parent, me.pid); assert!(p.start >= me.start);
+    assert!(program(p.pid).unwrap().ends_with("sleep") || cfg!(target_os = "linux")); assert_eq!(program(me.pid).unwrap().canonicalize().unwrap(), std::env::current_exe().unwrap().canonicalize().unwrap());
     k.kill().unwrap(); std::thread::sleep(std::time::Duration::from_millis(200)); assert!(process(p.pid).is_none(), "a zombie counts as gone"); k.wait().unwrap(); assert!(!alive(p.pid, p.start));
     let (a, b) = UnixStream::pair().unwrap(); let c = of(&a).unwrap(); assert_eq!(c.chain[0], (me.pid, me.start)); assert!(c.chain.len() > 1); drop(b);
 }

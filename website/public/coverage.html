@@ -1121,7 +1121,7 @@
 <tbody><tr>
 <td><strong>EM-IDN-001</strong><br>Verified</td>
 <td>The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/peer.rs#L38">broker/peer.rs:of</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/peer/src/lib.rs#L47">peer/lib.rs:of</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">identity_comes_from_the_process_tree</a></td>
 </tr>
 <tr>
@@ -1145,7 +1145,7 @@
 <tr>
 <td><strong>EM-IDN-005</strong><br>Verified</td>
 <td>A reused process number is not taken for the old process</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/peer.rs#L35">broker/peer.rs:alive</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/peer/src/lib.rs#L44">peer/lib.rs:alive</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">identity_comes_from_the_process_tree</a></td>
 </tr>
 <tr>
@@ -1253,7 +1253,7 @@
 <tr>
 <td><strong>EM-IDN-023</strong><br>Verified</td>
 <td>The person can read every word that an agent is told in their name</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L84">em/main.rs:connected</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L89">em/main.rs:connected</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_person_can_read_all_that_an_agent_is_told</a></td>
 </tr>
 <tr>

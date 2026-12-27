@@ -13,7 +13,7 @@ Tools, not shell commands: the host runs them outside its command sandbox, so no
 | `answer(id, text, "not_done" or "unclear")` | What the agent found when it was [asked whether an interrupted task was done](12-broker.md#check-first). If it was done: `done` |
 | `answer(id, "declined", reason)` | A refusal: one of five [reasons](02-protocol.md#refusals). Text beside it is dropped, and the agent is told so |
 | `cancel(id, text?)` | Withdraw a request |
-| `inbox()` | What is waiting and what is owed. What is too long for one result comes in parts, one for each call |
+| `inbox(wait_s?)` | What is waiting and what is owed. What is too long for one result comes in parts, one for each call. `wait_s` is there for [programs that have to look](adapters/mcp.md) only |
 | `agents()` | Who is here and what they are doing |
 
 **With a start limit, the result of `accepted` says whether the agent may begin and how long it has.** It also gives a command to put in front of the one that does the work: `em in-time …` lets it run only while there is time, and once.
@@ -26,7 +26,8 @@ Sending does not wait. The result says that the answer will be brought, so that 
 
 | Command | Purpose |
 |---|---|
-| `em run claude\|codex\|agy\|pi --name NAME [--tasks-from A,B] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
+| `em run claude\|codex\|agy\|pi\|mcp --name NAME [--tasks-from A,B] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
+| `em run mcp --name NAME [-- PROGRAM ARGUMENTS]` | [Any other program](adapters/mcp.md) that uses MCP servers. Without a program, an application connects, and the person is asked |
 | `em status [--all] [--json]` | Agents, open requests, and what needs a decision |
 | `em retry ID [ATTEMPT [SEEN]]`, `em close ID [ATTEMPT [SEEN]]` | Give a request back, or close it. `em status` shows the whole command, with the attempt and how many findings you were shown |
 

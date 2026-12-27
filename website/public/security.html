@@ -30,7 +30,7 @@
 <p>A message becomes text in another agent&#39;s context, and that agent has its own permissions. <strong>A message bus can move authority from the stronger agent to the weaker one, or to a web page the weaker one just read.</strong> Labels lower this risk but do not remove it. The real boundary is the receiving host&#39;s own permission system.</p>
 <h2 id="who-is-calling">Who is calling</h2>
 <p>The broker does not ask; the operating system tells it. It reads the process id at the other end of the socket and follows its parents.</p>
-<p>A <strong>launcher</strong> is the program that opened an agent&#39;s session and below which the agent runs. Any client app can be one; in ours it is <code>em run</code>.</p>
+<p>A <strong>launcher</strong> is the program that opened an agent&#39;s session and below which the agent runs. Any client app can be one; in ours it is <code>em run</code>. An application that was not started below one can <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/adapters/mcp.md">connect through one</a>, if the person allows it there.</p>
 <table>
 <thead>
 <tr>

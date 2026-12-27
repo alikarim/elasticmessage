@@ -17,6 +17,7 @@ What speaks Elastic Message today. Nothing on this page is part of the protocol,
 | Codex | Works | [How](specs/adapters/codex.md) |
 | Antigravity | Works | [How](specs/adapters/agy.md) |
 | Pi | Works | [How](specs/adapters/pi.md) |
+| Any program that uses MCP servers | Works, with limits: it looks for its messages itself and takes no tasks | [How](specs/adapters/mcp.md) |
 | Kiro, Gemini, OpenCode | Studied, not built | [Table](specs/adapters/README.md) |
 
 ## Client applications
@@ -28,7 +29,7 @@ What speaks Elastic Message today. Nothing on this page is part of the protocol,
 
 ## Other protocols
 
-Message content is [tested](specs/10-conformance.md) through 16 protocols and transports, among them A2A, MCP, MQTT and Kafka. That is tested translation code. No broker offers it yet.
+Message content is [tested](specs/10-conformance.md) through 18 protocols and transports, among them A2A, MCP, MQTT and Kafka. That is tested translation code. No broker offers it yet.
 
 ## Add yours
 

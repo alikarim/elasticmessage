@@ -23,6 +23,10 @@ pub trait Adapter {
     fn title(&self) -> &'static str;
     /// The id of a new conversation, if the host lets us choose it.
     fn new_reference(&self) -> Option<String> { None }
+    /// What the program is told when it starts. The person can always see it.
+    fn notice(&self, name: &str, tasks: &[String]) -> String { crate::notice(name, tasks) }
+    /// False if the adapter cannot see when a conversation ends: then work that was interrupted could be done twice.
+    fn takes_tasks(&self) -> bool { true }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start>;
     /// One of the host's hooks ran. The result is the exit code.
     fn hook(&self, _: &Client, _event: &str) -> i32 { 0 }
