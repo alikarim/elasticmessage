@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="current">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Versions and compatibility</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="current">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Versions and compatibility</h1>
 <p><strong>Four things have their own number.</strong> Only the first concerns other implementations.</p>
 <table>
 <thead>
@@ -37,12 +37,12 @@
 </thead>
 <tbody><tr>
 <td>The protocol</td>
-<td><code>em/0.2</code></td>
+<td><code>em/0.3</code></td>
 <td>On every message and every call</td>
 </tr>
 <tr>
 <td>Our program</td>
-<td><code>0.2.0</code>, in <code>Cargo.toml</code></td>
+<td><code>0.3.0</code>, in <code>Cargo.toml</code></td>
 <td>Changes with every release. The first two numbers are those of the protocol it speaks</td>
 </tr>
 <tr>
@@ -57,7 +57,7 @@
 </tr>
 </tbody></table>
 <h2 id="today-em0x">Today: <code>em/0.x</code></h2>
-<p><strong>Two programs understand each other only if their versions are equal.</strong> <code>em/0.2</code> and <code>em/0.3</code> may differ in meaning, and guessing whether something opens a request is unsafe.</p>
+<p><strong>Two programs understand each other only if their versions are equal.</strong> <code>em/0.2</code> and <code>em/0.3</code> differ in meaning, and guessing whether something opens a request is unsafe.</p>
 <ul>
 <li>A broker MUST refuse a call with another version with <code>invalid</code>, and its text MUST name the version it speaks. Nothing is stored.</li>
 <li>A gateway MUST refuse a message with another version.</li>
@@ -99,7 +99,7 @@
 <li>A field is marked as deprecated for at least one minor version before a major version removes it.</li>
 </ul>
 <h3 id="when-em10-comes">When <code>em/1.0</code> comes</h3>
-<p>All of these hold. &quot;Today&quot; is 2026-12-21.</p>
+<p>All of these hold. &quot;Today&quot; is 2026-12-27.</p>
 <table>
 <thead>
 <tr>
@@ -179,6 +179,190 @@
 <td>2026-12-26</td>
 <td>Two gaps are closed. A task that waits needs the permission of the session that gets it (<a href="guarantees.html#requests">R7</a>), and a task that was begun is not declined (<a href="guarantees.html#requests">R8</a>). No message or call has another form, and no recorded trace had another answer, so the version is the same</td>
 </tr>
+<tr>
+<td><code>em/0.3</code></td>
+<td>2026-12-27</td>
+<td>A request says until when it may be delivered, begun and answered. Each asking is an attempt with a number. After an interruption the receiver is asked to look whether the work was done. <a href="#from-em02-to-em03">What changes</a></td>
+</tr>
 </tbody></table>
+<h2 id="from-em02-to-em03">From <code>em/0.2</code> to <code>em/0.3</code></h2>
+<table>
+<thead>
+<tr>
+<th>In <code>em/0.2</code></th>
+<th>In <code>em/0.3</code></th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The clock first ends sessions, then requests</td>
+<td>Limits first (T1)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>Until the clock has run, a late answer still counts</td>
+<td>Checked at each step (T1)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>A <code>task</code> whose life is over ends as <code>expired</code></td>
+<td><code>uncertain</code>, if its work may have begun. If it is with the person already, its state stays</td>
+<td>11, 12</td>
+</tr>
+<tr>
+<td>Reading, and a call that is refused, change nothing</td>
+<td>The call itself changes nothing, but limits that are over act first, and that stays (T1)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>A question about a request holds back its reminders also after a retry</td>
+<td>Only in the attempt for which it was asked (A4)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>A retry gives no longer life</td>
+<td>All limits count anew (G2)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>An answer counts also if the delivery was not confirmed</td>
+<td>Refused until it is (D5)</td>
+<td>11, 12</td>
+</tr>
+<tr>
+<td><code>progress</code> is refused while a task is with the person</td>
+<td>Taken from the session that confirmed the text, as long as its conversation has not changed. The task stays with the person, but its work counts as begun (P2)</td>
+<td>03, 11, 12</td>
+</tr>
+<tr>
+<td><code>progress</code> or <code>done</code> without <code>accept</code></td>
+<td>Counts as the <code>accept</code> too (S3)</td>
+<td>11</td>
+</tr>
+<tr>
+<td>A list shows a receiver every request with its text</td>
+<td>Only what was confirmed to it once (D4)</td>
+<td>12, 13</td>
+</tr>
+<tr>
+<td>Several messages, one confirmation</td>
+<td>Each by itself; <code>delivery.release</code> (D2)</td>
+<td>02, 11, 12, 14</td>
+</tr>
+<tr>
+<td>The receiver is not told that a request expired</td>
+<td>Told, if it was handed over</td>
+<td>12</td>
+</tr>
+<tr>
+<td>A limit on another kind has no effect</td>
+<td>Refused with <code>invalid</code></td>
+<td>02, 12</td>
+</tr>
+<tr>
+<td>The same request with another <code>expires_in_s</code> is another request</td>
+<td>It is the same (P4)</td>
+<td>02, 12</td>
+</tr>
+<tr>
+<td>An <code>accept</code> sent again with the same <code>id</code> is answered like the first</td>
+<td>It is answered with what holds now, and with <code>0</code> if it permits nothing (S2)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>A second <code>accept</code> with another <code>id</code> is a repeat if it says the same, and otherwise refused with <code>not_open</code>, while the task is <code>accepted</code></td>
+<td>Either is answered with <code>0</code>, and remembered (S2)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>An answer, and a decision of the person, name only the request</td>
+<td>They name the attempt too, from the second on (A2)</td>
+<td>02, 11 to 13</td>
+</tr>
+<tr>
+<td>The same request sent again leaves no trace of its new <code>id</code>. After a lost answer and the end of the request it is new work</td>
+<td>The <code>id</code> is remembered (P4)</td>
+<td>02, 12</td>
+</tr>
+<tr>
+<td>Which of several equal <code>accept</code>s around a retry is the repeat is left to each broker</td>
+<td>The one with the same <code>id</code> (S2)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>Only the newest number confirms</td>
+<td>While the request is with the person, also an earlier one, to report but not to begin (D6)</td>
+<td>03, 11</td>
+</tr>
+<tr>
+<td>A lease needs no clock</td>
+<td>Its end can make a waiting limit act (D1)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>The requester is not told of a retry</td>
+<td>Told (G3)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>A notice names only the request, and is never withdrawn</td>
+<td>It names the attempt (A5). Some are withdrawn (G3, P2)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>After an interruption the receiver of a task is not told</td>
+<td>It is asked whether the work was done, without permission to do it (C1 to C9)</td>
+<td>11, 12</td>
+</tr>
+<tr>
+<td><code>failed</code> and <code>decline</code> are taken from any session while a task is with the person</td>
+<td>Not after an interruption (C4)</td>
+<td>11, 12</td>
+</tr>
+<tr>
+<td><code>to</code> of an answer is ignored</td>
+<td>Refused if it names anybody but the other side (A2)</td>
+<td>02, 12</td>
+</tr>
+<tr>
+<td>A <code>task</code> may be sent about any request, also one that is closed</td>
+<td>Refused if its sender owed that request and it is closed or in another attempt (A4)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>Any message wakes a session at rest</td>
+<td>Not an <code>accept</code> alone (D9)</td>
+<td>12</td>
+</tr>
+<tr>
+<td>The text says what an item is</td>
+<td>Fields say it too (<a href="protocol.html#what-an-item-is">what an item is</a>)</td>
+<td>02, 14</td>
+</tr>
+<tr>
+<td>The <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/13-view.md">view counts</a> every live request as owed</td>
+<td>Two numbers: live, and confirmed and still owed (D7)</td>
+<td>13</td>
+</tr>
+<tr>
+<td><code>agents.list</code></td>
+<td><code>participants.list</code></td>
+<td>02, 13</td>
+</tr>
+<tr>
+<td>The receiver is not told when its request goes to the person</td>
+<td>Told or asked, if a limit or a restart was the reason (<a href="broker.html#who-is-told">who is told</a>)</td>
+<td>12</td>
+</tr>
+</tbody></table>
+<h3 id="a-store-of-em02">A store of <code>em/0.2</code></h3>
+<p>There is no conversion. What was open in the old store has other rules for limits, repeats and confirmations, and would have to be guessed at. <code>em/0.3</code> begins with a store of its own, and the change is a step that the person takes:</p>
+<ol>
+<li>Nothing new is sent with the old version.</li>
+<li>Every request there that is <code>open</code> or <code>accepted</code> is finished or cancelled, and every one that is <code>escalated</code> or <code>uncertain</code> is decided by the person.</li>
+<li>What is still on its way there, answers, cancellations and notices too, is delivered. For what is not, the person looks at it and lets it go. They note which work outside may be unfinished. The old store must then show nothing that waits.</li>
+<li>The old broker and all its participants are ended. Its store stays as it is, to be read. Nothing is sent from it by a program.</li>
+<li>The new version starts, with new conversations: an old one still holds requests that nobody owes any more. What is still wanted is sent again, by somebody who decided that. An unfinished request never gets new limits by itself.</li>
+</ol>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

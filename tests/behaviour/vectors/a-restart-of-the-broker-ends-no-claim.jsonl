@@ -1,0 +1,8 @@
+{"about": "A restart of the broker ends no claim", "rules": ["EM-LIM-003"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": 2, "start_within_s": null, "expires_in_s": 30}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 5, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 3, "op": "restart"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 7, "op": "send", "session": "r", "id": "msg_00000000A1", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "A1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": null, "state": "accepted", "why": null}}}

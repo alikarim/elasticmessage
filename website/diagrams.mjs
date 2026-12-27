@@ -41,7 +41,7 @@ if(new Set(all).size!==18||carried.length!==12) throw Error('The graph names '+a
  const M=40,step=(W-2*M-CW)/4;
  around.top.forEach((n,i)=>chip(n,M+i*step,top,'top')); around.bottom.forEach((n,i)=>chip(n,M+i*step,bottom,'bottom'));
  around.left.forEach((n,i)=>chip(n,M,CY-H/2+(i-1.5)*62,'left')); around.right.forEach((n,i)=>chip(n,W-M-CW,CY-H/2+(i-1.5)*62,'right'));
- out.push(box(CX-HW,CY-HH,2*HW,2*HH,{fill:'#fff0e9',stroke:ACCENT,width:2,r:20}),mark(CX-23,CY-64,46),text(CX,CY+13,'Elastic Message',{size:22,weight:680,fill:'#842800'}),text(CX,CY+44,'em/0.2',{size:16,fill:'#842800',mono:true}));
+ out.push(box(CX-HW,CY-HH,2*HW,2*HH,{fill:'#fff0e9',stroke:ACCENT,width:2,r:20}),mark(CX-23,CY-64,46),text(CX,CY+13,'Elastic Message',{size:22,weight:680,fill:'#842800'}),text(CX,CY+44,'em/0.3',{size:16,fill:'#842800',mono:true}));
  out.push(text(CX,48,'From any of the 18 to any other',{size:21,weight:650}),text(CX,75,'Tested in both directions, 306 pairs, always through the same EM message',{size:14.5,fill:MUTED}));
  const y=h-62,L=130,key=(x,s)=>text(x,y+4.5,s,{size:13.5,fill:MUTED,anchor:'start'});
  out.push(box(L,y-9,26,18,{r:5,fill:'#ffe3d6',stroke:'#f3a486'}),key(L+35,'Translated into its own fields'),box(L+262,y-9,26,18,{r:5,stroke:'#cfcfce'}),key(L+297,'Carries EM JSON'),`<path d="M${L+440} ${y}h30" stroke="${ACCENT}" stroke-width="1.8" stroke-dasharray="5 4"/>`,key(L+480,'Full run only, started by hand'),text(CX,h-24,'Not yet tested with another vendor’s program as sender or receiver',{size:13.5,weight:600,fill:MUTED}));
@@ -53,8 +53,8 @@ if(new Set(all).size!==18||carried.length!==12) throw Error('The graph names '+a
  const h=430,out=[],arrow=(x,y1,y2)=>`<path d="M${x} ${y1+3}V${y2-3}M${x-5} ${y1+9}l5-6 5 6M${x-5} ${y2-9}l5 6 5-6" fill="none" stroke="${MUTED}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
  const part=(x,name,sub)=>out.push(box(x,36,410,78,{r:14}),text(x+205,70,name,{size:19,weight:650}),text(x+205,95,sub,{size:14.5,fill:MUTED}));
  part(50,'Client applications','CLI · IDE · Dashboard'); part(500,'Adapters','Services · Tools · Agents');
- out.push(arrow(255,114,158),arrow(705,114,158),box(50,158,860,64,{fill:'#fff0e9',stroke:ACCENT,width:2,r:14}),mark(332,173,34),text(378,196.5,'Elastic Message',{size:19,weight:680,fill:'#842800',anchor:'start'}),text(540,196,'em/0.2',{size:15,fill:'#842800',mono:true,anchor:'start'}));
+ out.push(arrow(255,114,158),arrow(705,114,158),box(50,158,860,64,{fill:'#fff0e9',stroke:ACCENT,width:2,r:14}),mark(332,173,34),text(378,196.5,'Elastic Message',{size:19,weight:680,fill:'#842800',anchor:'start'}),text(540,196,'em/0.3',{size:15,fill:'#842800',mono:true,anchor:'start'}));
  out.push(arrow(480,222,266),box(270,266,420,60,{r:14}),text(480,291,'Broker',{size:19,weight:650}),text(480,312,'keeps the rules and tracks who owes a reply',{size:13.5,fill:MUTED}));
  out.push(arrow(480,326,362),box(270,362,420,40,{r:14}),text(480,388,'Storage',{size:17,weight:600}));
- file('architecture.svg',h,'Architecture of Elastic Message','Client applications and adapters each speak em/0.2 directly to the broker. The broker keeps the state in its storage.',out);
+ file('architecture.svg',h,'Architecture of Elastic Message','Client applications and adapters each speak em/0.3 directly to the broker. The broker keeps the state in its storage.',out);
 }

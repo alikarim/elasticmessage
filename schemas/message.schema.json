@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Elastic Message em/0.2 stored message",
+  "title": "Elastic Message em/0.3 stored message",
   "$comment": "The broker also enforces what a schema cannot: total text and data size, who may close an obligation, and which kind may answer which.",
   "type": "object",
   "required": [
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "v": {
-      "const": "em/0.2"
+      "const": "em/0.3"
     },
     "id": {
       "type": "string",
@@ -78,7 +78,28 @@
         "turn_end"
       ]
     },
+    "deliver_within_s": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "start_within_s": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
     "expires_in_s": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "attempt": {
       "type": [
         "integer",
         "null"

@@ -1,11 +1,11 @@
-//! The `em/0.2` message: shape, validation, canonical form and hash.
+//! The `em/0.3` message: shape, validation, canonical form and hash.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-pub const VERSION: &str = "em/0.2";
+pub const VERSION: &str = "em/0.3";
 pub const MAX_CONTENT: usize = 8000;
 pub const MAX_DEPTH: usize = 24;
 pub const MAX_HOPS: u32 = 8;
@@ -55,6 +55,7 @@ pub enum Part {
 pub struct Origin { pub protocol: String, pub source: String, pub id: String }
 
 fn is_soon(t: &Timing) -> bool { *t == Timing::Soon }
+fn is_first(a: &Option<u64>) -> bool { a.is_none_or(|n| n == 1) }
 
 /// Defaults are left out when written, so "absent" and "default" have one form.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -69,7 +70,11 @@ pub struct Message {
     pub parts: Vec<Part>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub reply_to: Option<String>,
     #[serde(default, skip_serializing_if = "is_soon")] pub timing: Timing,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub deliver_within_s: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub start_within_s: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub expires_in_s: Option<u64>,
+    /// Which asking of the request in `reply_to` this belongs to. None and 1 are the same.
+    #[serde(default, skip_serializing_if = "is_first")] pub attempt: Option<u64>,
     pub hops: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub origin: Option<Origin>,
     #[serde(default, skip_serializing_if = "Map::is_empty")] pub meta: Map<String, Value>,
@@ -82,6 +87,12 @@ impl std::fmt::Display for Refusal { fn fmt(&self, f: &mut std::fmt::Formatter) 
 impl std::error::Error for Refusal {}
 pub fn refuse<T>(code: &'static str, why: impl Into<String>) -> Result<T, Refusal> { Err(Refusal { code, why: why.into() }) }
 
+pub fn new_id(prefix: &str) -> String {
+    use std::io::Read;
+    let mut b = [0u8; 12];
+    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).expect("random bytes");
+    prefix.to_string() + &b.iter().map(|x| b"0123456789ABCDEFGHJKMNPQRSTVWXYZ"[(x % 32) as usize] as char).collect::<String>()
+}
 pub fn canonical(v: &Value) -> Vec<u8> { serde_json_canonicalizer::to_vec(v).expect("canonical JSON") }
 pub fn sha(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
 
@@ -124,6 +135,17 @@ fn name_ok(s: &str) -> bool {
 }
 pub fn blob_ok(s: &str) -> bool { s.strip_prefix("sha256:").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))) }
 
+/// Which kind can have which limit, and which can name an attempt. `about`: it has a `reply_to`.
+pub fn limits(k: Kind, deliver: Option<u64>, start: Option<u64>, expires: Option<u64>, attempt: Option<u64>, about: bool) -> Result<(), Refusal> {
+    for (name, limit, fits) in [("deliver_within_s", deliver, !k.needs_target()), ("start_within_s", start, k == Kind::Task), ("expires_in_s", expires, k.is_request())] {
+        if limit == Some(0) { return refuse("invalid", format!("{name} is a whole number of seconds from 1")); }
+        if limit.is_some() && !fits { return refuse("invalid", format!("this kind of message has no {name}")); }
+    }
+    if attempt == Some(0) { return refuse("invalid", "attempt is a whole number from 1"); }
+    if attempt.is_some() && (!about || matches!(k, Kind::Inform | Kind::Cancel)) { return refuse("invalid", "attempt goes only with an answer, or with a question or task about a request"); }
+    Ok(())
+}
+
 impl Message {
     pub fn value(&self) -> Value { serde_json::to_value(self).expect("message to JSON") }
     pub fn hash(&self) -> String { sha(&canonical(&self.value())) }
@@ -144,7 +166,7 @@ impl Message {
             _ => {}
         }
         if !self.kind.needs_target() && self.hops > MAX_HOPS { return refuse("hop_limit", "chain too long"); }
-        if self.expires_in_s == Some(0) { return bad("expires_in_s"); }
+        limits(self.kind, self.deliver_within_s, self.start_within_s, self.expires_in_s, self.attempt.filter(|_| self.from != "broker"), self.reply_to.is_some())?; // a notice names the attempt too (A5)
         if self.parts.is_empty() { return bad("no parts"); }
         let mut size = 0;
         for p in &self.parts {

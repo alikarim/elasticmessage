@@ -1,0 +1,13 @@
+{"about": "Reported to the person, the work may be given on", "rules": ["EM-ATT-004"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "open", "session": "i", "agent": "i", "project": "/p", "tasks_from": ["b"], "conversation": "i"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "take", "session": "r", "point": "idle", "claim": "e2.0"}, "answer": {"ok": [{"interrupted": false, "left": null, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 2, "op": "take", "session": "r", "point": "idle", "claim": "e2.1"}, "answer": {"ok": [{"interrupted": false, "left": null, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 2, "op": "take", "session": "r", "point": "idle", "claim": "e2.2"}, "answer": {"ok": []}}
+{"ask": {"at": 3, "op": "send", "session": "r", "id": "msg_00000000T1", "kind": "task", "to": ["i"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 3, "op": "send", "session": "r", "id": "msg_00000000P1", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "P1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000P1", "repeat": false}}}
+{"ask": {"at": 4, "op": "send", "session": "r", "id": "msg_00000000T1", "kind": "task", "to": ["i"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000T1", "repeat": false}}}

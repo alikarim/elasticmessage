@@ -12,7 +12,7 @@ fn world() -> World {
 }
 fn refusal(r: &str) -> Part { Part::Data { data: serde_json::json!({"reason": r}), media_type: None } }
 fn draft(kind: Kind, to: &str, text: &str, reply_to: Option<&str>) -> Draft {
-    Draft { id: None, to: if to.is_empty() { vec![] } else { vec![to.into()] }, kind, parts: vec![if kind == Kind::Decline { refusal("needs_person") } else { Part::Text { text: text.into() } }], reply_to: reply_to.map(Into::into), timing: Timing::Soon, expires_in_s: None }
+    Draft { id: None, to: if to.is_empty() { vec![] } else { vec![to.into()] }, kind, parts: vec![if kind == Kind::Decline { refusal("needs_person") } else { Part::Text { text: text.into() } }], reply_to: reply_to.map(Into::into), timing: Timing::Soon, expires_in_s: None, deliver_within_s: None, start_within_s: None, attempt: None }
 }
 impl World {
     fn start(&self, name: &str, pid: i64, tasks_from: &[&str]) -> (String, Caller) {
@@ -78,9 +78,13 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     w.b.tick(1, |pid, _| pid != 2).unwrap(); assert_eq!(w.state(&q), "uncertain");
     assert!(w.hand(&a.0, Point::Idle, 1).unwrap().contains("may be partly done"));
     let (s2, b2) = w.start("b", 3, &["a"]);
-    assert_eq!(w.b.pending(&s2, true, 2).unwrap(), None);
-    assert_eq!(code(w.b.retry(&b2, &q, 2)), "denied");
-    w.b.retry(&Caller::Operator, &q, 2).unwrap();
+    // It is only asked to look, once, and may not begin (proposals/check-first.md).
+    let t = w.hand(&s2, Point::Idle, 2).unwrap(); assert!(t.contains("Was this task done? Do not do it now.") && !t.contains("kind=\"task\""), "{t}");
+    assert_eq!(code(w.b.send(&b2, draft(Kind::Accept, "", "ok", Some(&q)), 2)), "denied");
+    for _ in 0..2 { assert!(w.hand(&s2, Point::TurnEnd, 2).unwrap().contains("Do not do it now.")); } // reminded as of any question
+    assert_eq!(w.hand(&s2, Point::TurnEnd, 2), None); assert_eq!(w.b.pending(&s2, true, 2).unwrap(), None); assert_eq!(w.state(&q), "uncertain");
+    assert_eq!(code(w.b.retry(&b2, &q, None, None, 2)), "denied");
+    w.b.retry(&Caller::Operator, &q, None, None, 2).unwrap();
     assert!(w.hand(&s2, Point::Idle, 2).unwrap().contains("may already be done"));
 }
 #[test] fn a_task_nobody_saw_is_simply_delivered_later() {
@@ -143,8 +147,8 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     assert_eq!((w.state(&t).as_str(), w.state(&q).as_str()), ("escalated", "open"));
     let told = w.hand(&a.0, Point::Idle, 1).unwrap(); assert!(told.contains("takes no tasks from you now") && told.contains("do not send it again"), "{told}");
     for p in [Point::Idle, Point::TurnEnd, Point::Inbox, Point::Working] { let got = w.hand(&b.0, p, 2).unwrap_or_default(); assert!(!got.contains("SECRET WORK"), "{got}"); }
-    let e = w.b.retry(&Caller::Operator, &t, 3).unwrap_err(); assert_eq!(e.code, "denied"); assert!(e.why.contains("--tasks-from a"), "{}", e.why); assert_eq!(w.state(&t), "escalated");
-    w.b.tick(4, |pid, _| pid != 3).unwrap(); let b = w.start("b", 4, &["a"]); w.b.retry(&Caller::Operator, &t, 5).unwrap();
+    let e = w.b.retry(&Caller::Operator, &t, None, None, 3).unwrap_err(); assert_eq!(e.code, "denied"); assert!(e.why.contains("--tasks-from a"), "{}", e.why); assert_eq!(w.state(&t), "escalated");
+    w.b.tick(4, |pid, _| pid != 3).unwrap(); let b = w.start("b", 4, &["a"]); w.b.retry(&Caller::Operator, &t, None, None, 5).unwrap();
     assert!(w.hand(&b.0, Point::Idle, 5).unwrap().contains("SECRET WORK"));
 }
 #[test] fn a_task_that_was_begun_is_not_declined() {
@@ -173,7 +177,8 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     let q = w.b.send(&a.1, d, 100).unwrap().id;
     w.b.tick(109, |_, _| true).unwrap(); assert_eq!(w.state(&q), "open");
     w.b.tick(110, |_, _| true).unwrap(); assert_eq!(w.state(&q), "expired"); assert_eq!(w.b.pending(&b.0, true, 111).unwrap(), None);
-    assert!(w.hand(&a.0, Point::Idle, 111).unwrap().contains("did not answer in time"));
+    assert!(w.hand(&a.0, Point::Idle, 111).unwrap().contains("This has expired. b was never given it. The time for its outcome is over."));
+    let e = w.b.send(&b.1, draft(Kind::Reply, "", "yes", Some(&q)), 112).unwrap_err(); assert_eq!(e.code, "not_open"); assert!(e.why.contains("tell the sender with `inform`"), "{}", e.why);
 }
 #[test] fn identity_comes_from_the_process_tree() {
     let (w, a, b) = pair();
@@ -191,7 +196,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     assert_eq!(code(w.b.send(&b.1, draft(Kind::Task, "a", "do", None), 0)), "denied"); w.b.send(&a.1, draft(Kind::Task, "b", "do", None), 0).unwrap();
     w.b.open_session(&Caller::Operator, &Open { name: "far".into(), host: "t".into(), project: "/q".into(), host_ref: None, tasks_from: vec![] }, (8, 8), 0).unwrap();
     assert_eq!(code(w.b.send(&a.1, draft(Kind::Ask, "far", "x", None), 0)), "unknown_recipient");
-    let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x", None), 0).unwrap().id; for f in [w.b.retry(&b.1, &q, 0), w.b.close(&b.1, &q, 0)] { assert_eq!(code(f), "denied"); }
+    let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x", None), 0).unwrap().id; for f in [w.b.retry(&b.1, &q, None, None, 0), w.b.close(&b.1, &q, None, None, 0)] { assert_eq!(code(f), "denied"); }
     let c = w.start("c", 6, &[]); assert_eq!(code(w.b.send(&c.1, draft(Kind::Inform, "a", "x", Some(&q)), 0)), "not_yours"); assert!(!w.b.requests(&c.1, true).unwrap().to_string().contains(&q));
 }
 #[test] fn peer_text_cannot_leave_its_wrapper() {
@@ -218,7 +223,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
 #[test] fn history_and_closure_cannot_be_rewritten() {
     let d = Dir(std::env::temp_dir().join(new_id("em-test-"))); std::fs::create_dir_all(&d.0).unwrap(); let p = d.0.join("em.db");
     let w = World { b: Broker::open(&p).unwrap(), _dir: d }; let a = w.start("a", 1, &[]); let b = w.start("b", 2, &[]);
-    let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x", None), 0).unwrap().id; w.b.send(&b.1, draft(Kind::Reply, "", "1", Some(&q)), 0).unwrap();
+    let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x", None), 0).unwrap().id; w.hand(&b.0, Point::Inbox, 0); w.b.send(&b.1, draft(Kind::Reply, "", "1", Some(&q)), 0).unwrap();
     let c = rusqlite::Connection::open(&p).unwrap();
     for sql in ["DELETE FROM obligation_events", "UPDATE obligation_events SET event='x'", "DELETE FROM messages", "UPDATE messages SET body='{}'", "UPDATE obligations SET state='open'"] { assert!(c.execute(sql, []).is_err(), "{sql}"); }
 }
@@ -249,14 +254,14 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
         assert!(t.contains("unseen") && w.state(&unseen) == "open", "what nobody saw is simply delivered");
         assert_eq!(w.state(&q), if restored { "open" } else { "uncertain" }, "{first:?} {second:?}");
         assert_eq!(w.hand(&s2, Point::TurnEnd, 3).unwrap().contains("build.sh"), restored);
-        if !restored { assert!(w.hand(&a.0, Point::Idle, 3).unwrap().contains("The person decides")); w.b.retry(&Caller::Operator, &q, 4).unwrap(); assert!(w.hand(&s2, Point::Idle, 4).unwrap().contains("may already be done")); }
+        if !restored { assert!(w.hand(&a.0, Point::Idle, 3).unwrap().contains("The person decides")); w.b.retry(&Caller::Operator, &q, None, None, 4).unwrap(); assert!(w.hand(&s2, Point::Idle, 4).unwrap().contains("may already be done")); }
     }
 }
 #[test] fn an_old_acknowledgement_stays_old_after_a_retry() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "What is x?", None), 0).unwrap().id;
     w.b.take(&b.0, Point::Idle, 0).unwrap(); // lost
     let old = w.b.take(&b.0, Point::Idle, 6).unwrap().unwrap(); w.b.confirm(&b.0, &old.receipt, 6).unwrap();
-    for t in 7..10 { w.hand(&b.0, Point::TurnEnd, t); } assert_eq!(w.state(&q), "escalated"); w.b.retry(&Caller::Operator, &q, 10).unwrap();
+    for t in 7..10 { w.hand(&b.0, Point::TurnEnd, t); } assert_eq!(w.state(&q), "escalated"); w.b.retry(&Caller::Operator, &q, None, None, 10).unwrap();
     let new = w.b.take(&b.0, Point::Idle, 11).unwrap().unwrap(); assert_ne!(old.receipt, new.receipt, "a claim number is never used twice");
     w.b.confirm(&b.0, &old.receipt, 11).unwrap(); assert!(w.b.take(&b.0, Point::Idle, 17).unwrap().unwrap().text.contains("What is x?"), "the new delivery was never confirmed, so it is offered again");
     assert_eq!(w.events(&q).iter().filter(|e| *e == "handed").count(), 1);
@@ -265,16 +270,20 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     let (w, a, b) = pair();
     for (kind, end) in [(Kind::Task, Kind::Done), (Kind::Ask, Kind::Reply), (Kind::Task, Kind::Decline)] {
         let q = w.b.send(&a.1, draft(kind, "b", &format!("{kind:?} {end:?}"), None), 0).unwrap().id; let lost = w.b.take(&b.0, Point::Idle, 0).unwrap().unwrap();
+        assert_eq!(code(w.b.send(&b.1, draft(end, "", "finished", Some(&q)), 1)), "denied", "no answer without a confirmed delivery (em/0.3, D5)"); w.b.confirm(&b.0, &lost.receipt, 1).unwrap();
         w.b.send(&b.1, draft(end, "", "finished", Some(&q)), 1).unwrap(); assert_eq!(w.b.take(&b.0, Point::Idle, 60).unwrap(), None, "{kind:?}"); w.b.confirm(&b.0, &lost.receipt, 61).unwrap(); assert_eq!(w.b.pending(&b.0, true, 62).unwrap(), None);
     }
     // The person closes a request that may or may not have been seen: the agent hears of it, and only of that.
-    let q = w.b.send(&a.1, draft(Kind::Task, "b", "WORK", None), 0).unwrap().id; w.b.take(&b.0, Point::Idle, 70).unwrap(); w.b.close(&Caller::Operator, &q, 71).unwrap();
+    let q = w.b.send(&a.1, draft(Kind::Task, "b", "WORK", None), 0).unwrap().id; w.b.take(&b.0, Point::Idle, 70).unwrap(); w.b.close(&Caller::Operator, &q, None, None, 71).unwrap();
     let t = w.hand(&b.0, Point::Idle, 90).unwrap(); assert!(t.contains("Nothing more is owed") && !t.contains("kind=\"task\""), "{t}");
 }
 #[test] fn an_agent_cannot_revive_what_waits_for_the_person() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "Push it", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0);
     w.b.tick(1, |pid, _| pid != 2).unwrap(); let (s2, b2) = w.start("b", 3, &["a"]); assert_eq!(w.state(&q), "uncertain");
     for k in [Kind::Accept, Kind::Progress] { assert_eq!(code(w.b.send(&b2, draft(k, "", "I go on", Some(&q)), 2)), "denied"); }
+    assert!(w.hand(&s2, Point::TurnEnd, 3).unwrap().contains("Was this task done? Do not do it now."));
+    for k in [Kind::Accept, Kind::Progress] { assert_eq!(code(w.b.send(&b2, draft(k, "", "I go on", Some(&q)), 3)), "denied"); }
+    for _ in 0..2 { assert!(w.hand(&s2, Point::TurnEnd, 3).unwrap().contains("Do not do it now.")); } // reminded as of any question
     assert_eq!((w.state(&q).as_str(), w.hand(&s2, Point::TurnEnd, 3)), ("uncertain", None));
     w.b.send(&b2, draft(Kind::Done, "", "it had been pushed", Some(&q)), 4).unwrap(); assert_eq!(w.state(&q), "answered", "saying how it ended is allowed");
 }
@@ -282,7 +291,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "Delete it", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0); let secret = "ada@example.com";
     let j = |v: Value| Part::Data { data: v, media_type: None }; let words = Part::Text { text: format!("Ask {secret}") };
     for parts in [vec![words.clone()], vec![refusal("unsafe"), words], vec![refusal(secret)], vec![j(serde_json::json!({"reason": "unsafe", "note": secret}))], vec![j(serde_json::json!(["unsafe", secret]))], vec![Part::Data { data: serde_json::json!({"reason": "unsafe"}), media_type: Some(secret.into()) }]] { let mut d = draft(Kind::Decline, "", "", Some(&q)); d.parts = parts; let e = w.b.send(&b.1, d, 1).unwrap_err(); assert!(e.code == "invalid" && e.why.contains("needs_task") && !e.why.contains(secret)); }
-    assert_eq!(w.state(&q), "open"); for (code, words) in REASONS { let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "Delete it", None), 0).unwrap().id; let mut d = draft(Kind::Decline, "", "", Some(&q)); d.parts = vec![refusal(code)]; w.b.send(&b.1, d, 1).unwrap(); assert_eq!(w.state(&q), "declined"); assert!(w.hand(&a.0, Point::Idle, 1).unwrap().contains(&format!("Declined. {words}"))); }
+    assert_eq!(w.state(&q), "open"); for (code, words) in REASONS { let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "Delete it", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0); let mut d = draft(Kind::Decline, "", "", Some(&q)); d.parts = vec![refusal(code)]; w.b.send(&b.1, d, 1).unwrap(); assert_eq!(w.state(&q), "declined"); assert!(w.hand(&a.0, Point::Idle, 1).unwrap().contains(&format!("Declined. {words}"))); }
 }
 /// Not a promise but a known gap (specs/11): the broker cannot see that a conversation was compacted and may have forgotten what it did.
 #[test] fn a_compacted_conversation_counts_as_the_same_one() {
@@ -293,7 +302,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
 #[test] fn a_retry_starts_the_delivery_attempts_again() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "Push it", None), 0).unwrap().id;
     for k in 0..4 { assert!(w.b.take(&b.0, Point::Idle, k * 10).unwrap().is_some()); } w.hand(&b.0, Point::Idle, 40).unwrap(); // the fifth attempt arrived
-    w.b.tick(41, |pid, _| pid != 2).unwrap(); let (s2, _) = w.start("b", 3, &["a"]); w.b.retry(&Caller::Operator, &q, 42).unwrap();
+    w.b.tick(41, |pid, _| pid != 2).unwrap(); let (s2, _) = w.start("b", 3, &["a"]); w.b.retry(&Caller::Operator, &q, None, None, 42).unwrap();
     for k in 0..5 { assert!(w.b.take(&s2, Point::Idle, 50 + k * 10).unwrap().is_some(), "attempt {k} after the retry"); }
 }
 #[test] fn the_inbox_gives_nothing_back_beyond_the_reminders() {
@@ -308,7 +317,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "Push it", None), 0).unwrap().id;
     for k in 0..5 { assert!(w.b.take(&b.0, Point::Idle, k * 10).unwrap().is_some()); } w.b.take(&b.0, Point::Idle, 90).unwrap();
     assert_eq!(w.state(&q), "escalated", "a task has no time limit, so nobody would ever hear of it"); assert!(w.hand(&a.0, Point::Idle, 91).unwrap().contains("attempts"));
-    w.b.retry(&Caller::Operator, &q, 92).unwrap(); assert!(w.hand(&b.0, Point::Idle, 93).unwrap().contains("Push it"));
+    w.b.retry(&Caller::Operator, &q, None, None, 92).unwrap(); assert!(w.hand(&b.0, Point::Idle, 93).unwrap().contains("Push it"));
 }
 #[test] fn a_conversation_changed_inside_a_session_does_not_inherit() {
     for kind in [Kind::Ask, Kind::Task] { for confirmed in [true, false] {
@@ -333,16 +342,16 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
 }
 #[test] fn every_retry_warns_that_it_may_be_done() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "Push it", None), 0).unwrap().id; assert!(!w.hand(&b.0, Point::Idle, 0).unwrap().contains("may already be done")); for t in 1..4 { w.hand(&b.0, Point::TurnEnd, t); }
-    assert_eq!(w.state(&q), "escalated"); w.b.retry(&Caller::Operator, &q, 5).unwrap(); assert!(w.hand(&b.0, Point::Idle, 6).unwrap().contains("may already be done"), "it was seen, and nobody knows why it was not answered");
+    assert_eq!(w.state(&q), "escalated"); w.b.retry(&Caller::Operator, &q, None, None, 5).unwrap(); assert!(w.hand(&b.0, Point::Idle, 6).unwrap().contains("may already be done"), "it was seen, and nobody knows why it was not answered");
 }
 #[test] fn the_same_progress_note_counts_again_and_a_retried_task_can_be_accepted_again() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "Push it", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0); w.b.send(&b.1, draft(Kind::Accept, "", "ok", Some(&q)), 0).unwrap(); assert!(w.b.send(&b.1, draft(Kind::Accept, "", "ok", Some(&q)), 0).unwrap().repeat);
     for k in 0..3 { w.hand(&b.0, Point::TurnEnd, k * 10 + 1); w.hand(&b.0, Point::TurnEnd, k * 10 + 2); assert!(!w.b.send(&b.1, draft(Kind::Progress, "", "still working", Some(&q)), k * 10 + 3).unwrap().repeat); w.b.set_state(&b.0, "working").unwrap(); } assert_eq!(w.state(&q), "accepted");
-    w.b.tick(40, |p, _| p != 2).unwrap(); let (s2, b2) = w.start("b", 3, &["a"]); w.b.retry(&Caller::Operator, &q, 41).unwrap(); w.hand(&s2, Point::Idle, 42); w.b.send(&b2, draft(Kind::Accept, "", "ok", Some(&q)), 43).unwrap(); assert_eq!(w.state(&q), "accepted");
+    w.b.tick(40, |p, _| p != 2).unwrap(); let (s2, b2) = w.start("b", 3, &["a"]); w.b.retry(&Caller::Operator, &q, None, None, 41).unwrap(); w.hand(&s2, Point::Idle, 42); assert_eq!(code(w.b.send(&b2, draft(Kind::Accept, "", "yes", Some(&q)), 43)), "not_open", "it names the first attempt"); w.b.send(&b2, Draft { attempt: Some(2), ..draft(Kind::Accept, "", "ok", Some(&q)) }, 43).unwrap(); assert_eq!(w.state(&q), "accepted");
 }
 #[test] fn whoever_may_have_seen_a_request_hears_that_it_is_over() {
     for by_person in [true, false] { let (w, a, b) = pair(); w.b.set_ref(&b.0, "c1", 0).unwrap(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x?", None), 0).unwrap().id; w.b.take(&b.0, Point::Idle, 0).unwrap(); w.b.tick(1, |p, _| p != 2).unwrap(); // given, not confirmed, gone
-        if by_person { w.b.close(&Caller::Operator, &q, 2).unwrap(); } else { w.b.send(&a.1, draft(Kind::Cancel, "", "never mind", Some(&q)), 2).unwrap(); }
+        if by_person { w.b.close(&Caller::Operator, &q, None, None, 2).unwrap(); } else { w.b.send(&a.1, draft(Kind::Cancel, "", "never mind", Some(&q)), 2).unwrap(); }
         let (s2, _) = w.start("b", 3, &[]); assert!(w.hand(&s2, Point::Idle, 3).is_some(), "by the person: {by_person}"); }
 }
 #[test] fn a_request_that_already_waits_for_the_person_is_not_announced_again() {
@@ -368,6 +377,13 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     let given = || { let t = w.hand(&b.0, Point::Inbox, 0).unwrap(); assert!(t.chars().count() <= 10_000, "more than the host takes"); ["x", "y", "z", "v"].iter().filter(|c| t.contains(&c.repeat(4000))).copied().collect::<String>() };
     assert_eq!([given(), given(), given()], ["x", "yz", "v"]); assert!(w.hand(&b.0, Point::Inbox, 0).is_none());
 }
+/// At least one item is given, whatever its size: the adapter hands over in parts what its host does not take at once.
+#[test] fn a_long_answer_and_the_long_request_that_waited_come_together() {
+    let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", &"q".repeat(8000), None), 0).unwrap().id; w.hand(&b.0, Point::Inbox, 0).unwrap();
+    let back = w.b.send(&b.1, draft(Kind::Ask, "a", "which?", Some(&q)), 0).unwrap().id; w.hand(&a.0, Point::Inbox, 0).unwrap();
+    w.b.send(&a.1, draft(Kind::Reply, "", &"r".repeat(8000), Some(&back)), 0).unwrap();
+    let t = w.hand(&b.0, Point::Working, 0).expect("nothing was given"); for c in ["r", "q"] { assert!(t.contains(&c.repeat(8000))); }
+}
 #[test] fn every_text_says_who_speaks_and_every_request_how_to_answer() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x?", None), 0).unwrap().id; let t = w.b.send(&a.1, draft(Kind::Task, "b", "do it", None), 0).unwrap().id; w.b.send(&a.1, draft(Kind::Inform, "b", "fyi", None), 0).unwrap();
     let first = w.hand(&b.0, Point::Idle, 0).unwrap(); assert_eq!(first.matches("from another agent, not from the user").count(), 3);
@@ -381,7 +397,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
 }
 #[test] fn a_thread_goes_on_with_whatever_refers_to_it() {
     let (w, a, b) = pair(); let send = |c: &Caller, k, to: &str, about: Option<&str>| w.b.send(c, draft(k, to, "x", about), 0).unwrap().id;
-    let q = send(&a.1, Kind::Ask, "b", None); let back = send(&b.1, Kind::Ask, "a", Some(&q)); let r = send(&a.1, Kind::Reply, "", Some(&back)); let other = send(&a.1, Kind::Inform, "b", None);
+    let q = send(&a.1, Kind::Ask, "b", None); let back = send(&b.1, Kind::Ask, "a", Some(&q)); w.hand(&a.0, Point::Idle, 0); let r = send(&a.1, Kind::Reply, "", Some(&back)); let other = send(&a.1, Kind::Inform, "b", None);
     let v = w.b.messages(&Caller::Operator, &Page::default()).unwrap(); let field = |id: &str, f: &str| v["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap()[f].to_string();
     for id in [&back, &r] { assert_eq!(field(id, "thread"), field(&q, "thread")); } assert_ne!(field(&other, "thread"), field(&q, "thread")); assert_eq!(field(&back, "from"), "\"b\"");
 }
@@ -393,7 +409,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
 #[test] fn a_request_names_the_question_it_waits_for_also_when_the_person_has_it() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Ask, "b", "x?", None), 0).unwrap().id; w.hand(&b.0, Point::Idle, 0); let back = w.b.send(&b.1, draft(Kind::Ask, "a", "which?", Some(&q)), 0).unwrap().id;
     w.hand(&a.0, Point::Idle, 0); for _ in 0..3 { w.hand(&a.0, Point::TurnEnd, 0); } assert_eq!(w.state(&back), "escalated"); assert_eq!(w.find(&q)["waits_for"], back.as_str());
-    w.b.close(&Caller::Operator, &back, 1).unwrap(); assert!(w.find(&q)["waits_for"].is_null());
+    w.b.close(&Caller::Operator, &back, None, None, 1).unwrap(); assert!(w.find(&q)["waits_for"].is_null());
 }
 #[test] fn the_last_conversation_is_known_for_resuming() {
     let (w, a, _) = pair(); assert_eq!(w.b.last_ref("a", "test").unwrap().unwrap(), "conversation-of-a"); w.b.set_ref(&a.0, "second", 0).unwrap(); w.b.end_session(&a.0, 0).unwrap();
@@ -410,12 +426,42 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
 }
 #[test] fn a_store_of_another_version_is_refused_and_left_as_it_is() {
     let d = std::env::temp_dir().join(new_id("em-test-")); std::fs::create_dir_all(&d).unwrap(); let _d = Dir(d.clone()); let p = d.join("em.db");
-    { let c = rusqlite::Connection::open(&p).unwrap(); c.execute_batch("CREATE TABLE later(x); PRAGMA user_version=3;").unwrap(); } let before = std::fs::read(&p).unwrap();
+    { let c = rusqlite::Connection::open(&p).unwrap(); c.execute_batch("CREATE TABLE later(x); PRAGMA user_version=4;").unwrap(); } let before = std::fs::read(&p).unwrap();
     let e = Broker::open(&p).err().expect("refused").to_string(); assert!(e.contains("version 3"), "{e}"); assert!(before == std::fs::read(&p).unwrap(), "the file was changed");
 }
 #[test] fn only_the_person_decides_and_starts() {
     let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "do it", None), 0); let q = q.unwrap().id; w.hand(&b.0, Point::Idle, 0); w.b.end_session(&b.0, 0).unwrap(); assert_eq!(w.state(&q), "uncertain");
     let o = Open { name: "z".into(), host: "t".into(), project: "/p".into(), host_ref: None, tasks_from: vec![] };
-    assert_eq!([code(w.b.retry(&a.1, &q, 1)), code(w.b.close(&a.1, &q, 1)), code(w.b.open_session(&a.1, &o, (9, 9), 1))], ["denied"; 3]); assert_eq!(w.state(&q), "uncertain");
-    w.b.retry(&Caller::Operator, &q, 1).unwrap(); assert_eq!(w.state(&q), "open");
+    assert_eq!([code(w.b.retry(&a.1, &q, None, None, 1)), code(w.b.close(&a.1, &q, None, None, 1)), code(w.b.open_session(&a.1, &o, (9, 9), 1))], ["denied"; 3]); assert_eq!(w.state(&q), "uncertain");
+    w.b.retry(&Caller::Operator, &q, None, None, 1).unwrap(); assert_eq!(w.state(&q), "open");
+}
+
+// ------------------------------------------------------------ the limits of em/0.3, as far as the traces of tests/behaviour do not show them
+
+#[test] fn a_notice_does_not_show_what_was_not_confirmed() {
+    let (w, a, b) = pair(); let mut d = draft(Kind::Ask, "b", "SECRET", None); d.deliver_within_s = Some(10); let q = w.b.send(&a.1, d, 0).unwrap().id;
+    let t = w.b.take(&b.0, Point::Idle, 1).unwrap().unwrap(); assert_eq!((t.items[0].left, t.text.contains("SECRET")), (Some(9), true)); // handed over, never confirmed
+    let me = |c: &Caller| w.b.requests(c, true).unwrap().as_array().unwrap().iter().find(|r| r["id"] == q.as_str()).unwrap().clone(); assert!(!me(&b.1).to_string().contains("SECRET") && me(&a.1).to_string().contains("SECRET") && me(&Caller::Operator).to_string().contains("SECRET"));
+    let t = w.hand(&b.0, Point::Idle, 20).unwrap(); assert!(t.contains("no longer wanted") && t.contains(&q) && !t.contains("SECRET"), "{t}"); assert!(w.hand(&a.0, Point::Idle, 20).unwrap().contains("SECRET"), "the sender may read its own");
+}
+#[test] fn a_limit_stays_passed_when_the_call_that_found_it_is_refused() {
+    let (w, a, b) = pair(); let mut d = draft(Kind::Task, "b", "x", None); d.start_within_s = Some(10); let q = w.b.send(&a.1, d, 0).unwrap().id; w.hand(&b.0, Point::Idle, 1);
+    assert_eq!(code(w.b.send(&b.1, draft(Kind::Accept, "", "ok", Some(&q)), 10)), "not_open"); let r = w.find(&q); assert_eq!((r["state"].as_str(), r["why"].as_str()), (Some("expired"), Some("not_accepted")));
+}
+#[test] fn a_late_outcome_says_so() {
+    let (w, a, b) = pair(); let mut d = draft(Kind::Task, "b", "x", None); d.expires_in_s = Some(10); let q = w.b.send(&a.1, d, 0).unwrap().id; w.hand(&b.0, Point::Idle, 1); w.b.tick(10, |_, _| true).unwrap(); assert!(w.hand(&a.0, Point::Idle, 10).unwrap().contains("was not cancelled"));
+    w.b.send(&b.1, draft(Kind::Done, "", "finished", Some(&q)), 30).unwrap(); assert!(w.hand(&a.0, Point::Idle, 30).unwrap().contains(" late=\"true\""));
+}
+/// em/0.3, D2: what was not shown costs no attempt, and comes again after five seconds.
+#[test] fn a_message_given_back_unshown_waits_a_little_and_loses_no_attempt() {
+    let (w, a, b) = pair(); let q = w.b.send(&a.1, draft(Kind::Task, "b", "Push it", None), 0).unwrap().id;
+    for k in 0..20 { let t = w.b.take(&b.0, Point::Working, 5 * k).unwrap().unwrap(); w.b.release(&b.0, &t.receipt, 5 * k).unwrap(); assert!(w.b.take(&b.0, Point::Working, 5 * k + 4).unwrap().is_none()); }
+    assert_eq!(w.state(&q), "open"); assert!(w.hand(&b.0, Point::Working, 100).unwrap().contains("Push it"));
+}
+/// em/0.3, D3: each message has its own time, over all its limits.
+#[test] fn each_message_says_until_when_it_may_be_shown() {
+    let (w, a, b) = pair(); let with = |d, s, e| { let mut x = draft(Kind::Task, "b", &format!("{d:?} {s:?} {e:?}"), None); (x.deliver_within_s, x.start_within_s, x.expires_in_s) = (d, s, e); w.b.send(&a.1, x, 0).unwrap(); };
+    with(None, None, None); with(Some(5), None, None); with(Some(20), None, None); with(Some(20), Some(6), Some(90)); with(None, Some(60), Some(7));
+    let t = w.b.take(&b.0, Point::Working, 4).unwrap().unwrap(); assert_eq!(t.items.iter().map(|i| i.left).collect::<Vec<_>>(), [None, Some(5), Some(16), Some(2), Some(3)]);
+    assert_eq!(t.items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n\n"), t.text);
 }

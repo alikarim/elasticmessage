@@ -60,9 +60,21 @@ A **question or a task** has exactly one receiver, so that it is always clear wh
 
 ### Can I send a message at a set time, or every day?
 
-No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or set a time after which a request ends.
+No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or say how long the message [is good for](#can-i-say-until-when-a-message-is-good).
 
 A timer such as `cron` cannot simply send one either, because today's broker accepts only participants that a person [has started](04-security.md#who-is-calling). Letting other programs take part is still to be designed.
+
+### Can I say until when a message is good?
+
+Yes, with three limits, each in seconds. All are optional:
+
+| Limit | Question | If it passes |
+|---|---|---|
+| Delivery | Until when may it be handed over? | It is not delivered any more, and you are told |
+| Start | Until when may the work begin? | The receiver gets no permission to begin |
+| Outcome | From when should a person look at it? | A question ends. A task that may have begun goes to the person |
+
+No limit stops work that is running. See [Limits that the sender sets](03-delivery-and-obligations.md#limits-that-the-sender-sets).
 
 ## What happens when something goes wrong?
 
@@ -74,13 +86,13 @@ The broker does not store half-finished work. It remembers the **request**, and 
 |---|---|
 | A question, and the same conversation returns | Gives the question back, marked as interrupted |
 | A question, and a different conversation returns | Marks it `uncertain`. A person decides |
-| A task that may have begun | Marks it `uncertain`. A person decides |
+| A task that may have begun | Marks it `uncertain`, and asks the receiver to look whether it was done. If it was, the receiver says so and the task is closed. Otherwise a person decides |
 
 Whether the receiver can continue from where it was depends on the receiver. See [Interruption](11-guarantees.md#interruption).
 
 ### Is every message delivered exactly once?
 
-No. Delivery is **at least once**: without a confirmation, a message is given out again and marked as a repeat. Sending the same message twice, with the same `id`, stores it once.
+No. Delivery is **at least once**: without a confirmation, a message is handed over again and marked as a repeat. Sending the same message twice, with the same `id`, stores it once.
 
 ### Is work done exactly once?
 
@@ -88,7 +100,7 @@ Elastic Message cannot promise that. A payment or a deletion may have happened j
 
 ### What if nobody answers?
 
-An agent that is about to rest gets up to two reminders. Then the request goes to the person. A question ends after 30 minutes, unless the sender chose another time. A task has no time limit and waits for the person.
+An agent that is about to rest gets up to two reminders. Then the request goes to the person. A question ends after 30 minutes, unless the sender chose another time. A task has no limit unless the sender sets one, and waits for the person.
 
 ### What if the broker stops?
 

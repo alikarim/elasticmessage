@@ -4,8 +4,9 @@ usage: compare.py random DRIVER_A DRIVER_B [FIRST_SEED LAST_SEED] [--names]   di
                                                               --names also refusals that only differ in the error; several may be right
        compare.py record DRIVER FILE...                              writes the answers of DRIVER into vectors. Only after a person agreed with them
 
-A driver is a command, such as "node reference/broker.mjs". See README.md."""
+A driver is a command, such as "node tests/behaviour/second/broker.mjs". See README.md."""
 import json, pathlib, random, shlex, subprocess, sys
+sys.dont_write_bytecode = True
 from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).parent
 def ask(driver, trace):
@@ -82,6 +83,8 @@ def main():
     global NAMES
     NAMES = "--names" in sys.argv; sys.argv = [x for x in sys.argv if x != "--names"]; mode = sys.argv[1]
     if mode == "random":
+        import limits # half of its traces are aimed at one request, half are general
+        generate = limits.trace
         a, b = sys.argv[2:4]; lo, hi = map(int, sys.argv[4:6]) if len(sys.argv) > 4 else (1, 200); kinds = {}
         with ThreadPoolExecutor(6) as x: bad = [s for s, d in zip(range(lo, hi + 1), x.map(lambda s: first_difference(a, b, generate(s)), range(lo, hi + 1))) if d]
         n = sum(len(generate(s)) for s in range(lo, hi + 1)); print(f"{hi - lo + 1} traces, {n} questions; {len(bad)} traces with a disagreement")

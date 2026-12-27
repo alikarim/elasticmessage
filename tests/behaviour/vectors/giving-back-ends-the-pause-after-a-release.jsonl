@@ -1,0 +1,13 @@
+{"about": "Giving back ends the pause after a release, also for the claim that follows", "rules": ["EM-DLV-032"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 1799, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 2, "op": "release", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "tick", "gone": ["r"]}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "open", "session": "n", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "n"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "take", "session": "n", "point": "working", "claim": "2"}, "answer": {"ok": [{"attempt": 2, "check_first": true, "left": 1800, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 3, "op": "tick", "gone": ["n"]}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "open", "session": "m", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "n"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "take", "session": "m", "point": "working", "claim": "3"}, "answer": {"ok": [{"attempt": 2, "check_first": true, "left": 1799, "message": "msg_0000000001", "repeat": true}]}}

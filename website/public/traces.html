@@ -25,13 +25,14 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="current">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Behaviour traces</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="current">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Behaviour traces</h1>
 <p>A way to put the same questions to any broker, and to compare the answers. It needs no agent, socket or clock.</p>
 <p>A <strong>driver</strong> is a program around a broker. It reads one JSON object per line and writes one JSON object per line, in the same order, flushing after each. It starts with an empty store and ends at the end of the input. This page says only how to ask. <strong>What the right answer is, the specification says.</strong></p>
 <h2 id="vectors">Vectors</h2>
 <p><code>vectors/</code> holds one trace per file. The first line says what it is about and which <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/coverage/requirements.toml">requirements</a> it tests; each other line is a question and its answer. <a href="conform.html"><code>em-conform --driver DRIVER</code></a> asks your broker and names the requirements that it does not keep.</p>
 <h2 id="every-line">Every line</h2>
-<p><code>at</code> is the time in whole seconds. It never goes back. The broker has no other time. <code>tick</code> is one run of <a href="broker.html#time">its clock</a>; without a <code>tick</code>, the clock has not run.</p>
+<p><code>at</code> is the time in whole seconds. It never goes back. The broker has no other time. <code>tick</code> is one run of <a href="broker.html#time">its clock</a>, which ends sessions, claims and pauses.</p>
+<p><strong>The limits do not wait for a <code>tick</code>.</strong> Whatever is over at the <code>at</code> of a line acts first, for any message, also if the line only reads or is then refused. Only then does the line do what it asks. In which order they act, <a href="broker.html#time">the rules</a> say.</p>
 <p>Where two brokers refuse with different names, the comparison lists it apart, because <a href="broker.html#which-error">several may be right</a>.</p>
 <p>Ids and names have the forms of the <a href="message.schema.json">schema</a>.</p>
 <p>The answer is <code>{&quot;ok&quot;: VALUE}</code>, or <code>{&quot;error&quot;: NAME}</code> with a name from the <a href="protocol.html#errors">errors</a>. <code>VALUE</code> is <code>null</code> where nothing else is said below.</p>
@@ -46,7 +47,7 @@
 <tbody><tr>
 <td><code>open</code></td>
 <td><code>session</code>, <code>agent</code>, <code>project</code>, <code>tasks_from</code>, <code>conversation</code></td>
-<td>The person starts an agent. <code>session</code> is a label by which the trace names this session from then on. <code>conversation</code> is the host&#39;s own id, or <code>null</code> if not known. The host is always the same one</td>
+<td>The person starts a participant. <code>session</code> is a label by which the trace names this session from then on. <code>conversation</code> is the host&#39;s own id, or <code>null</code> if not known. The host is always the same one</td>
 </tr>
 <tr>
 <td><code>conversation</code></td>
@@ -60,8 +61,8 @@
 </tr>
 <tr>
 <td><code>send</code></td>
-<td><code>session</code>, <code>id</code>, <code>kind</code>, <code>to</code>, <code>parts</code>, <code>reply_to</code>, <code>timing</code>, <code>expires_in_s</code></td>
-<td>The agent sends a message. <code>to</code> is <code>[]</code> for answers; the last three may be <code>null</code>. <code>VALUE</code>: <code>{&quot;id&quot;: …, &quot;repeat&quot;: true or false}</code>; <code>repeat</code> is true when nothing new was stored</td>
+<td><code>session</code>, <code>id</code>, <code>kind</code>, <code>to</code>, <code>parts</code>, <code>reply_to</code>, <code>timing</code>, <code>deliver_within_s</code>, <code>start_within_s</code>, <code>expires_in_s</code>, <code>attempt</code></td>
+<td>The participant sends a message. <code>to</code> can be <code>[]</code> for answers. From <code>reply_to</code> on, each may be <code>null</code> or absent. <code>VALUE</code>: <code>{&quot;id&quot;: …, &quot;repeat&quot;: true or false}</code>; <code>repeat</code> is true when nothing new was stored. A <strong>repeated</strong> <code>ask</code> or <code>task</code>, and an <code>accept</code>, <a href="#what-send-answers">say more</a></td>
 </tr>
 <tr>
 <td><code>pending</code></td>
@@ -76,7 +77,17 @@
 <tr>
 <td><code>confirm</code></td>
 <td><code>session</code>, <code>claim</code></td>
-<td>The host took what was given out under that label. Can come late, twice, or for a label under which nothing was given. A label is used for one take only</td>
+<td>The host took what was given out under that label. Can come late, twice, or for a label under which nothing was given. A label is used for one take only. <code>items</code>: the positions, from 0, in the list which that <code>take</code> answered; only these are confirmed. Absent: all. A position without a claim (<code>with</code>, <code>owed</code>) has no effect</td>
+</tr>
+<tr>
+<td><code>release</code></td>
+<td><code>session</code>, <code>claim</code>, <code>items</code></td>
+<td>These were not shown (<code>delivery.release</code>). <code>items</code> as above</td>
+</tr>
+<tr>
+<td><code>checked</code></td>
+<td><code>session</code>, <code>id</code>, <code>attempt</code>, <code>key</code>, <code>found</code>, <code>note</code></td>
+<td>What the receiver found after an interruption (<code>request.checked</code>)</td>
 </tr>
 <tr>
 <td><code>tick</code></td>
@@ -85,8 +96,8 @@
 </tr>
 <tr>
 <td><code>retry</code>, <code>close</code></td>
-<td><code>id</code></td>
-<td>The person decides</td>
+<td><code>id</code>, <code>attempt</code>, <code>findings</code></td>
+<td>The person gives the request back, or closes it. <code>attempt</code> and <code>findings</code> are what the person was shown; <code>null</code> or absent if not named. <code>findings</code>: a number, or <code>&quot;all&quot;</code> for as many as were reported in the present attempt when the line is answered</td>
 </tr>
 <tr>
 <td><code>requests</code></td>
@@ -94,9 +105,34 @@
 <td><code>VALUE</code>: <code>{id: state}</code> for every request there has ever been</td>
 </tr>
 <tr>
+<td><code>request</code></td>
+<td><code>id</code>, <code>session</code></td>
+<td>One request, as <code>session</code> sees it; <code>null</code> or absent: the person. <code>VALUE</code>: <code>null</code> if there is none or it is not in the list of that session, else <code>{&quot;state&quot;, &quot;attempt&quot;, &quot;cause&quot;, &quot;late&quot;, &quot;interrupted&quot;, &quot;checked&quot;}</code>. <code>cause</code>: that of the last change of the state, or <code>null</code>. <code>late</code>: <code>&quot;late&quot;</code>, <code>&quot;unknown&quot;</code> or <code>null</code>. <code>interrupted</code>: for the present attempt; <code>false</code> for an <code>ask</code>. <code>checked</code>: <code>null</code>, <code>&quot;asked&quot;</code>, <code>&quot;not_done&quot;</code> or <code>&quot;unclear&quot;</code>; absent if the caller may not see it</td>
+</tr>
+<tr>
+<td><code>history</code></td>
+<td><code>id</code></td>
+<td>Every change of the state of a request in order, <code>[[second, state, cause], …]</code>, beginning with <code>[…, &quot;open&quot;, null]</code>. The second is that of the change, not of its discovery. Giving it back is a change to <code>open</code>. <code>null</code> if there is no such request</td>
+</tr>
+<tr>
+<td><code>sees</code></td>
+<td><code>session</code>, <code>id</code></td>
+<td>Does the list of requests, closed ones too, show this session the text of this one? <code>true</code> or <code>false</code>; <code>null</code> if the request is not in the list</td>
+</tr>
+<tr>
+<td><code>findings</code></td>
+<td><code>session</code>, <code>id</code></td>
+<td>What the list of requests shows of the findings: <code>[[attempt, found, note], …]</code>, oldest first. <code>null</code> if the request is not in the list, or the caller may not read them</td>
+</tr>
+<tr>
+<td><code>stored</code></td>
+<td><code>id</code></td>
+<td>What the stored message says: <code>from</code>, <code>to</code>, <code>kind</code>, <code>parts</code>, <code>reply_to</code>, <code>thread</code> (named by the id of its first message), <code>hops</code>, <code>timing</code>, <code>attempt</code> (1 if not named), and the three limits or <code>null</code>. <code>null</code> if there is no such message</td>
+</tr>
+<tr>
 <td><code>agents</code></td>
 <td>–</td>
-<td><code>VALUE</code>: <code>{name: state}</code> for every agent known, with the state of its latest session</td>
+<td><code>VALUE</code>: <code>{name: state}</code> for every participant known, with the state of its latest session</td>
 </tr>
 <tr>
 <td><code>messages</code></td>
@@ -105,8 +141,30 @@
 </tr>
 <tr>
 <td><code>restart</code></td>
-<td>–</td>
-<td>The broker&#39;s program ends and starts again on what it stored</td>
+<td><code>computer</code></td>
+<td>The broker&#39;s program ends and starts again on what it stored. With <code>&quot;computer&quot;: true</code> the computer did: all programs ended, and how long it was off is not known. <code>at</code> contains what has surely passed. Afterwards the trace opens new sessions</td>
+</tr>
+</tbody></table>
+<p>In <code>sees</code>, <code>findings</code>, <code>request</code> and <code>messages</code>, a <code>session</code> of <code>null</code> is the person. An <code>accept</code> that changes nothing is not a message: <code>messages</code> does not list it, and <code>stored</code> answers <code>null</code>.</p>
+<h2 id="what-send-answers">What <code>send</code> answers</h2>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th><code>VALUE</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A repeated <code>ask</code> or <code>task</code></td>
+<td><code>{&quot;id&quot;, &quot;repeat&quot;: true, &quot;state&quot;, &quot;created_at&quot;, &quot;deliver_within_s&quot;, &quot;start_within_s&quot;, &quot;expires_in_s&quot;}</code>: <code>created_at</code> is a second, and the limits are those that hold, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>accept</code></td>
+<td><code>{&quot;state&quot;, &quot;attempt&quot;, &quot;left&quot;, &quot;why&quot;}</code>: the state of the request, its present attempt, the whole seconds that are left, or <code>null</code> where the answer names no time, and the reason for <code>0</code>: <code>&quot;over&quot;</code>, <code>&quot;taken&quot;</code>, <code>&quot;too_late&quot;</code>, else <code>null</code></td>
+</tr>
+<tr>
+<td>Any other</td>
+<td><code>{&quot;id&quot;, &quot;repeat&quot;}</code></td>
 </tr>
 </tbody></table>
 <h2 id="items-of-take">Items of <code>take</code></h2>
@@ -134,7 +192,121 @@
 <td><code>{&quot;owed&quot;: ID, &quot;interrupted&quot;: BOOL}</code></td>
 <td>A request the agent still owes, given to it again. <code>interrupted</code>: the text says that it was interrupted</td>
 </tr>
+<tr>
+<td><code>{&quot;check&quot;: ID}</code></td>
+<td>A reminder of a check, without a claim. In an inbox it stands after the <code>owed</code> items</td>
+</tr>
 </tbody></table>
-<p>The first, second and fourth also have <code>&quot;check_first&quot;: true</code> when the text warns that the work may already be done.</p>
+<p>A field that has nothing to say is absent, unless <code>null</code> is named here.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>On</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>left</code></td>
+<td>All</td>
+<td>The seconds in which the adapter may begin to show it, counted from the handing over, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>attempt</code></td>
+<td>All</td>
+<td>The attempt of the request that it names, from 2</td>
+</tr>
+<tr>
+<td><code>check_first</code></td>
+<td><code>message</code>, <code>with</code>, <code>owed</code></td>
+<td><code>true</code> when the text warns that the work may already be done</td>
+</tr>
+<tr>
+<td><code>late</code></td>
+<td><code>message</code> with an outcome</td>
+<td><code>&quot;late&quot;</code> or <code>&quot;unknown&quot;</code>, if it is marked</td>
+</tr>
+<tr>
+<td><code>interrupted</code></td>
+<td><code>message</code> with an outcome</td>
+<td><code>true</code>, if it is marked as after an interruption</td>
+</tr>
+<tr>
+<td><code>open_tasks</code></td>
+<td><code>message</code>, <code>notice</code></td>
+<td>What was given on for an earlier attempt and is still open: <code>[ID, …]</code></td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td><code>notice</code>, <code>check</code></td>
+<td>The state of the request that it is about, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>says</code>, <code>cause</code></td>
+<td><code>notice</code></td>
+<td>What happened, below, and the cause or <code>null</code>. Other notices have neither, and neither has the one that a request is <code>escalated</code>, whatever the reason</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th><code>says</code></th>
+<th>To the sender</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>not_seen</code></td>
+<td>It ended, and it was never handed over</td>
+</tr>
+<tr>
+<td><code>maybe_seen</code></td>
+<td>It ended, and it may have been seen</td>
+</tr>
+<tr>
+<td><code>running</code></td>
+<td>The time for the outcome is over. It may still be running and was not cancelled</td>
+</tr>
+<tr>
+<td><code>unclear</code></td>
+<td>The time for the outcome is over. It is not known what was done</td>
+</tr>
+<tr>
+<td><code>overdue</code></td>
+<td>The time for the outcome is over, and the person still has it</td>
+</tr>
+<tr>
+<td><code>with_person</code></td>
+<td>It is with the person now, for another reason</td>
+</tr>
+<tr>
+<td><code>given_back</code></td>
+<td>The person has given it back</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th><code>says</code></th>
+<th>To the receiver</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>unwanted</code></td>
+<td>It is no longer wanted; do not begin it</td>
+</tr>
+<tr>
+<td><code>how_does_it_stand</code></td>
+<td>Say how it stands</td>
+</tr>
+<tr>
+<td><code>person_decides</code></td>
+<td>The person decides now; do not begin it</td>
+</tr>
+<tr>
+<td><code>check</code></td>
+<td>Look whether it was done; do not begin it</td>
+</tr>
+</tbody></table>
+<p>Not asked: how the person is told, texts of errors and notices, several brokers, deleting.</p>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

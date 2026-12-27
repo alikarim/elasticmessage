@@ -1,0 +1,8 @@
+{"about": "The limits go on while a session takes no tasks from the sender", "rules": ["EM-IDN-025"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": 60, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "tick", "gone": ["r"]}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "open", "session": "r2", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "r2"}, "answer": {"ok": null}}
+{"ask": {"at": 59, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": null, "checked": null, "interrupted": false, "late": null, "state": "escalated"}}}
+{"ask": {"at": 60, "op": "history", "id": "msg_0000000001"}, "answer": {"ok": [[0, "open", null], [2, "escalated", null], [60, "expired", "not_accepted"]]}}

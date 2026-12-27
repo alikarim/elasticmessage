@@ -25,8 +25,8 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="current">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Guarantees</h1>
-<p>What a broker does at each call is in <a href="broker.html">Broker behavior</a>. What a broker promises, whatever it is written in, whichever agents it serves and on whatever system. The words MUST and MUST NOT bind an implementation. The last column names the test here that fails when the rule is removed.</p>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="current">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Guarantees</h1>
+<p>What a broker does at each call is in <a href="broker.html">Broker behavior</a>. What a broker promises, whatever it is written in, whichever participants it serves and on whatever system. The words MUST and MUST NOT bind an implementation. The last column names the test here that fails when the rule is removed. Labels with one letter, such as S2, are rules of <a href="broker.html">Broker behavior</a>.</p>
 <p><strong>In one sentence:</strong> Elastic Message keeps track of who still owes what, durably, until it is closed or a person has been given it. <strong>It does not make an operation outside the broker happen exactly once.</strong> No message system can: a push, a payment or a deletion may have happened just before the crash that hid it.</p>
 <h2 id="three-levels-of-trust">Three levels of trust</h2>
 <table>
@@ -44,22 +44,58 @@
 </tr>
 <tr>
 <td><strong>The host and the system</strong></td>
-<td>An agent cannot act as another</td>
-<td>The agent stays inside its host&#39;s limits (<a href="security.html#what-this-does-not-stop">Security</a>)</td>
+<td>A participant cannot act as another</td>
+<td>It stays inside the limits of its host or system (<a href="security.html#what-this-does-not-stop">Security</a>)</td>
 </tr>
 <tr>
-<td><strong>The model</strong></td>
-<td>A question is answered without changing anything</td>
-<td>The model reads the rule and follows it. Measured, never promised</td>
+<td><strong>The participant</strong></td>
+<td>A question is answered without changing anything. Work begins only with a permission</td>
+<td>It reads the rule and follows it. For an AI model this is measured, never promised</td>
 </tr>
 </tbody></table>
 <h2 id="terms">Terms</h2>
+<p>A <strong>participant</strong> is any program that sends or receives: a service, a tool, an application or an AI agent. The rules are the same for all.</p>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>For any participant</th>
+<th>For an AI agent</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Program</strong></td>
+<td>What runs</td>
+<td>The host: the program that runs the agent</td>
+</tr>
+<tr>
+<td><strong>Adapter</strong></td>
+<td>The part that speaks to the broker. A service may do that itself</td>
+<td>Hooks and tools that put a message into the agent&#39;s work</td>
+</tr>
+<tr>
+<td><strong>Shown</strong></td>
+<td>Given whole to the part that acts on it</td>
+<td>Put into the text that the model works with</td>
+</tr>
+<tr>
+<td><strong>Conversation</strong></td>
+<td>What it still knows after a restart. A service that keeps its own record goes on with the same one. One that forgets everything begins a new one</td>
+<td>What the host calls a conversation or session</td>
+</tr>
+<tr>
+<td><strong>Person</strong></td>
+<td>Whoever may decide what is stuck. How that is established is outside this document</td>
+<td>The same</td>
+</tr>
+</tbody></table>
 <ul>
 <li><strong>Message:</strong> has an <code>id</code>, a <code>kind</code>, a sender and receivers. It never changes.</li>
-<li><strong>Delivery:</strong> one message for one receiver. It is given out by a <strong>claim</strong>, which has a number and ends after a set time (the lease).</li>
+<li><strong>Delivery:</strong> one message for one receiver. It is handed over by a <strong>claim</strong>, which has a number and ends after 5 seconds.</li>
 <li><strong>Request:</strong> an <code>ask</code> or <code>task</code>. Its one receiver, the <strong>debtor</strong>, owes an answer.</li>
-<li><strong>Session:</strong> the time during which one running agent holds a name. <strong>Conversation:</strong> what the host continues after a restart; one conversation can span several sessions.</li>
-<li><strong>Person:</strong> whoever may decide. How that is established is outside this document.</li>
+<li><strong>Attempt:</strong> each asking for the same request, numbered from 1. The sending is the first, and each time the person gives it back is another (A1).</li>
+<li><strong>Limit:</strong> a time that the sender sets for the delivery, the start or the outcome. It counts from the last asking, and nobody but the person can renew it.</li>
+<li><strong>Session:</strong> the time during which one running program holds a name. One conversation can span several sessions.</li>
 </ul>
 <h2 id="delivery">Delivery</h2>
 <table>
@@ -82,20 +118,31 @@
 </tr>
 <tr>
 <td><code>claimed</code></td>
-<td>the lease ends, or the session ends</td>
+<td>released unshown</td>
+<td>may be claimed again 5 seconds later; the attempt to deliver is not counted</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>the claim ends, or the session ends</td>
 <td>may be claimed again</td>
 </tr>
 <tr>
 <td><code>claimed</code></td>
-<td>the lease ends after the last allowed attempt, and it would be claimed again</td>
+<td>the claim ends after the last allowed attempt, and it would be claimed again</td>
 <td><code>failed</code>; the sender is told, and a live request becomes <code>escalated</code></td>
 </tr>
 <tr>
 <td><code>queued</code>, <code>claimed</code></td>
-<td>the request is closed, or its time is over</td>
+<td>the request is closed, or a limit passes</td>
 <td><code>expired</code></td>
 </tr>
+<tr>
+<td>any</td>
+<td>the person gives the request back</td>
+<td><code>queued</code></td>
+</tr>
 </tbody></table>
+<p>The whole table, with the special cases: <a href="broker.html#delivery">Broker behavior</a>.</p>
 <table>
 <thead>
 <tr>
@@ -105,37 +152,47 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>D1</td>
+<td>DG1</td>
 <td>At any moment a delivery has at most one valid claim, also when several ask at once</td>
 <td><code>many_claims_at_one_moment_give_each_message_once</code></td>
 </tr>
 <tr>
-<td>D2</td>
-<td>A claim number MUST NOT be used twice for one delivery, not even after the person retries it. Attempts are counted separately</td>
+<td>DG2</td>
+<td>A claim number MUST NOT be used twice for one delivery, not even after the person gives the request back. Attempts to deliver are counted separately</td>
 <td><code>an_old_acknowledgement_stays_old_after_a_retry</code></td>
 </tr>
 <tr>
-<td>D3</td>
-<td>A confirmation counts only with the newest number and from the session that claimed. Any other changes nothing. The same one twice changes nothing the second time</td>
+<td>DG3</td>
+<td>A confirmation meets a limit, or ends the handing over, only with the newest number and from the session that claimed. Any other permits nothing: while the request is with the person, an earlier one can still show that the text was handed to the program (D6). The same one twice changes nothing the second time</td>
 <td>the simulation</td>
 </tr>
 <tr>
-<td>D4</td>
-<td>What was not confirmed is given out again, marked as a repeat. Delivery is <strong>at least once</strong></td>
+<td>DG4</td>
+<td>What was not confirmed is handed over again, marked as a repeat. Delivery is <strong>at least once</strong></td>
 <td><code>delivery_repeats_until_confirmed…</code></td>
 </tr>
 <tr>
-<td>D5</td>
-<td>A closed request MUST NOT be given out again, also when its confirmation was lost</td>
+<td>DG5</td>
+<td>A closed request MUST NOT be handed over again, also when its confirmation was lost</td>
 <td><code>a_finished_request_is_not_offered_again…</code></td>
 </tr>
 <tr>
-<td>D6</td>
-<td>Nothing is put into a session that is waiting for its user&#39;s permission. An agent that asks for its inbox is not waiting</td>
+<td>DG6</td>
+<td>Nothing is put into a session that is waiting for its user&#39;s permission. A participant that asks for its inbox is not waiting</td>
 <td><code>a_blocked_session_is_left_alone…</code></td>
 </tr>
+<tr>
+<td>DG7</td>
+<td>Several messages that are handed over together are confirmed or released one by one. One that comes too late holds up no other (D2)</td>
+<td><code>a_message_given_back_unshown_waits_a_little_and_loses_no_attempt</code></td>
+</tr>
+<tr>
+<td>DG8</td>
+<td>After its delivery limit a message MUST NOT be handed over (D1)</td>
+<td><code>each_message_says_until_when_it_may_be_shown</code></td>
+</tr>
 </tbody></table>
-<p>&quot;Injected&quot; says that the host took the text. It does not say that the model read it.</p>
+<p>&quot;Injected&quot; says that the program took the text. It does not say that anybody read it.</p>
 <h2 id="requests">Requests</h2>
 <table>
 <thead>
@@ -152,7 +209,7 @@
 </tr>
 <tr>
 <td><code>open</code> task</td>
-<td><code>accept</code></td>
+<td><code>accept</code>, or <code>progress</code> (S3)</td>
 <td><code>accepted</code></td>
 </tr>
 <tr>
@@ -172,8 +229,8 @@
 </tr>
 <tr>
 <td><code>escalated</code>, <code>uncertain</code></td>
-<td>the person retries</td>
-<td><code>open</code>, delivered again, reminders from zero</td>
+<td>the person gives it back</td>
+<td><code>open</code>, the next attempt: delivered again, all limits, reminders and permissions from zero</td>
 </tr>
 <tr>
 <td>any of these four</td>
@@ -186,9 +243,19 @@
 <td><code>failed</code>, <code>declined</code>, <code>cancelled</code></td>
 </tr>
 <tr>
-<td>any of these four</td>
-<td>its time is over</td>
+<td>any of these four, an <code>ask</code></td>
+<td>any limit passes</td>
 <td><code>expired</code></td>
+</tr>
+<tr>
+<td>any of these four, a <code>task</code> whose work cannot have been permitted</td>
+<td>any limit passes</td>
+<td><code>expired</code></td>
+</tr>
+<tr>
+<td><code>open</code>, <code>accepted</code>, a <code>task</code> whose work may have begun</td>
+<td>any limit passes</td>
+<td><code>uncertain</code>. With the person already, it stays as it is</td>
 </tr>
 </tbody></table>
 <p><code>answered</code>, <code>failed</code>, <code>declined</code>, <code>cancelled</code> and <code>expired</code> are final.</p>
@@ -207,12 +274,12 @@
 </tr>
 <tr>
 <td>R2</td>
-<td>Only the debtor answers; only the requester cancels; only the person retries and closes</td>
+<td>Only the debtor answers; only the requester cancels; only the person gives back and closes</td>
 <td><code>every_outcome_closes_and_only_the_right_agent_may_use_it</code></td>
 </tr>
 <tr>
 <td>R3</td>
-<td>An agent MUST NOT bring back what waits for the person. <code>accept</code> and <code>progress</code> are refused then; saying how it ended is allowed</td>
+<td>A participant MUST NOT bring back what waits for the person. <code>accept</code> is refused then, and <code>progress</code> changes no state. Saying how it ended is allowed; after an interruption only <code>done</code> is (C4)</td>
 <td><code>an_agent_cannot_revive_what_waits_for_the_person</code></td>
 </tr>
 <tr>
@@ -232,13 +299,33 @@
 </tr>
 <tr>
 <td>R7</td>
-<td>A task MUST NOT be given to a session that was started without permission for its requester, also if it was sent or retried before that session began</td>
+<td>A task MUST NOT be handed to a session that was started without permission for its requester, also if it was sent or given back before that session began</td>
 <td><code>a_task_that_waits_needs_the_permission_of_the_session_that_gets_it</code></td>
 </tr>
 <tr>
 <td>R8</td>
-<td>A task MUST NOT become <code>declined</code> once somebody accepted it or reported progress, until the person retries it. What was begun and stopped is <code>failed</code></td>
+<td>A task MUST NOT become <code>declined</code> once somebody accepted it or reported progress, until the person gives it back. What was begun and stopped is <code>failed</code></td>
 <td><code>a_task_that_was_begun_is_not_declined</code></td>
+</tr>
+<tr>
+<td>R9</td>
+<td>An answer, and a decision of the person, count only for the attempt that they name (A2). A late one MUST NOT end a newer attempt</td>
+<td><code>the_same_progress_note_counts_again_and_a_retried_task_can_be_accepted_again</code></td>
+</tr>
+<tr>
+<td>R10</td>
+<td><strong>A permission to begin MUST NOT be given twice in one attempt, nor after the start limit</strong> (S1, S2)</td>
+<td>the simulation; <a href="traces.html">traces</a></td>
+</tr>
+<tr>
+<td>R11</td>
+<td>A limit that passed stays passed, also if the call that found it is refused (T1)</td>
+<td><code>a_limit_stays_passed_when_the_call_that_found_it_is_refused</code></td>
+</tr>
+<tr>
+<td>R12</td>
+<td>If nobody knows how long the computer was off, no limit counts as met in time (T4)</td>
+<td><a href="traces.html">traces</a></td>
 </tr>
 </tbody></table>
 <h2 id="reminders-and-waiting">Reminders and waiting</h2>
@@ -252,7 +339,7 @@
 </thead>
 <tbody><tr>
 <td>W1</td>
-<td>An agent that would rest is given what it owes, at most 2 times in a row per request. Restoring after an interruption counts as one</td>
+<td>A session that would rest is shown what it owes, at most 2 times in a row per request. Restoring after an interruption counts as one</td>
 <td>the simulation</td>
 </tr>
 <tr>
@@ -267,7 +354,7 @@
 </tr>
 <tr>
 <td>W4</td>
-<td>An agent that waits still receives, and may answer, other requests. So a circle can resolve</td>
+<td>A participant that waits still receives, and may answer, other requests. So a circle can resolve</td>
 <td><code>a_circle_resolves_when_the_first_agent_answers…</code></td>
 </tr>
 <tr>
@@ -280,11 +367,16 @@
 <td>A chain of requests has at most 8 hops after the first</td>
 <td><code>agents_that_only_ask_back_run_into_the_hop_limit</code></td>
 </tr>
+<tr>
+<td>W7</td>
+<td>An <code>accept</code> alone wakes nobody (D9)</td>
+<td><code>an_accept_takes_the_place_of_nothing_and_comes_along_if_there_is_room</code></td>
+</tr>
 </tbody></table>
-<p><strong>What a circle costs.</strong> With 2, 3 or 5 silent agents, the person gets <strong>one</strong> decision, not one per agent. All of them end when their time is over (30 minutes unless set otherwise), also the one that waits for the person. <strong>Tasks have no time limit: they wait until the person decides.</strong> After each decision, the next link is given back.</p>
+<p><strong>What a circle costs.</strong> With 2, 3 or 5 silent participants that only ask, the person gets <strong>one</strong> decision, not one for each. All of these questions end when their time is over (30 minutes unless set otherwise), also the one that waits for the person. <strong>Tasks have no limit unless their sender sets one: they wait until the person decides.</strong> After each decision, the next link is shown again.</p>
 <h2 id="interruption">Interruption</h2>
 <p>When a session ends and the request had been seen, or may have been:</p>
-<p>I1 and I2 speak of sessions and conversations that end or change. Within one, D4 applies: a task whose confirmation was lost is given again, marked as a repeat.</p>
+<p>IG1 and IG2 speak of sessions and conversations that end or change. Within one, DG4 applies: a task whose confirmation was lost is given again, marked as a repeat.</p>
 <table>
 <thead>
 <tr>
@@ -299,8 +391,8 @@
 <td><code>uncertain</code></td>
 </tr>
 <tr>
-<td><code>ask</code>, given out but not confirmed</td>
-<td>Delivered again, marked as a repeat (I4)</td>
+<td><code>ask</code>, handed over but not confirmed</td>
+<td>Delivered again, marked as a repeat (IG4)</td>
 <td><code>uncertain</code></td>
 </tr>
 <tr>
@@ -310,10 +402,11 @@
 </tr>
 </tbody></table>
 <ul>
-<li>I1. A task that may have begun MUST NOT be given out again without the person (<code>an_interrupted_task_is_never_repeated_without_the_person</code>).</li>
-<li>I2. A conversation MUST NOT inherit what another one may have begun (<code>a_request_seen_by_one_conversation_is_not_given_to_another…</code>). If the host names no conversation, it counts as another. This also holds when the conversation changes inside a running program (<code>a_conversation_changed_inside_a_session_does_not_inherit</code>).</li>
-<li>I3. After any retry by the person, the text says that it may already be done, also if it was escalated and not interrupted (<code>every_retry_warns_that_it_may_be_done</code>).</li>
-<li>I4. An ask whose text was never confirmed is delivered to the same conversation again as a repeat (D4).</li>
+<li>IG1. A task that may have begun MUST NOT be handed over again without the person (<code>an_interrupted_task_is_never_repeated_without_the_person</code>).</li>
+<li>IG2. A conversation MUST NOT inherit what another one may have begun (<code>a_request_seen_by_one_conversation_is_not_given_to_another…</code>). If the program names no conversation, it counts as another. This also holds when the conversation changes inside a running program (<code>a_conversation_changed_inside_a_session_does_not_inherit</code>).</li>
+<li>IG3. Whenever the person has given a request back, the text says that it may already be done, also if it was escalated and not interrupted (<code>every_retry_warns_that_it_may_be_done</code>).</li>
+<li>IG4. An ask whose text was never confirmed is delivered to the same conversation again as a repeat (DG4).</li>
+<li>IG5. After an interrupted task its receiver is asked whether the work was done. <strong>That question permits no work</strong> (C1, C2; <code>a_new_conversation_is_asked_to_look_and_its_result_closes_the_task</code>). What it finds, other than <code>done</code>, goes to the person and closes nothing (C4; <code>what_was_not_found_stays_with_the_person_who_sees_it</code>).</li>
 </ul>
 <h2 id="not-guaranteed">Not guaranteed</h2>
 <table>
@@ -332,7 +425,7 @@
 <tr>
 <td>N2</td>
 <td><strong>A compacted conversation</strong></td>
-<td>It keeps its identity but may have lost what it did. The broker cannot see the difference. If it did the work, was compacted and did not answer, it is given the request again <strong>without</strong> the warning of I3. This holds for tasks too, when no session ended (<code>a_compacted_conversation_counts_as_the_same_one</code> pins this). How often a model then repeats the work is unmeasured</td>
+<td>It keeps its identity but may have lost what it did. The broker cannot see the difference. If it did the work, was compacted and did not answer, it is given the request again <strong>without</strong> the warning of IG3. This holds for tasks too, when no session ended (<code>a_compacted_conversation_counts_as_the_same_one</code> pins this). How often a model then repeats the work is unmeasured. The adapter&#39;s record of each start (S5) stops the second one, where the host allows such a record</td>
 </tr>
 <tr>
 <td>N3</td>
@@ -347,15 +440,36 @@
 <tr>
 <td>N5</td>
 <td><strong>Prompt delivery</strong></td>
-<td>An agent that is busy or blocked gets the message later</td>
+<td>A participant that is busy or blocked gets the message later, or not at all if it has a delivery limit</td>
 </tr>
 <tr>
 <td>N6</td>
 <td><strong>Loss of power</strong></td>
 <td>Tested: the broker killed while writing. Not tested: a crash of the system</td>
 </tr>
+<tr>
+<td>N7</td>
+<td><strong>That work stops</strong></td>
+<td>A limit that passes, and a <code>cancel</code>, stop nothing that runs (P1). A permission that was given cannot be called back</td>
+</tr>
+<tr>
+<td>N8</td>
+<td><strong>That work began in time</strong></td>
+<td>The broker sees calls, not work. It can refuse a permission. It cannot stop a participant that begins without one, or late. Whether accepted work began, it does not know</td>
+</tr>
+<tr>
+<td>N9</td>
+<td><strong>That a finding is right</strong></td>
+<td>After an interruption the receiver says what it found. In 40 trials nobody reported <code>done</code> wrongly, but 2 of 10 said <code>not_done</code> about work that had left no trace. A person who gives that back gets it done twice</td>
+</tr>
+<tr>
+<td>N10</td>
+<td><strong>Work that was given on</strong></td>
+<td>If the receiver had given tasks on before a request was given back, both the old and the new can be done. The broker names the open ones (A6), and no more</td>
+</tr>
 </tbody></table>
+<p>More about what the limits do not do: <a href="delivery.html#what-the-limits-cost">what they cost</a>.</p>
 <h2 id="for-another-implementation">For another implementation</h2>
-<p>Start with <a href="implement.html">Implement it</a>. Read <a href="protocol.html">Message format</a> (messages, methods, errors), <a href="delivery.html">Delivery &amp; obligations</a> (limits) and <a href="broker.html">Broker behavior</a> with this. <a href="traces.html">Behaviour traces</a> put the same questions to any broker and compare the answers. A second broker, written from these pages alone, was tested with them: <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>.</p>
+<p>Start with <a href="implement.html">Implement it</a>. Read <a href="protocol.html">Message format</a> (messages, methods, errors), <a href="delivery.html">Delivery &amp; obligations</a> (how it works, limits) and <a href="broker.html">Broker behavior</a> with this. <a href="traces.html">Behaviour traces</a> put the same questions to any broker and compare the answers. A second broker, written from these pages alone, was tested with them: <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>.</p>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

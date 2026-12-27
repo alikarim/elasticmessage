@@ -1,0 +1,10 @@
+{"about": "Given back, a text that was confirmed once stays visible", "rules": ["EM-ATT-010"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "expires_in_s": null, "deliver_within_s": null, "start_within_s": 4}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"left": 4, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "here it is"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": 3, "state": "accepted", "why": null}}}
+{"ask": {"at": 13, "op": "conversation", "session": "B", "conversation": "c3"}, "answer": {"ok": null}}
+{"ask": {"at": 13, "op": "retry", "id": "msg_0000000001", "attempt": 1}, "answer": {"ok": null}}
+{"ask": {"at": 111, "op": "sees", "session": "B", "id": "msg_0000000001"}, "answer": {"ok": true}}

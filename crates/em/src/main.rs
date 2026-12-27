@@ -3,7 +3,7 @@ use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
 use em_adapter_codex::{Codex, guard};
 use em_adapter_pi::Pi;
-use em_client::{Client, adapter::{Adapter, Back, Launch}, notice, private_dir, private_file, project};
+use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, notice, private_dir, private_file, project};
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
@@ -13,8 +13,9 @@ const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [-
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests
-em retry ID                  hand an escalated or interrupted request back to the agent
-em close ID                  close a request; nothing more is owed";
+em retry ID [ATTEMPT [SEEN]] hand an escalated or interrupted request back to the agent
+em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the numbers after the id in `em status`, if there are any:
+                             the attempt, and how many findings there were";
 
 /// The agents that this app can start.
 const ADAPTERS: [&dyn Adapter; 4] = [&Claude, &Codex, &Agy, &Pi];
@@ -33,11 +34,12 @@ fn main() {
     let r = match a.first().map(String::as_str) {
         Some("broker") => em_broker::server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
+        Some(em_client::taken::IN_TIME) => std::process::exit(match em_client::taken::begin(&a[1..], &em_client::taken::records()) { May::Begin => 0, May::Begun => { eprintln!("Not run again: the work of this attempt was begun before, with this same check. If that was you, look at what it has done; then go on, or repeat what failed, without the check. If you do not know of it, do nothing."); 1 } May::TooLate => { eprintln!("Too late: the time in which you may begin is over, and the command after this check was not run. Do not begin. Use the em tool `answer` with outcome `failed`, and say that you did not begin."); 1 } }),
         Some("mcp") => em_tools::serve(&c, match (a.get(1).map(String::as_str), a.get(2).and_then(|n| n.parse().ok())) { (Some("--page"), Some(n)) => n, _ => usize::MAX }),
         Some("hook") => std::process::exit(match (a.get(1).and_then(|n| adapter(n)), a.get(2)) { (Some(x), Some(e)) => x.hook(&c, e), _ => 0 }),
         Some("run") => run(&c, &a[1..]),
         Some("status") => status(&c, &a),
-        Some(k @ ("retry" | "close")) if a.len() == 2 => c.call(&format!("request.{k}"), json!({"id": a[1]})).map(|_| println!("Done.")),
+        Some(k @ ("retry" | "close")) if (2..=4).contains(&a.len()) && a[2..].iter().all(|n| n.parse::<u64>().is_ok()) => c.call(&format!("request.{k}"), json!({"id": a[1], "attempt": a.get(2).and_then(|n| n.parse::<u64>().ok()), "findings": a.get(3).and_then(|n| n.parse::<u64>().ok())})).map(|_| println!("Done.")),
         _ => { println!("{HELP}"); Ok(()) }
     };
     if let Err(e) = r { eprintln!("em: {e}"); std::process::exit(1); }
@@ -106,11 +108,11 @@ static ASKED: AtomicBool = AtomicBool::new(false);
 extern "C" fn pass_on(s: i32) { ASKED.store(true, Ordering::SeqCst); unsafe { libc::kill(CHILD.load(Ordering::SeqCst), s); } }
 fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
     c.ensure()?;
-    let (agents, reqs) = (c.call("agents.list", json!({}))?, c.call("requests.list", json!({"all": a.iter().any(|x| x == "--all")}))?);
+    let (agents, reqs) = (c.call("participants.list", json!({}))?, c.call("requests.list", json!({"all": a.iter().any(|x| x == "--all")}))?);
     if a.iter().any(|x| x == "--json") { println!("{}", json!({"agents": agents, "requests": reqs})); return Ok(()); }
     let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
     println!("Agents"); for g in agents.as_array().into_iter().flatten() { println!("  {:<16} {:<8} {}", s(g, "name"), s(g, "host"), s(g, "state")); }
     let (you, rest): (Vec<_>, Vec<_>) = reqs.as_array().into_iter().flatten().partition(|r| matches!(r["state"].as_str(), Some("escalated" | "uncertain")));
-    for (title, l) in [("Needs you: em retry ID, or em close ID", you), ("Requests", rest)] { if !l.is_empty() { println!("\n{title}"); for r in l { println!("  {} {:<9} {} → {}: {}", s(r, "id"), s(r, "state"), s(r, "from"), s(r, "to"), r["parts"][0]["text"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(80).collect::<String>()); } } }
+    for (title, l) in [("Needs you: em retry ID, or em close ID", you), ("Requests", rest)] { if !l.is_empty() { println!("\n{title}"); for r in l { println!("  {}{} {:<9} {} → {}: {}", s(r, "id"), { let (n, k) = (r["attempt"].as_i64().unwrap_or(1), r["findings_total"].as_i64().unwrap_or(0)); if k > 0 { format!(" {n} {k}") } else if n > 1 { format!(" {n}") } else { String::new() } }, s(r, "state"), s(r, "from"), s(r, "to"), r["parts"][0]["text"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(80).collect::<String>()); for f in r["findings"].as_array().into_iter().flatten() { let note = f["note"].as_str().unwrap_or(""); println!("      {}{} {} {}", s(r, "to"), f["attempt"].as_i64().filter(|n| *n > 1).map(|n| format!(" (attempt {n})")).unwrap_or_default(), if f["found"] == "not_done" { "looked and says that it was not done:" } else { "looked and cannot tell:" }, note.chars().map(|c| if c.is_control() { ' ' } else { c }).take(400).collect::<String>()); } } } }
     Ok(())
 }

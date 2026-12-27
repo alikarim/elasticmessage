@@ -1,4 +1,4 @@
-// A reader of em/0.2 messages, written from specs/02 and the schema alone. See README.md.
+// A reader of em/0.3 messages, written from specs/02 and the schema alone. See README.md.
 import { createHash } from 'node:crypto';
 
 const NEW = ['inform', 'ask', 'task'], ANSWER = ['accept', 'progress', 'reply', 'done', 'failed', 'decline', 'cancel'];
@@ -43,7 +43,7 @@ function part(p) {
 
 function read(text) {
   const m = parse(text);
-  must(object(m) && m.v === 'em/0.2');
+  must(object(m) && m.v === 'em/0.3');
   must(NEW.includes(m.kind) || ANSWER.includes(m.kind));
   must(ID.test(m.id) && THREAD.test(m.thread) && string(m.from) && NAME.test(m.from) && whole(m.seq, 1) && whole(m.hops, 0) && string(m.created_at));
   must(Array.isArray(m.to) && m.to.length > 0 && m.to.every((n) => string(n) && NAME.test(n.replace(/^[@#]/, ''))));
@@ -52,7 +52,11 @@ function read(text) {
   if (m.reply_to != null) must(ID.test(m.reply_to)); else must(NEW.includes(m.kind));
   if (NEW.includes(m.kind)) must(m.hops <= 8);
   must([undefined, 'soon', 'turn_end'].includes(m.timing));
-  if (m.expires_in_s != null) must(whole(m.expires_in_s, 1));
+  // Page 02: which kind can have which limit. A limit elsewhere is refused.
+  const limits = { deliver_within_s: ['inform', 'ask', 'task'], start_within_s: ['task'], expires_in_s: ['ask', 'task'] };
+  for (const f in limits) if (m[f] != null) must(limits[f].includes(m.kind) && whole(m[f], 1));
+  // A2 to A5: on an answer, on a question or task about a request, and on a notice of the broker.
+  if (m.attempt != null) must(whole(m.attempt, 1) && (m.from === 'broker' || (m.reply_to != null && !['inform', 'cancel'].includes(m.kind))));
   if (m.origin != null) must(object(m.origin) && ['protocol', 'source', 'id'].every((f) => string(m.origin[f])));
   if (m.meta !== undefined) must(object(m.meta) && Object.keys(m.meta).every((k) => META.test(k)) && Object.values(m.meta).every((v) => depth(v) <= 24));
   must(Array.isArray(m.parts) && m.parts.length > 0);
@@ -62,7 +66,8 @@ function read(text) {
   // What is hashed: known fields only, without defaults and empty ones.
   const h = { parts: parts.map(([p]) => p) };
   for (const f of ['v', 'id', 'seq', 'thread', 'from', 'to', 'kind', 'hops', 'created_at']) h[f] = m[f];
-  for (const f of ['reply_to', 'expires_in_s']) if (m[f] != null) h[f] = m[f];
+  for (const f of ['reply_to', 'deliver_within_s', 'start_within_s', 'expires_in_s']) if (m[f] != null) h[f] = m[f];
+  if (m.attempt != null && m.attempt !== 1) h.attempt = m.attempt;
   if (m.origin != null) h.origin = { protocol: m.origin.protocol, source: m.origin.source, id: m.origin.id };
   if (m.timing === 'turn_end') h.timing = m.timing;
   if (m.meta && Object.keys(m.meta).length) h.meta = m.meta;

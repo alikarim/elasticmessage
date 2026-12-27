@@ -1,0 +1,11 @@
+{"about": "Too late to decline, also for a later session", "rules": ["EM-OBL-014"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "send", "session": "r", "id": "msg_00000000A1", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "A1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": null, "state": "accepted", "why": null}}}
+{"ask": {"at": 4, "op": "tick", "gone": ["r"]}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "open", "session": "r2", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "r2"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "send", "session": "r2", "id": "msg_00000000D1", "kind": "decline", "to": [], "parts": [{"type": "data", "data": {"reason": "unsafe"}}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 6, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": null, "checked": null, "interrupted": true, "late": null, "state": "uncertain"}}}

@@ -4,22 +4,22 @@
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"left": 1800, "message": "msg_0000000001", "repeat": false}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k2"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k2"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k3"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k3"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k4"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k4"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k4"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k5"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k5"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k5"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "B2", "state": "idle"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B2", "point": "inbox", "claim": "k6"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": true}]}}
+{"ask": {"at": 0, "op": "take", "session": "B2", "point": "inbox", "claim": "k6"}, "answer": {"ok": [{"interrupted": true, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B2", "claim": "k6"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B2", "point": "inbox", "claim": "k7"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B2", "point": "inbox", "claim": "k7"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B2", "claim": "k7"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "take", "session": "B2", "point": "turn_end", "claim": "k8"}, "answer": {"ok": []}}
 {"ask": {"at": 0, "op": "confirm", "session": "B2", "claim": "k8"}, "answer": {"ok": null}}

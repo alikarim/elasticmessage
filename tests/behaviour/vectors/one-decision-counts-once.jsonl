@@ -1,0 +1,16 @@
+{"about": "One decision counts once", "rules": ["EM-ATT-002"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": 10, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 9, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "send", "session": "r", "id": "msg_00000000A1", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "A1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": 9, "state": "accepted", "why": null}}}
+{"ask": {"at": 3, "op": "conversation", "session": "r", "conversation": "x"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"error": "not_open"}}
+{"ask": {"at": 13, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 2, "cause": null, "checked": null, "interrupted": false, "late": null, "state": "open"}}}
+{"ask": {"at": 14, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"error": "not_open"}}
+{"ask": {"at": 14, "op": "close", "id": "msg_0000000001", "findings": "all"}, "answer": {"error": "not_open"}}
+{"ask": {"at": 14, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 2, "cause": "not_accepted", "checked": null, "interrupted": false, "late": null, "state": "uncertain"}}}
+{"ask": {"at": 15, "op": "retry", "id": "msg_0000000001", "findings": "all", "attempt": 2}, "answer": {"ok": null}}
+{"ask": {"at": 15, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 3, "cause": null, "checked": null, "interrupted": false, "late": null, "state": "open"}}}

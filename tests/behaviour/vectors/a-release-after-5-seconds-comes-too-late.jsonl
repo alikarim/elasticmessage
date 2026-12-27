@@ -1,0 +1,16 @@
+{"about": "A release after 5 seconds comes too late", "rules": ["EM-DLV-032"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "r", "point": "working", "claim": "0"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 5, "op": "release", "session": "r", "claim": "0"}, "answer": {"ok": null}}
+{"ask": {"at": 10, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 15, "op": "release", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 20, "op": "take", "session": "r", "point": "working", "claim": "2"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 25, "op": "release", "session": "r", "claim": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 30, "op": "take", "session": "r", "point": "working", "claim": "3"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 35, "op": "release", "session": "r", "claim": "3"}, "answer": {"ok": null}}
+{"ask": {"at": 40, "op": "take", "session": "r", "point": "working", "claim": "4"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 45, "op": "release", "session": "r", "claim": "4"}, "answer": {"ok": null}}
+{"ask": {"at": 50, "op": "take", "session": "r", "point": "working", "claim": "6"}, "answer": {"ok": []}}
+{"ask": {"at": 50, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": null, "checked": null, "interrupted": false, "late": null, "state": "escalated"}}}

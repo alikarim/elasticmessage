@@ -2,7 +2,7 @@
 
 Elastic Message is an open protocol for reliable communication between independent systems. It tracks who owes a reply, separates delivery from completion, and defines what happens after an interruption.
 
-**Developer preview** · `em/0.2` · [Website](https://elasticmessage.com/) · [Common questions](specs/16-questions.md) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
+**Developer preview** · `em/0.3` · [Website](https://elasticmessage.com/) · [Common questions](specs/16-questions.md) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
 Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
 
@@ -27,13 +27,13 @@ We have tested each situation with real agents [only a few times](probes/NATIVE.
 
 [See the stored messages](examples/shop-and-warehouse.jsonl) · [Read the delivery and recovery rules](specs/03-delivery-and-obligations.md)
 
-A task may change files or other external state. If the receiver stops after taking the task, the broker marks it `uncertain`. It remembers the request, not the half-finished work. A person decides whether to retry or close it. The protocol cannot guarantee that an external action happens exactly once.
+A task may change files or other external state. If the receiver stops after taking the task, the broker marks it `uncertain`. It remembers the request, not the half-finished work. When the receiver is back, it is asked to look whether the work was done. If it was, that closes the task. Otherwise a person decides whether to give it back or close it. The sender can also set time limits: until when a message has to be shown, until when the work may begin, and until when a result is useful. The protocol cannot guarantee that an external action happens exactly once.
 
 **When it helps, and when it is too much.** It fits requests that take time, can be interrupted, and must not be repeated blindly. For a call that is answered at once, or a notice that needs no answer, it is more than you need. [Common questions](specs/16-questions.md) compares it with queues, workflow engines, A2A, and MCP.
 
 ## Architecture
 
-![Client applications and adapters each speak em/0.2 directly to the broker, which keeps the state in its storage.](website/public/architecture.svg)
+![Client applications and adapters each speak em/0.3 directly to the broker, which keeps the state in its storage.](website/public/architecture.svg)
 
 Client applications and adapters are independent participants. Each speaks the protocol directly to the broker, and neither goes through the other.
 

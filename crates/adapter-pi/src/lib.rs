@@ -66,12 +66,11 @@ fn hook(c: &Client, event: &str) -> i32 {
         "take" => {
             let point = i["point"].as_str().unwrap_or("");
             if !point.is_empty()
-                && let Ok(r) = quick("delivery.take", json!({"point": point}))
-                && r["text"].is_string() { say(json!({"text": r["text"], "receipt": r["receipt"]})); }
+                && let Ok(Some(t)) = c.take(point, limit) { say(json!({"text": t.text(), "receipt": t.receipt()})); }
         }
         "confirm" => {
             c.given(&i["receipt"], limit);
-            let _ = quick("delivery.confirm", json!({"receipt": i["receipt"]}));
+            let _ = c.confirm(&i["receipt"], limit);
         }
         "wait" => match c.wait(true) {
             Some(point) => println!("{point}"),

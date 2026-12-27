@@ -4,14 +4,14 @@
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"left": 1800, "message": "msg_0000000001", "repeat": false}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "messages", "session": null, "limit": null, "side": null, "of": null}, "answer": {"ok": {"items": [{"message": "msg_0000000001"}], "more": false}}}
 {"ask": {"at": 0, "op": "messages", "session": null, "limit": null, "side": null, "of": null}, "answer": {"ok": {"items": [{"message": "msg_0000000001"}], "more": false}}}
 {"ask": {"at": 0, "op": "messages", "session": null, "limit": null, "side": null, "of": null}, "answer": {"ok": {"items": [{"message": "msg_0000000001"}], "more": false}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k3"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k4"}, "answer": {"ok": []}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k4"}, "answer": {"ok": null}}

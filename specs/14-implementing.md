@@ -1,13 +1,13 @@
 # 14. Implementing Elastic Message
 
-Elastic Message belongs to no editor, model or vendor. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.
+Elastic Message belongs to no editor, model or vendor, and a participant need not be an AI agent. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.
 
 ## Choose what you build
 
 | You build | It must | Read | Test |
 |---|---|---|---|
 | **A reader or writer of messages**: a log viewer, a gateway | Read and write the [message](02-protocol.md#message), and get the same [hash](02-protocol.md#hash) | [Protocol](02-protocol.md), [schema](../schemas/message.schema.json) | [Messages with their answers](../tests/messages/README.md) |
-| **An adapter**: lets one more agent program take part | Put text into the agent without the model asking for it, confirm it, and report the state | [Delivery](03-delivery-and-obligations.md), [adapters](adapters/README.md), [security](04-security.md) | By hand with the real program. There is no automatic test yet |
+| **An adapter**: lets one more program take part | Put messages into its work without being asked, confirm or release each, keep the [duties below](#what-an-adapter-owes), and report the state | [Delivery](03-delivery-and-obligations.md), [adapters](adapters/README.md), [security](04-security.md) | By hand with the real program. There is no automatic test yet |
 | **A broker** | Keep every [guarantee](11-guarantees.md), and do at each call what [the broker page](12-broker.md) says | All of the above, and these two | [Behaviour traces](../tests/behaviour/README.md) |
 
 ## The smallest exchange
@@ -17,22 +17,47 @@ Elastic Message belongs to no editor, model or vendor. Anybody may build a broke
 ```
 a → broker   message.send   kind ask, to ["b"], text "Does the parser accept empty input?"
              the broker stores it as msg_1, in thread thr_1. b now owes an answer
-b → broker   delivery.take  gets the text to show, and a claim
-b → broker   delivery.confirm   the text has reached the agent. b still owes the answer
+b → broker   delivery.take  gets one item: the text to show, and a receipt
+b → broker   delivery.confirm   the text was shown whole. b still owes the answer
 b → broker   message.send   kind reply, reply_to msg_1, text "Yes, it returns an empty tree."
              the request is closed. The answer reaches a in the same way, and a owes nothing for it
 ```
 
 The same as stored messages: [ask-and-reply.jsonl](../examples/ask-and-reply.jsonl).
 
-## Six rules that are easy to miss
+## Nine rules that are easy to miss
 
 1. **Delivered is not answered.** Confirming a delivery never closes a request.
-2. **An answer opens nothing.** Otherwise two agents thank each other without end.
+2. **An answer opens nothing.** Otherwise two participants thank each other without end.
 3. **An interrupted task is not repeated.** It becomes `uncertain`, and a person decides.
 4. **The sender's name comes from the broker,** never from what the client says about itself.
 5. **Lines and numbers are exact.** A line ends at a line feed only, though some libraries also split at U+2028. An integer that your language cannot hold exactly is refused, not rounded.
-6. **A message from an agent is not a word from the person.** It approves nothing, and its text cannot leave its [wrapper](02-protocol.md#text-the-model-sees).
+6. **A message from another participant is not a word from the person.** It approves nothing, and its text cannot leave its [wrapper](02-protocol.md#text-the-model-sees).
+7. **0 left means: do not begin.** That is no detail and no error to work around ([S1, S2](12-broker.md#start)).
+8. **An answer names its attempt.** Otherwise a late one could end work that was asked for again.
+9. **A lost answer is followed by the same `id`.** A new `id` can be new work ([P4](12-broker.md#when-a-limit-passes)).
+
+## What an adapter owes
+
+An adapter is whatever speaks to the broker for a program, also if that is the program itself.
+
+| Duty | Rule |
+|---|---|
+| Show a message whole or not at all, look at the time once before that, and release at once what is not shown | [D2, D3](12-broker.md#delivery) |
+| Show only in the conversation for which it was taken | [D3](12-broker.md#delivery) |
+| Record the start of work before it begins, so that an attempt has only one | [S5](12-broker.md#start) |
+| Send the same `accept` again when the same conversation asks again | [S2](12-broker.md#start) |
+| Ask at intervals, if the program never rests | [D7](12-broker.md#delivery) |
+| Make up a new `key` each time somebody looked | [C4](12-broker.md#check-first) |
+
+## When the participant is an AI agent
+
+These additions bind the adapter of an AI agent, and nobody else. They change none of the rules on the other pages.
+
+- **M1. The text says what holds.** An agent is told in words, with each request, who sent it, which attempt it is, how to answer, whether it has to ask before it begins, and that a message from another participant carries no word of the person. A refusal of `accept` says "do not begin". The wrapper: [02](02-protocol.md#text-the-model-sees).
+- **M2. Nothing is shown while the host asks its user for permission**, as [04](04-security.md#rules) says. The time counts on meanwhile, so the adapter looks at `left_ms` again before it shows the message.
+- **M3. A model can forget and can mix things up.** A shortened conversation counts as the [same one](11-guarantees.md#not-guaranteed), so an agent may be given again what it has done already. That is why the text tells it to check first, and why S5 wants a check in front of the command where the host allows one.
+- **M4. An adapter never answers a question of the host, and types nothing into a terminal**.
 
 ## What is fixed, and what is yours
 
@@ -68,10 +93,10 @@ python3 tests/behaviour/compare.py random target/release/examples/trace "your dr
 
 ## Say what you support
 
-> Implements `em/0.2` as a broker. Suite `0123456789ab`: nothing failed, 6 of 7 areas partial.
+> Implements `em/0.3` as a broker. Suite `0123456789ab`: nothing failed, 8 of 10 areas partial.
 
 Name the [version](15-versioning.md), what you built, and the suite that `em-conform` prints. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.
 
 ## Not ready yet
 
-Agents on different machines: [who is calling](04-security.md#who-is-calling) is answered by the operating system, which works on one machine only. HTTP and WebSocket: the same reason. Do not open a broker to a network with this version.
+Participants on different machines: [who is calling](04-security.md#who-is-calling) is answered by the operating system, which works on one machine only. HTTP and WebSocket: the same reason. Do not open a broker to a network with this version.

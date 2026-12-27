@@ -56,6 +56,19 @@ Each has a test or a vector that fails without the fix. All eleven had passed th
 
 `messages.list` was added to the specification and to both brokers the same way: again 0 disagreements in 300 new traces (48,322 questions). Writing it down raised a question that no trace asks: who is a caller whose session has ended? The Rust broker took such an agent for the person. It could end its own session and then read every conversation and, with a terminal, decide for the person. A test on real processes shows it; now everything below an `em run` that has ended is refused.
 
+## Later: limits, attempts and check first (`em/0.3`)
+
+The rules for these were written first, and the second broker was changed from the text alone by an author who saw neither the Rust broker nor the model that a third program made of the rules.
+
+| What was compared | Result |
+|---|---|
+| 10,000 random sequences with 6,899,683 questions | 0 disagreements |
+| 8,049 sequences whose right answer comes from a model of the rules | Both brokers right in all |
+| 143 sequences with an answer worked out by hand, now [traces](../tests/behaviour/vectors) | Both right in all |
+| 176 rules broken on purpose in the second broker | All noticed |
+
+**Agreement did not show that the rules were right.** Both brokers had already agreed on 10,000 sequences when two reviews of the text found nine mistakes, the same in both. Five of them could do work twice or close it wrongly.
+
 ## Does "0 disagreements" mean anything?
 
 Thirteen defects were planted in the Rust broker, one at a time.

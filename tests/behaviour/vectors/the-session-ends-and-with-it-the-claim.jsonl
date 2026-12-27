@@ -1,0 +1,7 @@
+{"about": "A delivery limit that waits for a claim acts when the session ends, before the task counts as interrupted", "rules": ["EM-DLV-010", "EM-LIM-005"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "deliver_within_s": 60, "start_within_s": 300, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 58, "op": "take", "session": "B", "point": "working", "claim": "k1"}, "answer": {"ok": [{"left": 5, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 61, "op": "tick", "gone": ["B"]}, "answer": {"ok": null}}
+{"ask": {"at": 61, "op": "history", "id": "msg_0000000001"}, "answer": {"ok": [[0, "open", null], [61, "expired", "undelivered"]]}}

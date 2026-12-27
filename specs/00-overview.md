@@ -47,7 +47,7 @@ There are two separate problems here, and they need separate solutions:
 1. **Push through the host.** A route that depends on the model remembering is a fallback, and is labelled as one.
 2. **Delivered is not done.** Delivery and obligation are tracked apart.
 3. **A peer is not the user.** A message from an agent carries no authority to approve anything.
-4. **Every loop has a limit.** Hops, reminders and retries are all counted.
+4. **Every loop has a limit.** Hops, reminders and attempts to deliver are all counted.
 5. **Order comes from the broker's sequence number,** not from clocks.
 6. **Claims carry evidence.** Adapter pages say what was confirmed and how.
 7. **Nothing borrowed.** No other messaging program is wrapped, forked or required. Host-specific behaviour stays inside its adapter.

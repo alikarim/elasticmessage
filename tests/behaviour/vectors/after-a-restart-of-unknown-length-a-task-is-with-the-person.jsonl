@@ -1,0 +1,6 @@
+{"about": "After a restart of unknown length a task with an unmet start limit is with the person", "rules": ["EM-LIM-004"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": 300, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 40, "op": "restart", "computer": true}, "answer": {"ok": null}}
+{"ask": {"at": 50, "op": "retry", "id": "msg_0000000001", "attempt": 1}, "answer": {"ok": null}}

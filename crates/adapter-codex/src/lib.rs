@@ -128,13 +128,12 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
 }
 fn hand(c: &Client, l: &mut Link, thread: &str, turn: &mut Option<String>, point: Option<&str>) -> anyhow::Result<()> {
     let Some(point) = point.filter(|p| (*p == "idle") == turn.is_none()) else { return Ok(()) };
-    let r = c.call("delivery.take", json!({"point": point}))?;
-    let Some(t) = r["text"].as_str() else { return Ok(()) };
-    let input = json!([{"type": "text", "text": t}]);
+    let Some(taken) = c.take(point, Duration::from_secs(5))? else { return Ok(()) };
+    let input = json!([{"type": "text", "text": taken.text()}]);
     // Both fail if the conversation has moved on; the broker then offers the message again.
     let done = match turn { Some(id) => l.ask("turn/steer", json!({"threadId": thread, "expectedTurnId": id, "input": input})), None => l.ask("turn/start", json!({"threadId": thread, "input": input})) };
     match done {
-        Ok(a) => { if turn.is_none() { *turn = a["turn"]["id"].as_str().map(Into::into); } c.given(&r["receipt"], Duration::from_secs(1)); c.call("delivery.confirm", json!({"receipt": r["receipt"]})).map(drop) }
+        Ok(a) => { if turn.is_none() { *turn = a["turn"]["id"].as_str().map(Into::into); } c.given(&taken.receipt(), Duration::from_secs(1)); c.confirm(&taken.receipt(), Duration::from_secs(5)) }
         Err(e) => { if turn.is_none() { c.call("session.state", json!({"state": "idle"}))?; } Err(e) }
     }
 }

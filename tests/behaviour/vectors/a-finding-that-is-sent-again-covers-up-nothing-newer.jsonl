@@ -1,0 +1,19 @@
+{"about": "A finding that is sent again covers up nothing newer, and the newest five are kept", "rules": ["EM-CHK-006"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "conversation", "session": "r", "conversation": "x"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "take", "session": "r", "point": "working", "claim": "2"}, "answer": {"ok": [{"cause": null, "left": null, "notice": "msg_0000000001", "says": "check", "state": "uncertain"}]}}
+{"ask": {"at": 3, "op": "confirm", "session": "r", "claim": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "not_done 1", "found": "not_done", "note": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "unclear 2", "found": "unclear", "note": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "not_done 1", "found": "not_done", "note": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": null, "checked": "unclear", "interrupted": true, "late": null, "state": "uncertain"}}}
+{"ask": {"at": 6, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "not_done 2", "found": "not_done", "note": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "not_done 3", "found": "not_done", "note": "3"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "not_done 4", "found": "not_done", "note": "4"}, "answer": {"ok": null}}
+{"ask": {"at": 7, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "unclear 5", "found": "unclear", "note": "5"}, "answer": {"ok": null}}
+{"ask": {"at": 7, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "unclear 2", "found": "unclear", "note": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 7, "op": "findings", "session": null, "id": "msg_0000000001"}, "answer": {"ok": [[1, "unclear", "2"], [1, "not_done", "2"], [1, "not_done", "3"], [1, "not_done", "4"], [1, "unclear", "5"]]}}

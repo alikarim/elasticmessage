@@ -23,7 +23,7 @@ const scenarios=[
 const select=q=>document.querySelector(q);
 const controls=[...document.querySelectorAll('.hero .controls button')];
 const frames=scenarios.map((s,i)=>['01JFM3Q8Z4','01JFM3T1K9'].slice(0,i===2?1:2).map((id,j)=>({
- v:'em/0.2',id:'msg_'+id.slice(0,-1)+i,seq:412+10*i+3*j,thread:'thr_01JFM3Q70'+i,
+ v:'em/0.3',id:'msg_'+id.slice(0,-1)+i,seq:412+10*i+3*j,thread:'thr_01JFM3Q70'+i,
  from:j?'warehouse':'shop',to:[j?'shop':'warehouse'],kind:s[2+2*j],
  ...(j?{reply_to:'msg_01JFM3Q8Z'+i}:{}),hops:j,created_at:j?'2026-12-21T10:16:12Z':'2026-12-21T10:15:00Z',
  parts:[i===1&&j?{type:'data',data:{reason:s[5]}}:{type:'text',text:s[3+j*2]}]

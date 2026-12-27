@@ -1,0 +1,7 @@
+{"about": "After a restart of unknown length an inform with a delivery limit is not shown", "rules": ["EM-LIM-004"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "for you"}], "reply_to": null, "timing": null, "expires_in_s": null, "deliver_within_s": 9, "start_within_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 9, "op": "restart", "computer": true}, "answer": {"ok": null}}
+{"ask": {"at": 9, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c3"}, "answer": {"ok": null}}
+{"ask": {"at": 9, "op": "take", "session": "B2", "point": "inbox", "claim": "k1"}, "answer": {"ok": []}}

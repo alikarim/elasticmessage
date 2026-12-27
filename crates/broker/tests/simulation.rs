@@ -11,7 +11,7 @@ impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0
 #[derive(Clone)]
 struct Run { session: String, pid: i64, conversation: String }
 #[derive(Default)]
-struct Request { to: String, task: bool, seen_by: HashSet<String>, sessions: HashSet<String>, given_back: i64, end: Option<String> }
+struct Request { retries: u64, to: String, task: bool, seen_by: HashSet<String>, sessions: HashSet<String>, given_back: i64, end: Option<String> }
 struct Sim { b: Broker, dir: Dir, r: Rng, now: i64, pid: i64, live: Vec<Option<Run>>, last: Vec<String>, receipts: Vec<(usize, String, Vec<(i64, i64)>)>, claims: HashSet<(i64, i64)>, requests: HashMap<String, Request>, order: Vec<String>, n: usize, log: Vec<String> }
 fn name(i: usize) -> String { format!("a{i}") }
 
@@ -31,9 +31,11 @@ impl Sim {
         let session = v["session"].as_str().unwrap().to_string(); if late { self.b.set_ref(&session, &conversation, 0).unwrap(); } self.b.set_state(&session, "idle").unwrap();
         self.last[i] = conversation.clone(); self.live[i] = Some(Run { session, pid: self.pid, conversation });
     }
+    fn attempt(&self, id: &str) -> u64 { self.requests[id].retries + 1 }
     fn send(&mut self, i: usize, kind: Kind, to: Vec<String>, about: Option<String>) {
         let Some(w) = self.who(i) else { return }; let k = self.now * 1000 + self.r.to(1000) as i64;
-        let d = Draft { id: None, to: to.clone(), kind, parts: vec![if kind == Kind::Decline { Part::Data { data: serde_json::json!({"reason": "unsafe"}), media_type: None } } else { Part::Text { text: format!("t{k}") } }], reply_to: about, timing: if self.r.one_in(4) { Timing::TurnEnd } else { Timing::Soon }, expires_in_s: self.r.one_in(3).then_some(60) };
+        let d_attempt = about.as_ref().filter(|_| kind.needs_target() && kind != Kind::Cancel).map(|q| self.attempt(q));
+        let d = Draft { id: None, to: to.clone(), kind, parts: vec![if kind == Kind::Decline { Part::Data { data: serde_json::json!({"reason": "unsafe"}), media_type: None } } else { Part::Text { text: format!("t{k}") } }], reply_to: about, timing: if self.r.one_in(4) { Timing::TurnEnd } else { Timing::Soon }, expires_in_s: (kind.is_request() && self.r.one_in(3)).then_some(60), deliver_within_s: (!kind.needs_target() && self.r.one_in(4)).then_some(3 + self.r.to(60) as u64), start_within_s: (kind == Kind::Task && self.r.one_in(3)).then_some(3 + self.r.to(60) as u64), attempt: d_attempt };
         if let Ok(s) = self.b.send(&w, d, self.now) { if kind.is_request() && !s.repeat { self.order.push(s.id.clone()); self.requests.insert(s.id, Request { to: to[0].clone(), task: kind == Kind::Task, ..Default::default() }); } }
     }
     fn take(&mut self, i: usize, p: Point) -> Option<String> {
@@ -64,25 +66,26 @@ impl Sim {
                 }
             }
             16 => { let dt = [1, 3, 6, 40, 70][self.r.to(5)]; self.now += dt; self.b.tick(self.now, |_, _| true).unwrap(); }
-            17 => if let Some(q) = any(self) { if self.b.retry(&Caller::Operator, &q, self.now).is_ok() { let x = self.requests.get_mut(&q).unwrap(); x.seen_by.clear(); x.sessions.clear(); } }
-            18 => if self.r.one_in(4) { if let Some(q) = any(self) { let _ = self.b.close(&Caller::Operator, &q, self.now); } }
+            17 => if let Some(q) = any(self) { let n = self.attempt(&q); if self.b.retry(&Caller::Operator, &q, Some(n), None, self.now).is_ok() { assert!(self.b.retry(&Caller::Operator, &q, Some(n), None, self.now).is_err(), "one decision counted twice"); let x = self.requests.get_mut(&q).unwrap(); x.retries += 1; x.seen_by.clear(); x.sessions.clear(); } }
+            18 => if self.r.one_in(4) { if let Some(q) = any(self) { let _ = self.b.close(&Caller::Operator, &q, Some(self.attempt(&q)), None, self.now); } }
             _ => { let empty = Broker::open(&self.dir.0.join("em.db")).unwrap(); self.b = empty; } // the broker is started again
         }
         self.log.push(format!("{} agent {i} action {a}", self.now)); self.check();
     }
-    /// An acknowledgement that may be older than a later claim. Only the newest claim of its session may count.
+    /// An acknowledgement that may be older than a later claim. Only the newest claim of its session may count, or any while the person has the request (em/0.3, D6).
     fn old_confirm(&mut self, s: &str, c: &[(i64, i64)]) {
         let db = rusqlite::Connection::open(self.dir.0.join("em.db")).unwrap();
         let row = |seq: i64| db.query_row("SELECT state,claim_gen,claimed_by FROM deliveries WHERE message_seq=?", [seq], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<String>>(2)?))).unwrap();
+        let person = |seq: i64| db.query_row("SELECT COUNT(*) FROM obligations WHERE message_seq=? AND state IN ('uncertain','escalated')", [seq], |r| r.get::<_, i64>(0)).unwrap() == 1;
         let before: Vec<_> = c.iter().map(|x| row(x.0)).collect(); self.b.confirm(s, c, self.now).unwrap();
-        for ((seq, g), was) in c.iter().zip(before) { let valid = was == ("claimed".into(), *g, Some(s.to_string())); let is = row(*seq); assert_eq!(is.0 != was.0, valid, "acknowledgement {g} of message {seq} on {was:?} gave {is:?}"); }
+        for ((seq, g), was) in c.iter().zip(before) { let valid = was == ("claimed".into(), *g, Some(s.to_string())); let is = row(*seq); if is.0 == was.0 && person(*seq) && !valid { continue; } assert_eq!(is.0 != was.0, valid || person(*seq), "acknowledgement {g} of message {seq} on {was:?} gave {is:?}"); }
     }
     fn check(&mut self) {
         for r in self.b.requests(&Caller::Operator, true).unwrap().as_array().unwrap() {
             let id = r["id"].as_str().unwrap(); let q = self.requests.get_mut(id).unwrap(); let state = r["state"].as_str().unwrap(); let ev: Vec<&str> = r["history"].as_array().unwrap().iter().map(|e| e["event"].as_str().unwrap()).collect();
             if let Some(end) = &q.end { assert_eq!(end, state, "{id} was closed and changed"); }
             let ends = ["answered", "failed", "declined", "expired", "cancelled"]; if ends.contains(&state) { assert_eq!(*ev.last().unwrap(), state); assert_eq!(ev.iter().filter(|e| ends.contains(e)).count(), 1, "{id} closed once"); q.end = Some(state.into()); }
-            let (mut back, mut progress) = (0, 0); q.given_back = 0; for e in &ev { match *e { "reminded" | "restored" => { back += 1; assert!(back <= 2, "{id} was given back {back} times: {ev:?}"); } "retried" => back = 0, "progress" => { back = 0; progress += 1; } _ => {} } } assert!(progress <= 5);
+            let (mut back, mut progress, mut asked, mut checks) = (0, 0, 0, 0); q.given_back = 0; for e in &ev { match *e { "reminded" | "restored" => { back += 1; assert!(back <= 2, "{id} was given back {back} times: {ev:?}"); } "check_reminded" => { asked += 1; assert!(asked <= 2, "{id}: asked about too often: {ev:?}"); } "check" => { checks += 1; assert!(checks <= 1, "{id}: asked by two: {ev:?}"); } "retried" => { back = 0; asked = 0; checks = 0; } "progress" => { back = 0; progress += 1; } _ => {} } } assert!(progress <= 5);
         }
     }
     /// Everybody is present, reads what comes and never answers. Each request must then end or reach the person, and all must come to rest.

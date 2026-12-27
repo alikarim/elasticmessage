@@ -6,7 +6,7 @@ use std::{collections::HashSet, io::{BufRead, BufReader}, process::{Command, Std
 struct Dir(std::path::PathBuf);
 impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
 fn dir() -> Dir { let d = std::env::temp_dir().join(new_id("em-fault-")); std::fs::create_dir_all(&d).unwrap(); Dir(d) }
-fn draft(kind: Kind, to: &str, text: &str, about: Option<&str>) -> Draft { Draft { id: None, to: if to.is_empty() { vec![] } else { vec![to.into()] }, kind, parts: vec![Part::Text { text: text.into() }], reply_to: about.map(Into::into), timing: Timing::Soon, expires_in_s: None } }
+fn draft(kind: Kind, to: &str, text: &str, about: Option<&str>) -> Draft { Draft { id: None, to: if to.is_empty() { vec![] } else { vec![to.into()] }, kind, parts: vec![Part::Text { text: text.into() }], reply_to: about.map(Into::into), timing: Timing::Soon, expires_in_s: None, deliver_within_s: None, start_within_s: None, attempt: None } }
 struct Ring { b: Broker, _d: Dir, s: Vec<(String, Caller)>, now: i64 }
 impl Ring {
     fn new(n: usize) -> Ring {
@@ -42,7 +42,7 @@ impl Ring {
     for n in [2, 3, 5] {
         let mut r = Ring::new(n); let ids = r.close_the_circle(Kind::Task); r.silence(); r.now += 100_000; r.b.tick(r.now, |_, _| true).unwrap(); assert_eq!(r.states().iter().filter(|s| *s == "open").count(), n - 1, "tasks have no clock");
 // The person closes one link; the one before it is given back to its agent, who is again silent; and so on.
-        for k in (0..n).rev() { let q = &ids[k]; let find = || r.b.requests(&Caller::Operator, true).unwrap().as_array().unwrap().iter().find(|x| x["id"] == q.as_str()).unwrap()["state"].as_str().unwrap().to_string(); assert_eq!(find(), "escalated", "{n}: link {k}"); r.b.close(&Caller::Operator, q, r.now).unwrap(); r.silence(); }
+        for k in (0..n).rev() { let q = &ids[k]; let find = || r.b.requests(&Caller::Operator, true).unwrap().as_array().unwrap().iter().find(|x| x["id"] == q.as_str()).unwrap()["state"].as_str().unwrap().to_string(); assert_eq!(find(), "escalated", "{n}: link {k}"); r.b.close(&Caller::Operator, q, None, None, r.now).unwrap(); r.silence(); }
         assert!(r.states().iter().all(|s| s == "cancelled"));
     }
 }

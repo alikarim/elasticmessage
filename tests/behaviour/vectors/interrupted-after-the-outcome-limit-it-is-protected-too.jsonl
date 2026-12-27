@@ -1,0 +1,15 @@
+{"about": "Interrupted after the outcome limit, it is protected too, and nobody is asked", "rules": ["EM-CHK-001"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": 5}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 4, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "conversation", "session": "r", "conversation": "x"}, "answer": {"ok": null}}
+{"ask": {"at": 6, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": "unresolved", "checked": null, "interrupted": true, "late": null, "state": "uncertain"}}}
+{"ask": {"at": 7, "op": "send", "session": "r", "id": "msg_00000000F1", "kind": "failed", "to": [], "parts": [{"type": "text", "text": "F1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 7, "op": "send", "session": "r", "id": "msg_00000000E1", "kind": "decline", "to": [], "parts": [{"type": "data", "data": {"reason": "unsafe"}}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "denied"}}
+{"ask": {"at": 7, "op": "take", "session": "r", "point": "inbox", "claim": "2"}, "answer": {"ok": []}}
+{"ask": {"at": 8, "op": "checked", "session": "r", "id": "msg_0000000001", "key": "unclear the log is empty", "found": "unclear", "note": "the log is empty"}, "answer": {"ok": null}}
+{"ask": {"at": 8, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": "unresolved", "checked": "unclear", "interrupted": true, "late": null, "state": "uncertain"}}}
+{"ask": {"at": 9, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"ok": null}}
+{"ask": {"at": 9, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 2, "cause": null, "checked": null, "interrupted": false, "late": null, "state": "open"}}}

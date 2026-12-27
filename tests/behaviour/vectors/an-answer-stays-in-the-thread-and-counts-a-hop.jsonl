@@ -1,0 +1,8 @@
+{"about": "An answer belongs to the thread of its request, and has one hop more", "rules": ["EM-OBL-020", "EM-CMP-009"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "expires_in_s": 40, "deliver_within_s": 5, "start_within_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k1"}, "answer": {"ok": [{"left": 5, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 8, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "here it is"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": null, "state": "accepted", "why": null}}}
+{"ask": {"at": 23111, "op": "stored", "id": "msg_0000000002"}, "answer": {"ok": {"attempt": 1, "deliver_within_s": null, "expires_in_s": null, "from": "b", "hops": 1, "kind": "accept", "parts": [{"text": "here it is", "type": "text"}], "reply_to": "msg_0000000001", "start_within_s": null, "thread": "msg_0000000001", "timing": "soon", "to": ["a"]}}}

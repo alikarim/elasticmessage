@@ -43,7 +43,7 @@
 | D7 | How are agents on other machines authenticated? | Not designed. Needed before any network use |
 | D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |
 | D10 | How long are messages kept? | Nothing is deleted yet. See [below](#d10-how-long-messages-are-kept) |
-| D12 | Should a `task` have a time limit? | Not now. In a circle of tasks each link waits for the person, but the person has been told |
+| D12 | Should a `task` have a time limit? | Only if the sender sets one: [three limits](03-delivery-and-obligations.md#limits-that-the-sender-sets), each optional. None stops running work |
 
 ## D10: how long messages are kept
 

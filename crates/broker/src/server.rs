@@ -21,18 +21,14 @@ fn of(x: i64) -> Duration { Duration::from_millis(x.max(0) as u64) }
 struct Time { last: Duration, seen: Duration, wall: Duration, boot: String, kept: Option<Checkpoint> }
 impl Time {
     /// In the same start of the computer, a checkpoint and what has passed since give the broker's time exactly. After
-    /// another start, what has passed in it counts for certain. How long the computer was off, only the time of day can
-    /// say, and somebody may have set it. If the clock was behind the broker's time, as much of its progress as would only
-    /// set it right is not counted. If the system does not say whether it has restarted, only what is certain counts.
-    fn new(latest: i64, kept: Option<Checkpoint>, boot: String, wall: Duration, elapsed: Duration) -> Time {
-        let known = match &kept {
-            None => wall,
-            Some(c) => of(c.broker) + match since(&c.boot, of(c.elapsed), &boot, elapsed) {
-                Since::Same(d) | Since::Unknown(d) => d,
-                Since::Restarted(d) => d.max(wall.saturating_sub(of(c.wall.max(c.broker)))),
-            },
+    /// another start, or if the system does not say whether there was one, only what is certain counts: how long the
+    /// computer was off, nobody knows (T4). The second value says so.
+    fn new(latest: i64, kept: Option<Checkpoint>, boot: String, wall: Duration, elapsed: Duration) -> (Time, bool) {
+        let (known, sure) = match &kept {
+            None => (wall, true),
+            Some(c) => { let (d, sure) = match since(&c.boot, of(c.elapsed), &boot, elapsed) { Since::Same(d) => (d, true), Since::Unknown(d) | Since::Restarted(d) => (d, false) }; (of(c.broker) + d, sure) }
         };
-        Time { last: known.max(Duration::from_secs(latest.max(0) as u64)), seen: elapsed, wall, boot, kept: None }
+        (Time { last: known.max(Duration::from_secs(latest.max(0) as u64)), seen: elapsed, wall, boot, kept: None }, sure)
     }
     fn step(&mut self, wall: Duration, elapsed: Duration) -> i64 { self.last += elapsed.saturating_sub(self.seen); self.seen = elapsed; self.wall = wall; self.last.as_secs() as i64 }
     /// A new checkpoint: at the start, when somebody has set the clock, and once a minute. After a restart of the computer
@@ -51,9 +47,10 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     let lock = std::fs::File::create(home.join("broker.lock"))?;
     if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return Ok(()); } // another broker is already here
     let sock = home.join("broker.sock"); let _ = std::fs::remove_file(&sock);
-    let b = Broker::open(&home.join("em.db"))?; let time = Time::new(b.latest()?, b.checkpoint()?, em_clock::boot(), em_clock::wall(), em_clock::elapsed());
+    let b = Broker::open(&home.join("em.db"))?; let (time, sure) = Time::new(b.latest()?, b.checkpoint()?, em_clock::boot(), em_clock::wall(), em_clock::elapsed());
     let s: Shared = Arc::new((Mutex::new(State { b, time, waiters: HashMap::new(), connections: 0 }), Condvar::new()));
-    { let mut g = s.0.lock().unwrap(); let now = g.now(); g.b.tick(now, peer::alive)?; }
+    // The doubt is stored before the new checkpoint: a broker that stops in between finds the same restart again.
+    { let mut g = s.0.lock().unwrap(); if !sure { let now = g.time.last.as_secs() as i64; g.b.restarted(now, peer::alive)?; } let now = g.now(); g.b.tick(now, peer::alive)?; }
     let l = UnixListener::bind(&sock)?;
     std::fs::write(home.join("broker.pid"), std::process::id().to_string())?;
     let file = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok(); let mine = file(&sock);
@@ -88,24 +85,31 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
     // While the major is 0 a minor version may change what something means.
     if v != VERSION { return refuse("invalid", format!("this broker speaks {VERSION}, not {v:?}. Use the same version on both sides")); }
     let mut g = s.0.lock().unwrap(); let now = g.now();
+    g.b.advance(now)?;
     let who = g.b.caller(&peer.chain)?;
     // The person is at a terminal. A program without one, such as a detached helper, does not act for them.
     let person = || if peer.tty { Ok(()) } else { refuse("denied", "only the person can do this, in their own terminal") };
     let sid = || if let Caller::Agent { session, .. } = &who { Ok(session.clone()) } else { refuse("denied", "this is for programs that a client app started") };
     let id = || p["id"].as_str().unwrap_or("").to_string();
+    let seen = || match &p["findings"] { Value::Null => Ok(None), n => n.as_u64().map(Some).ok_or(Refusal { code: "invalid", why: "findings is the number of findings that were shown".into() }) };
+    let attempt = || match &p["attempt"] { Value::Null => Ok(None), n => n.as_u64().filter(|n| *n > 0).map(Some).ok_or(Refusal { code: "invalid", why: "attempt is a whole number from 1".into() }) };
     let r = match method {
         "session.open" => { person()?; let first = peer.chain[0]; g.b.open_session(&who, &read(p)?, first, now)? }
         "session.last" => json!(g.b.last_ref(p["name"].as_str().unwrap_or(""), p["host"].as_str().unwrap_or(""))?),
         "session.ref" => { g.b.set_ref(&sid()?, p["ref"].as_str().filter(|r| !r.is_empty()).ok_or(Refusal { code: "invalid", why: "`ref` is missing".into() })?, now)?; Value::Null }
         "session.state" => { g.b.set_state(&sid()?, p["state"].as_str().unwrap_or(""))?; Value::Null }
         "session.end" => { g.b.end_session(&sid()?, now)?; Value::Null }
-        "message.send" => { let m = g.b.send(&who, read(p)?, now)?; json!({"id": m.id, "repeat": m.repeat, "note": m.note}) }
+        "message.send" => { // Of the present second of the broker's time, what has passed is no longer left.
+            let part = i64::from(g.time.last.subsec_millis()); let m = g.b.send(&who, read(p)?, now)?; let mut v = json!({"id": m.id, "repeat": m.repeat, "note": m.note}); if let Some(Value::Object(f)) = m.facts { v.as_object_mut().unwrap().extend(f); } if let Some(l) = v.as_object_mut().unwrap().remove("left") { v["left_ms"] = json!(l.as_i64().map(|s| (s * 1000 - part).max(0))); } v }
         "delivery.take" => {
             let sid = sid()?;
             let point = read(p["point"].clone())?;
-            g.b.take(&sid, point, now)?.map(|t| json!({"text": t.text, "receipt": t.receipt})).unwrap_or_default()
+            // The limits count whole seconds of the broker's time; what has passed of the present one is no longer left.
+            let part = i64::from(g.time.last.subsec_millis());
+            g.b.take(&sid, point, now)?.map(|t| json!({"items": t.items.iter().map(|i| { let mut v = i.what.clone(); v["text"] = json!(i.text); v["receipt"] = json!(i.receipt); v["left_ms"] = json!(i.left.map(|s| s * 1000 - part)); v }).collect::<Vec<_>>()})).unwrap_or_default()
         }
         "delivery.confirm" => { g.b.confirm(&sid()?, &read::<Vec<(i64, i64)>>(p["receipt"].clone())?, now)?; Value::Null }
+        "delivery.release" => { g.b.release(&sid()?, &read::<Vec<(i64, i64)>>(p["receipt"].clone())?, now)?; Value::Null }
         "delivery.wait" => {
             let sid = sid()?; let until = em_clock::elapsed() + Duration::from_secs(p["seconds"].as_u64().unwrap_or(30));
             let only_idle = p["only_idle"].as_bool().unwrap_or(false);
@@ -118,11 +122,17 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
                 g = s.1.wait_timeout(g, Duration::from_secs(1)).unwrap().0;
             }
         }
-        "agents.list" => g.b.agents(&who)?,
-        "requests.list" => g.b.requests(&who, p["all"].as_bool().unwrap_or(false))?,
+        "participants.list" => g.b.agents(&who)?,
+        "requests.list" => {
+            // Counted by the broker, so that a changed clock does not make a request look younger.
+            let mut l = g.b.requests(&who, p["all"].as_bool().unwrap_or(false))?;
+            for r in l.as_array_mut().into_iter().flatten() { for (age, from) in [("age_s", "sent_at"), ("attempt_age_s", "asked_at")] { r[age] = json!(now - r[from].as_i64().unwrap_or(now)); } }
+            l
+        }
         "messages.list" => g.b.messages(&who, &read(if p.is_null() { json!({}) } else { p })?)?,
-        "request.retry" => { person()?; g.b.retry(&who, &id(), now)?; Value::Null }
-        "request.close" => { person()?; g.b.close(&who, &id(), now)?; Value::Null }
+        "request.checked" => { g.b.checked(&who, &id(), attempt()?, p["key"].as_str().unwrap_or(""), p["found"].as_str().unwrap_or(""), p["note"].as_str().unwrap_or(""), now)?; Value::Null }
+        "request.retry" => { person()?; g.b.retry(&who, &id(), attempt()?, seen()?, now)?; Value::Null }
+        "request.close" => { person()?; g.b.close(&who, &id(), attempt()?, seen()?, now)?; Value::Null }
         m => return refuse("unknown_method", format!("no method `{m}`")),
     };
     drop(g); s.1.notify_all();
@@ -134,17 +144,17 @@ mod tests {
     use super::*;
     /// The clock is set back and forward, the computer sleeps, the broker stops and starts, the computer restarts, in any
     /// order. As long as the computer does not restart, exactly what passes is counted, to the millisecond. After a restart
-    /// at least what has passed in it is counted, and otherwise the mistake is at most what somebody did to the clock.
+    /// what has passed in it is counted, never more than has passed in truth, and the broker knows that it does not know.
     #[test] fn time_is_kept_through_any_order_of_events() {
         for seed in 1..=20_000u64 {
             let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15); let mut pick = |n: i64| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x % n as u64) as i64 };
             const T: i64 = 1_000_000_000; let (mut truth, mut wall, mut up, mut boot) = (T, T, 500_000, 0); let mut log = vec![];
             let named = seed % 4 != 0; // not every system names its starts
             let start = |kept: &Option<Checkpoint>, latest: i64, boot: i64, wall: i64, up: i64| Time::new(latest / 1000, kept.clone(), if named { boot.to_string() } else { String::new() }, of(wall), of(up));
-            let mut t = start(&None, 0, boot, wall, up); let mut kept = t.due(); t.kept = kept.clone(); let mut latest = 0;
+            let mut t = start(&None, 0, boot, wall, up).0; let mut kept = t.due(); t.kept = kept.clone(); let mut latest = 0;
             for _ in 0..14 {
                 let (what, most) = (pick(8), [900, 9_000, 4_000_000][pick(3) as usize]); let n = 1 + pick(most); log.push((what, n)); let part = 1 + n % 3;
-                let (before, was, off_by, ran) = (ms(t.last), truth, wall - truth, up); let sure = kept.as_ref().unwrap().elapsed; let behind = (before - wall).max(0);
+                let (before, was, ran) = (ms(t.last), truth, up); let sure = kept.as_ref().unwrap().elapsed;
                 match what {
                     0 => wall -= n,
                     1 => wall += n,
@@ -152,18 +162,17 @@ mod tests {
                     3 | 4 => { wall += n; truth += n; up += n; } // asleep or awake
                     _ => { // the broker is off, in the last case because the computer restarts; the clock may be set meanwhile
                         wall += n; truth += n; match n % 4 { 0 => wall += (truth - wall) / part, 1 => wall -= 3_600_000 / part, 2 => wall += 3_600_000 / part, _ => {} }
-                        if what == 7 { boot += 1; up = pick(n + 1); } else { up += n; } t = start(&kept, latest, boot, wall, up);
+                        if what == 7 { boot += 1; up = pick(n + 1); } else { up += n; } let (x, sure) = start(&kept, latest, boot, wall, up); assert_eq!(sure, named && what != 7, "seed {seed}: {log:?}"); t = x;
                     }
                 }
                 t.step(of(wall), of(up)); if let Some(c) = t.due() { t.kept = Some(c.clone()); kept = Some(c); }
                 let (counted, passed) = (ms(t.last) - before, truth - was); if n % 5 == 0 { latest = ms(t.last); }
                 if what != 7 { assert_eq!(counted, passed, "seed {seed}: {log:?}"); continue; }
-                let set = wall - truth - off_by; let gone = 60_000; // since the last checkpoint
+                let gone = 60_000; // since the last checkpoint
                 if !named && up >= sure { // it may or may not have restarted; what is certain
                     assert!((up - ran..=passed).contains(&counted), "seed {seed}: {passed} ms passed, {counted} counted. {log:?}"); continue; }
                 assert!(counted >= up - gone, "seed {seed}: {up} ms after the restart, {counted} counted. {log:?}");
-                assert!(counted <= passed + (set - behind).max(0) + 1000, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}");
-                if behind == 0 && set >= 0 { assert!(counted >= passed - 1000, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}"); }
+                assert!(counted <= passed, "seed {seed}: {passed} ms passed, {counted} counted. {log:?}"); // whatever the clock shows
             }
         }
     }

@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 pub struct Case { pub name: String, pub m: Message }
 fn base(n: usize) -> Message {
     Message { v: VERSION.into(), id: format!("msg_CASE{n:08}"), seq: n as u64 + 1, thread: format!("thr_CASE{n:08}"), from: "agent-1".into(), to: vec!["agent-2".into()], kind: Kind::Inform, parts: vec![Part::Text { text: "hello".into() }],
-        reply_to: None, timing: Timing::Soon, expires_in_s: None, hops: 0, origin: None, meta: Map::new(), created_at: "2026-12-21T10:15:00Z".into() }
+        reply_to: None, timing: Timing::Soon, expires_in_s: None, deliver_within_s: None, start_within_s: None, attempt: None, hops: 0, origin: None, meta: Map::new(), created_at: "2026-12-21T10:15:00Z".into() }
 }
 fn t(x: impl Into<String>) -> Part { Part::Text { text: x.into() } }
 fn d(x: Value) -> Part { Part::Data { data: x, media_type: None } }
@@ -59,7 +59,7 @@ pub fn good(blobs: &mut Blobs, random: usize, seed: u64) -> Vec<Case> {
 pub fn bad() -> Vec<(&'static str, &'static str, Message)> {
     let mk = |f: &dyn Fn(&mut Message)| { let mut m = base(0); f(&mut m); m };
     vec![
-        ("same receiver twice", "invalid", mk(&|m| m.to.push("agent-2".into()))), ("zero sequence number", "invalid", mk(&|m| m.seq = 0)), ("version that is not a number", "invalid", mk(&|m| m.v = "em/0.xyz".into())), ("another minor version while the major is 0", "invalid", mk(&|m| m.v = "em/0.3".into())),
+        ("same receiver twice", "invalid", mk(&|m| m.to.push("agent-2".into()))), ("zero sequence number", "invalid", mk(&|m| m.seq = 0)), ("version that is not a number", "invalid", mk(&|m| m.v = "em/0.xyz".into())), ("another minor version while the major is 0", "invalid", mk(&|m| m.v = "em/0.2".into())),
         ("reply without target", "invalid", mk(&|m| m.kind = Kind::Reply)), ("request to two agents", "ambiguous_recipient", mk(&|m| { m.kind = Kind::Ask; m.to.push("b".into()) })),
         ("ninth hop", "hop_limit", mk(&|m| { m.kind = Kind::Ask; m.hops = 9 })), ("one character too many", "invalid", mk(&|m| m.parts = vec![t("x".repeat(MAX_CONTENT + 1))])),
         ("empty text", "invalid", mk(&|m| m.parts = vec![t("")])), ("no parts", "invalid", mk(&|m| m.parts.clear())), ("integer a double cannot hold", "invalid", mk(&|m| m.parts = vec![d(json!(9007199254740993i64))])),
@@ -92,7 +92,7 @@ impl Rng {
         if m.kind.needs_target() || self.below(2) == 0 { m.reply_to = Some(format!("msg_CASE{:08}", self.below(1000))); }
         m.hops = self.below(9) as u32;
         if self.below(3) == 0 { m.timing = Timing::TurnEnd; }
-        if self.below(2) == 0 { m.expires_in_s = Some(1 + self.next() % 100_000); }
+        if self.below(2) == 0 { let life = 1 + self.next() % 100_000; if m.kind.is_request() { m.expires_in_s = Some(life); } }
         if self.below(3) == 0 { m.origin = Some(Origin { protocol: self.text(2), source: self.text(3), id: self.text(3) }); }
         for i in 0..self.below(4) { m.meta.insert(format!("acme.x_{i}"), self.value(3)); }
         m.parts = (0..1 + self.below(6)).map(|_| match self.below(6) {

@@ -1,7 +1,7 @@
 //! What an adapter took from the broker and could not hand over whole. It waits here, unconfirmed, until the agent has
-//! read all of it: a part is not the whole, so only the last part confirms. The broker does not know about this; if the
+//! read all of it: a part is not the whole, so only the last part of a message confirms it. The broker does not know about this; if the
 //! file is lost, the claim runs out and the message is given again.
-use crate::{Client, private_dir, private_file};
+use crate::{Client, private_dir, private_file, taken::Taken};
 use em_clock::Since;
 use em_protocol::LEASE;
 use serde_json::{Value, json};
@@ -11,7 +11,9 @@ pub struct Held {
     file: PathBuf,
     /// When this was taken: which start of the computer, and how much time had passed in it. The time of day can be set.
     taken: (String, f64),
-    pub text: String, pub receipt: Value,
+    pub text: String,
+    /// The messages in the text, in order, each apart from the next by an empty line.
+    items: Vec<Piece>,
     /// The requests in the text, and how often the person had retried each when it was taken.
     requests: BTreeMap<String, usize>,
     /// How much of the text, in bytes, the agent has been given.
@@ -19,6 +21,8 @@ pub struct Held {
     /// The agent was reminded and has not read on since.
     pub reminded: bool,
 }
+/// `end`: in the text, in bytes. `left`: the milliseconds after the taking in which it has to begin. `done`: nothing more is to be confirmed.
+struct Piece { end: usize, receipt: Value, left: Option<u64>, done: bool }
 /// The messages in a text: their ids, and whether each is a request. A peer cannot write such a line; the broker escapes it.
 fn messages(text: &str) -> Vec<(&str, bool)> {
     text.split("<peer_message id=\"").skip(1).filter_map(|t| { let (id, rest) = t.split_once('"')?; let line = rest.split('>').next()?; Some((id, line.contains(" kind=\"ask\"") || line.contains(" kind=\"task\""))) }).collect()
@@ -31,8 +35,27 @@ impl Held {
     }
     pub fn save(&self) -> anyhow::Result<()> {
         let new = self.file.with_extension(format!("held-{}", std::process::id()));
-        private_file(&new, false)?.write_all(json!({"taken": self.taken, "text": self.text, "receipt": self.receipt, "requests": self.requests, "read": self.read, "reminded": self.reminded}).to_string().as_bytes())?;
+        private_file(&new, false)?.write_all(json!({"taken": self.taken, "text": self.text, "items": self.items.iter().map(|i| json!([i.end, i.receipt, i.left, i.done])).collect::<Vec<_>>(), "requests": self.requests, "read": self.read, "reminded": self.reminded}).to_string().as_bytes())?;
         Ok(std::fs::rename(&new, &self.file)?)
+    }
+    /// Confirms every message that has been read to its end.
+    pub fn confirm(&mut self, c: &Client) -> anyhow::Result<()> {
+        let read = self.read; let n = self.items.iter().filter(|i| i.end <= read && !i.done).count(); if n == 0 { return Ok(()); }
+        c.confirm(&self.items.iter().filter(|i| i.end <= read && !i.done).map(|i| i.receipt.clone()).collect(), Duration::from_secs(5))?;
+        for i in &mut self.items { i.done |= i.end <= read; } self.save()
+    }
+    /// Leaves out every message that has not begun and whose time is over, and gives it back. What has begun is shown to its end.
+    pub fn in_time(&mut self, c: &Client) -> anyhow::Result<bool> {
+        let age = self.age(); let (mut n, mut late) = (0, vec![]);
+        while n < self.items.len() {
+            let start = if n == 0 { 0 } else { self.items[n - 1].end + 2 }; let i = &self.items[n];
+            if i.done || start < self.read || i.left.is_none_or(|l| age < l as f64 / 1000.0) { n += 1; continue; }
+            let i = self.items.remove(n); late.push(i.receipt);
+            let cut = if n == 0 { 0..(i.end + 2).min(self.text.len()) } else { start - 2..i.end };
+            self.text.replace_range(cut.clone(), ""); self.read = self.read.min(cut.start); for x in &mut self.items[n..] { x.end -= cut.len(); }
+        }
+        if late.is_empty() { return Ok(false); }
+        c.release(&late.into(), Duration::from_secs(5)); self.save()?; Ok(true)
     }
     pub fn drop(self) { let _ = std::fs::remove_file(&self.file); }
     /// Has a request in the text been closed, gone to the person, or been given out anew since this was taken? Then none of it
@@ -40,7 +63,7 @@ impl Held {
     pub fn outdated(&self, c: &Client) -> anyhow::Result<bool> {
         if self.requests.is_empty() { return Ok(false); }
         let live = c.live(Duration::from_secs(5))?; let gone = self.requests.iter().filter(|(id, n)| live.get(*id) != Some(n)).count(); if gone == 0 { return Ok(false); }
-        let claims = self.receipt.as_array().is_some_and(|r| !r.is_empty()); let age = self.age();
+        let claims = self.items.iter().any(|i| !i.done); let age = self.age();
         if claims && messages(&self.text).len() > gone && (0.0..LEASE as f64).contains(&age) { em_clock::sleep(Duration::from_secs_f64(LEASE as f64 - age + 0.05)); }
         Ok(true)
     }
@@ -55,7 +78,7 @@ impl Held {
 impl Client {
     fn held_file(&self, name: &str) -> PathBuf { self.home.join("run").join(format!("{name}.held")) }
     fn me(&self, limit: Duration) -> anyhow::Result<String> {
-        self.call_in("agents.list", Value::Null, limit)?.as_array().into_iter().flatten().find(|a| a["you"] == true).and_then(|a| a["name"].as_str()).map(String::from).ok_or_else(|| anyhow::anyhow!("not an agent"))
+        self.call_in("participants.list", Value::Null, limit)?.as_array().into_iter().flatten().find(|a| a["you"] == true).and_then(|a| a["name"].as_str()).map(String::from).ok_or_else(|| anyhow::anyhow!("not an agent"))
     }
     /// The requests that an agent may still work on, and how often the person has retried each.
     fn live(&self, limit: Duration) -> anyhow::Result<BTreeMap<String, usize>> {
@@ -68,19 +91,21 @@ impl Client {
         let file = self.held_file(&self.me(limit)?); let Ok(s) = std::fs::read_to_string(&file) else { return Ok(None) };
         let v: Value = serde_json::from_str(&s).unwrap_or_default(); let (text, read) = (v["text"].as_str().unwrap_or("").to_string(), v["read"].as_u64().unwrap_or(0) as usize);
         // Not readable: as if it were lost.
-        if text.is_empty() || !text.is_char_boundary(read) { let _ = std::fs::remove_file(&file); return Ok(None); }
-        Ok(Some(Held { file, taken: serde_json::from_value(v["taken"].clone()).unwrap_or((String::new(), f64::MAX)), text, receipt: v["receipt"].clone(), requests: serde_json::from_value(v["requests"].clone()).unwrap_or_default(), read, reminded: v["reminded"] == true }))
+        let items: Vec<Piece> = v["items"].as_array().into_iter().flatten().filter_map(|i| Some(Piece { end: i[0].as_u64()? as usize, receipt: i[1].clone(), left: i[2].as_u64(), done: i[3] == true })).collect();
+        if text.is_empty() || items.last().is_none_or(|i| i.end != text.len()) || !text.is_char_boundary(read) { let _ = std::fs::remove_file(&file); return Ok(None); }
+        Ok(Some(Held { file, taken: serde_json::from_value(v["taken"].clone()).unwrap_or((String::new(), f64::MAX)), text, items, requests: serde_json::from_value(v["requests"].clone()).unwrap_or_default(), read, reminded: v["reminded"] == true }))
     }
     /// Keeps what was just taken.
-    pub fn hold(&self, text: &str, receipt: &Value, reminded: bool, limit: Duration) -> anyhow::Result<Held> {
+    pub fn hold(&self, t: &Taken, reminded: bool, limit: Duration) -> anyhow::Result<Held> {
+        let text = &t.text(); let mut end = 0; let items = t.items.iter().map(|i| { end += i.text.len() + 2; Piece { end: end - 2, receipt: i.receipt.clone().unwrap_or_default(), left: i.left.map(|l| l.as_millis() as u64), done: i.receipt.is_none() } }).collect();
         private_dir(&self.home.join("run"))?;
         let live = self.live(limit)?; let requests = messages(text).into_iter().filter(|m| m.1).map(|(id, _)| (id.to_string(), live.get(id).copied().unwrap_or(0))).collect();
-        let h = Held { file: self.held_file(&self.me(limit)?), taken: (em_clock::boot(), em_clock::elapsed().as_secs_f64()), text: text.into(), receipt: receipt.clone(), requests, read: 0, reminded }; h.save()?; Ok(h)
+        let h = Held { file: self.held_file(&self.me(limit)?), taken: (em_clock::boot(), t.at.as_secs_f64()), text: text.clone(), items, requests, read: 0, reminded }; h.save()?; Ok(h)
     }
     /// These were handed over whole in another way.
     pub fn given(&self, receipt: &Value, limit: Duration) {
-        let seqs = |r: &Value| r.as_array().into_iter().flatten().filter_map(|x| x[0].as_i64()).collect::<Vec<_>>(); let now = seqs(receipt);
-        if let Ok(Some(h)) = self.held(limit) && seqs(&h.receipt).iter().any(|s| now.contains(s)) { h.drop(); }
+        let now: Vec<_> = receipt.as_array().into_iter().flatten().filter_map(|x| x[0].as_i64()).collect();
+        if let Ok(Some(h)) = self.held(limit) && h.items.iter().any(|i| i.receipt[0].as_i64().is_some_and(|s| now.contains(&s))) { h.drop(); }
     }
     /// A new session has taken over the name. What its predecessor held was never delivered; the broker gives it again.
     pub(crate) fn forget_held(&self, name: &str) { let _ = std::fs::remove_file(self.held_file(name)); }

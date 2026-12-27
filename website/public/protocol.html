@@ -25,11 +25,11 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="current">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Protocol (<code>em/0.2</code>)</h1>
-<p>The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implements it for <code>text</code> messages between local agents. Parts marked <em>later</em> are specified but not built.</p>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="current">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Protocol (<code>em/0.3</code>)</h1>
+<p>The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implements it for <code>text</code> messages between local participants. Parts marked <em>later</em> are specified but not built.</p>
 <h2 id="message">Message</h2>
 <pre><code class="language-json">{
-  &quot;v&quot;: &quot;em/0.2&quot;,
+  &quot;v&quot;: &quot;em/0.3&quot;,
   &quot;id&quot;: &quot;msg_01JFM3Q8Z4&quot;,
   &quot;seq&quot;: 412,
   &quot;thread&quot;: &quot;thr_01JFM3Q700&quot;,
@@ -42,7 +42,10 @@
   ],
   &quot;reply_to&quot;: null,
   &quot;timing&quot;: &quot;soon&quot;,
+  &quot;deliver_within_s&quot;: 600,
+  &quot;start_within_s&quot;: null,
   &quot;expires_in_s&quot;: 1800,
+  &quot;attempt&quot;: null,
   &quot;hops&quot;: 0,
   &quot;created_at&quot;: &quot;2026-12-21T10:15:00Z&quot;
 }
@@ -73,12 +76,12 @@
 <tr>
 <td><code>from</code></td>
 <td>broker</td>
-<td>Taken from the calling process (<a href="security.html">security</a>). A client&#39;s value is ignored. <code>broker</code> and <code>user</code> are reserved: no agent can have them</td>
+<td>Taken from the calling process (<a href="security.html">security</a>). A client&#39;s value is ignored. <code>broker</code> and <code>user</code> are reserved: no participant can have them</td>
 </tr>
 <tr>
 <td><code>to</code></td>
 <td>sender</td>
-<td>Agent names. <code>@role</code> and <code>#room</code> are <em>later</em></td>
+<td>Names of participants. An answer needs none; if it names somebody, then the other side of the request. <code>@role</code> and <code>#room</code> are <em>later</em></td>
 </tr>
 <tr>
 <td><code>kind</code></td>
@@ -101,9 +104,24 @@
 <td><code>soon</code> (default) may arrive mid-turn. <code>turn_end</code> waits, so the receiver is not interrupted</td>
 </tr>
 <tr>
+<td><code>deliver_within_s</code></td>
+<td>sender</td>
+<td>For <code>inform</code>, <code>ask</code> and <code>task</code>: not handed over after this. Whole seconds from 1, counted by the broker, as are the next two. What each limit does: <a href="delivery.html#limits-that-the-sender-sets">Delivery &amp; obligations</a></td>
+</tr>
+<tr>
+<td><code>start_within_s</code></td>
+<td>sender</td>
+<td>For <code>task</code>: no permission to begin after this</td>
+</tr>
+<tr>
 <td><code>expires_in_s</code></td>
 <td>sender</td>
-<td>A duration counted by the broker. Default 1,800 for <code>ask</code>, none for <code>task</code></td>
+<td>For <code>ask</code> and <code>task</code>: the deadline for the outcome. Default 1,800 for <code>ask</code>, none for <code>task</code></td>
+</tr>
+<tr>
+<td><code>attempt</code></td>
+<td>sender; broker on its notices</td>
+<td>Which <a href="broker.html#attempts">attempt</a> of a request this belongs to: a whole number from 1. On an answer (A2), on an <code>ask</code> or <code>task</code> with <code>reply_to</code> (A4), and on a notice (A5). Left out, it means 1</td>
 </tr>
 <tr>
 <td><code>hops</code></td>
@@ -167,7 +185,7 @@
 <li>The receiver computes a <code>blob</code> reference from the bytes it received. It does not trust the sender&#39;s.</li>
 </ul>
 <h2 id="hash">Hash</h2>
-<p>The hash of a message is the SHA-256 of its canonical JSON (RFC 8785), with default and empty optional fields left out: any optional field that is <code>null</code>, a <code>timing</code> of <code>soon</code>, and a <code>meta</code> without entries. <code>expires_in_s</code> is written whenever the message has one, also 1,800. Fields that this version does not know are left out too. Two messages are the same if their hashes are equal. Any implementation can recompute it; <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/verify/hashes.mjs">hashes.mjs</a> does so in a few lines.</p>
+<p>The hash of a message is the SHA-256 of its canonical JSON (RFC 8785), with default and empty optional fields left out: any optional field that is <code>null</code>, a <code>timing</code> of <code>soon</code>, an <code>attempt</code> of 1, and a <code>meta</code> without entries. The three limits are written whenever the message has them, also an <code>expires_in_s</code> of 1,800. Fields that this version does not know are left out too. Two messages are the same if their hashes are equal. Any implementation can recompute it; <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/verify/hashes.mjs">hashes.mjs</a> does so in a few lines.</p>
 <p>A matching hash shows that the content did not change. It does not show who sent it. That needs a signature.</p>
 <h2 id="kinds">Kinds</h2>
 <table>
@@ -207,7 +225,7 @@
 <td></td>
 <td><code>progress</code></td>
 <td>Still working, with a note</td>
-<td>restarts the reminder count, at most 5 times</td>
+<td><code>accepted</code>, if it was <code>open</code>; restarts the reminder count, at most 5 times</td>
 </tr>
 <tr>
 <td>Close</td>
@@ -230,7 +248,7 @@
 <tr>
 <td></td>
 <td><code>decline</code></td>
-<td>I will not, for one of five <a href="#refusals">reasons</a>. For a task only before anybody began: <a href="broker.html#send">when</a></td>
+<td>I will not, for one of five <a href="#refusals">reasons</a>. For a task only before anybody began: <a href="broker.html#start">when</a></td>
 <td>closes either</td>
 </tr>
 <tr>
@@ -241,11 +259,11 @@
 </tr>
 </tbody></table>
 <ul>
-<li><strong><code>ask</code> or <code>task</code> is decided by the effect, not by the wording.</strong> &quot;Can you run the build and tell me its number?&quot; is a <code>task</code>, because a build is made. Running a check that changes nothing is an <code>ask</code>. The broker cannot judge this from text, so the receiver is told the rule with every <code>ask</code> and declines what does not fit; and recovery does not depend on the sender having chosen correctly (<a href="delivery.html#interruption">interruption</a>).</li>
-<li>Only the agent that owes the answer may send <code>accept</code>, <code>progress</code>, <code>reply</code>, <code>done</code>, <code>failed</code> or <code>decline</code>. Only the requester may send <code>cancel</code>; the person uses <code>em close</code>.</li>
+<li><strong><code>ask</code> or <code>task</code> is decided by the effect, not by the wording.</strong> &quot;Can you run the build and tell me its number?&quot; is a <code>task</code>, because a build is made. Running a check that changes nothing is an <code>ask</code>. The broker cannot judge this from text, so the adapter of an agent tells it the rule with every <code>ask</code> and declines what does not fit; and recovery does not depend on the sender having chosen correctly (<a href="delivery.html#interruption">interruption</a>).</li>
+<li>Only the participant that owes the answer may send <code>accept</code>, <code>progress</code>, <code>reply</code>, <code>done</code>, <code>failed</code> or <code>decline</code>. Only the requester may send <code>cancel</code>; the person uses <code>em close</code>.</li>
 <li>An <code>ask</code> or <code>task</code> whose <code>reply_to</code> is a request the sender owes means <strong>&quot;I need something before I can answer&quot;</strong>. Reminders for that request pause until the new question is closed. Its answer is delivered together with the original request.</li>
-<li>An open request with the same sender, receiver and content is not opened twice; the first <code>id</code> is returned. The same answer sent twice returns the first result.</li>
-<li>A <code>reply</code> MUST NOT open an obligation. This is what keeps two agents from thanking each other indefinitely.</li>
+<li>A request with the same sender, receiver and content is not opened twice while it is live or with the person, also with other limits; the first <code>id</code> is returned. The same answer sent twice returns the first result.</li>
+<li>A <code>reply</code> MUST NOT open an obligation. This is what keeps two participants from thanking each other indefinitely.</li>
 <li>An <code>ask</code> or <code>task</code> MUST resolve to exactly one receiver; otherwise it is refused with the list of candidates.</li>
 <li>The hop limit applies to <code>inform</code>, <code>ask</code> and <code>task</code>. <strong>A closing message is never refused for hops</strong>, or the last request in a long chain could not be answered.</li>
 </ul>
@@ -272,7 +290,7 @@
 </tr>
 <tr>
 <td><code>out_of_scope</code></td>
-<td>It is outside this project or this agent&#39;s work</td>
+<td>It is outside this project or this participant&#39;s work</td>
 </tr>
 <tr>
 <td><code>private</code></td>
@@ -286,7 +304,7 @@
 <pre><code class="language-json">{ &quot;stream&quot;: &quot;str_01JFM3S000&quot;, &quot;reply_to&quot;: &quot;msg_01JFM3Q8Z4&quot;, &quot;index&quot;: 0, &quot;delta&quot;: &quot;Yes, it&quot;, &quot;final&quot;: false }
 </code></pre>
 <ul>
-<li>Fragments go to people and gateways only. <strong>An agent is given the finished message</strong>, since partial text would start it working on half an answer.</li>
+<li>Fragments go to people and gateways only. <strong>A participant is given the finished message</strong>, since partial text would start it working on half an answer.</li>
 <li>Fragments are not stored and carry no delivery guarantee. A gap in <code>index</code> means the viewer waits for the finished message.</li>
 <li>The stream ends with <code>final: true</code> and the <code>id</code> of the stored message, which is the authority.</li>
 </ul>
@@ -308,16 +326,16 @@
 <tr>
 <td><code>session.last</code></td>
 <td>anyone</td>
-<td>The host&#39;s own id of an agent&#39;s last conversation, for resuming</td>
+<td>The program&#39;s own id of a participant&#39;s last conversation, for resuming</td>
 </tr>
 <tr>
 <td><code>session.ref</code>, <code>session.state</code>, <code>session.end</code></td>
 <td>adapter</td>
-<td>Report the host&#39;s conversation id, the state, the end</td>
+<td>Report the program&#39;s conversation id, the state, the end</td>
 </tr>
 <tr>
 <td><code>message.send</code></td>
-<td>agent</td>
+<td>participant</td>
 <td>Send any kind of message</td>
 </tr>
 <tr>
@@ -327,31 +345,206 @@
 </tr>
 <tr>
 <td><code>delivery.take</code></td>
-<td>adapter, agent</td>
-<td>Take the text to show now. <code>point</code> is <code>working</code>, <code>turn_end</code>, <code>idle</code> or <code>inbox</code></td>
+<td>adapter, participant</td>
+<td>Take what is to be shown now. <code>point</code> is <code>working</code>, <code>turn_end</code>, <code>idle</code> or <code>inbox</code></td>
 </tr>
 <tr>
 <td><code>delivery.confirm</code></td>
-<td>adapter, agent</td>
-<td>The host took it. Without this it is offered again</td>
+<td>adapter, participant</td>
+<td>These were shown. Without this they are offered again</td>
 </tr>
 <tr>
-<td><code>agents.list</code>, <code>requests.list</code></td>
-<td>agent, person</td>
-<td>An agent sees its own project and its own requests. The person also gets <code>pid</code>, the <a href="security.html#who-is-calling">launcher</a> of each agent, to find its terminal</td>
+<td><code>delivery.release</code></td>
+<td>adapter, participant</td>
+<td>These were not shown, and may be offered again</td>
+</tr>
+<tr>
+<td><code>participants.list</code>, <code>requests.list</code></td>
+<td>participant, person</td>
+<td>A participant sees its own project and its own requests. The person also gets <code>pid</code>, the <a href="security.html#who-is-calling">launcher</a> of each one, to find its terminal</td>
 </tr>
 <tr>
 <td><code>messages.list</code></td>
 <td>person, also without a terminal</td>
-<td>What agents said to each other: <a href="broker.html#reading-conversations">how it is read</a></td>
+<td>What participants said to each other: <a href="broker.html#reading-conversations">how it is read</a></td>
+</tr>
+<tr>
+<td><code>request.checked</code></td>
+<td>participant</td>
+<td>Say what was found after an interruption</td>
 </tr>
 <tr>
 <td><code>request.retry</code>, <code>request.close</code></td>
 <td>person</td>
-<td>Decide an escalated or uncertain request</td>
+<td>Give a request back that is with the person, or close one</td>
 </tr>
 </tbody></table>
-<p>&quot;Adapter&quot; and &quot;agent&quot; are both programs running below a <a href="security.html#who-is-calling">launcher</a>; the broker does not tell them apart. HTTP and WebSocket bindings are <em>later</em>; a loopback port can be reached by any web page, so they will need their own authentication.</p>
+<p>&quot;Adapter&quot; and &quot;participant&quot; are both programs running below a <a href="security.html#who-is-calling">launcher</a>; the broker does not tell them apart. HTTP and WebSocket bindings are <em>later</em>; a loopback port can be reached by any web page, so they will need their own authentication.</p>
+<h2 id="what-the-calls-take-and-answer">What the calls take and answer</h2>
+<p>Labels such as S2 are rules of <a href="broker.html">Broker behavior</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Takes</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>message.send</code></td>
+<td>The sender&#39;s fields of a <a href="#message">message</a></td>
+<td><code>id</code>, <code>repeat</code>, <code>note</code></td>
+</tr>
+<tr>
+<td>– of an <code>accept</code></td>
+<td></td>
+<td>Also <code>state</code>; <code>attempt</code>, the present one; <code>left_ms</code>: <strong><code>0</code> means: do not begin, with or without a start limit.</strong> Otherwise the milliseconds in which the receiver may begin, or <code>null</code> if there is no start limit; and <code>why</code>: <code>over</code>, <code>taken</code> or <code>too_late</code> with <code>0</code>, else <code>null</code> (S2)</td>
+</tr>
+<tr>
+<td>– of a repeated <code>ask</code> or <code>task</code></td>
+<td></td>
+<td>Also <code>state</code>, <code>created_at</code> and the three limits of the first (P4)</td>
+</tr>
+<tr>
+<td><code>delivery.take</code></td>
+<td><code>point</code></td>
+<td><code>{&quot;items&quot;: […]}</code>, or <code>null</code> if there is nothing. Each item has its own <code>text</code>, <code>receipt</code> and <code>left_ms</code>, the time in which the adapter may begin to show it, or <code>null</code> (D3), and with the <a href="#what-an-item-is">fields below</a>, which say what it is. A reminder, and a request that comes along with an answer, are items of their own. Their <code>receipt</code> is <code>null</code>, and is left out of the two calls below</td>
+</tr>
+<tr>
+<td><code>delivery.confirm</code></td>
+<td><code>{&quot;receipt&quot;: […]}</code>: the receipts of the items that were shown whole. Each is judged by itself</td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>delivery.release</code></td>
+<td><code>{&quot;receipt&quot;: […]}</code>: the receipts of the items that were not shown at all (D2)</td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>request.retry</code>, <code>request.close</code></td>
+<td><code>id</code>, <code>attempt</code>, and <code>findings</code>: how many findings of this attempt had been reported when the person was shown them (A2)</td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>request.checked</code></td>
+<td><code>{&quot;id&quot;, &quot;attempt&quot;, &quot;key&quot;, &quot;found&quot;, &quot;note&quot;}</code>: what the receiver found after an interruption (C4). <code>found</code> is <code>not_done</code> or <code>unclear</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>requests.list</code></td>
+<td><code>all</code>: closed ones too</td>
+<td><a href="#what-a-list-says">Below</a></td>
+</tr>
+</tbody></table>
+<h3 id="what-a-list-says">What a list says</h3>
+<p>Each request in <code>requests.list</code> has <code>id</code>, <code>thread</code>, <code>kind</code>, <code>from</code>, <code>to</code>, <code>parts</code>, <code>state</code> and <code>history</code>, and:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>attempt</code></td>
+<td>The present one</td>
+</tr>
+<tr>
+<td><code>why</code></td>
+<td>The cause of the last change: <code>undelivered</code>, <code>not_accepted</code>, <code>unresolved</code>, <code>time_unknown</code>, or <code>null</code>. An entry of the history has it too, if there is a cause</td>
+</tr>
+<tr>
+<td><code>late</code></td>
+<td><code>&quot;late&quot;</code>, <code>&quot;unknown&quot;</code> or <code>null</code> (P5)</td>
+</tr>
+<tr>
+<td><code>sent_at</code>, <code>asked_at</code>, <code>age_s</code>, <code>attempt_age_s</code></td>
+<td>When it was sent and last asked, and the seconds that have surely passed since, whatever was done to the clock</td>
+</tr>
+<tr>
+<td><code>time_unknown</code></td>
+<td><code>true</code> if the request is at least so old (G1)</td>
+</tr>
+<tr>
+<td><code>shown</code></td>
+<td><code>false</code> if the receiver may not see the text yet, and then <code>parts</code> is empty (D4)</td>
+</tr>
+<tr>
+<td><code>waits_for</code></td>
+<td>The open question that a paused request waits for</td>
+</tr>
+<tr>
+<td><code>interrupted</code></td>
+<td><code>true</code> if the present attempt was (I1)</td>
+</tr>
+<tr>
+<td><code>checked</code></td>
+<td>What was said last in this attempt, <code>not_done</code> or <code>unclear</code>, else <code>asked</code> if the check was confirmed, else <code>null</code></td>
+</tr>
+<tr>
+<td><code>findings</code></td>
+<td><code>[{&quot;attempt&quot;, &quot;found&quot;, &quot;note&quot;, &quot;at&quot;}, …]</code>, of all attempts, oldest first (C4)</td>
+</tr>
+<tr>
+<td><code>findings_total</code></td>
+<td>How many were reported in the present attempt, also those that are not kept any more</td>
+</tr>
+</tbody></table>
+<p><strong><code>checked</code>, <code>findings</code> and <code>findings_total</code> are there for the person and the receiver only</strong>, and left out for the sender (C5).</p>
+<p><strong>Where a command is shown for copying</strong>, it has the <code>id</code>, and from the second attempt on also the attempt that was shown. If findings of this attempt were reported, also <code>findings_total</code> as it was shown. A command that was copied earlier keeps its number, and is then refused (A2).</p>
+<h3 id="what-an-item-is">What an item is</h3>
+<p>A program must not have to read the text to find out whether it is given work. So each item of <code>delivery.take</code> has these fields. The text says the same in words.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>type</code></td>
+<td><code>request</code>: an <code>ask</code> or <code>task</code>, handed over. <code>reminder</code>: a request that is owed, once more, also one that comes along with an answer; that one has no receipt, uses no reminder and is not marked as interrupted, also if it is the first time after an interruption. <code>check</code>: look, and do <strong>not</strong> begin (C2), also when reminded of it. <code>notice</code>: another notice of the broker. <code>message</code>: everything else that a participant sent</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>Of the message. For a <code>reminder</code>, of the request</td>
+</tr>
+<tr>
+<td><code>kind</code>, <code>from</code></td>
+<td>Of that message. For <code>check</code> and <code>notice</code>: <code>inform</code> and <code>broker</code></td>
+</tr>
+<tr>
+<td><code>about</code></td>
+<td>The message that a <code>check</code> or <code>notice</code> is about: a request, or an answer, a <code>cancel</code> or an <code>inform</code> that could not be delivered. Else the <code>reply_to</code> of the message, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>attempt</code></td>
+<td>For <code>request</code> and <code>reminder</code>: the present attempt of this request, the one to name in an answer. For <code>check</code> and <code>notice</code>: the attempt that it names (A5), or <code>null</code> if <code>about</code> is no request. Else <code>null</code></td>
+</tr>
+<tr>
+<td><code>about_attempt</code></td>
+<td>For an answer, and for an <code>ask</code> or <code>task</code> with <code>reply_to</code>: the attempt that the message names (A2, A4), 1 if it names none. Else <code>null</code></td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>For a <code>notice</code> and a <code>check</code>: the state that the request in <code>about</code> has at the handing over, so that an adapter can see that it is over or given back (D3). <code>null</code> if <code>about</code> is no request. Else <code>null</code></td>
+</tr>
+<tr>
+<td><code>open_tasks</code></td>
+<td>A list of the <code>id</code>s of these tasks, in the order of the messages (A6). Left out if there is none</td>
+</tr>
+</tbody></table>
+<p><strong>Only <code>request</code> and <code>reminder</code> can be work, and a <code>check</code> never is.</strong> Whether work may begin still depends on S1.</p>
+<p>One take, with a task that has to be shown within 40 seconds and a note without a limit:</p>
+<pre><code class="language-json">{&quot;items&quot;: [
+  {&quot;text&quot;: &quot;&lt;peer_message id=\&quot;msg_01JFM3Q8Z4\&quot; …&quot;, &quot;receipt&quot;: [412, 1], &quot;left_ms&quot;: 40000,
+   &quot;type&quot;: &quot;request&quot;, &quot;id&quot;: &quot;msg_01JFM3Q8Z4&quot;, &quot;kind&quot;: &quot;task&quot;, &quot;from&quot;: &quot;release&quot;, &quot;about&quot;: null, &quot;attempt&quot;: 1, &quot;about_attempt&quot;: null},
+  {&quot;text&quot;: &quot;&lt;peer_message id=\&quot;msg_01JFM3Q900\&quot; …&quot;, &quot;receipt&quot;: [413, 1], &quot;left_ms&quot;: null,
+   &quot;type&quot;: &quot;message&quot;, &quot;id&quot;: &quot;msg_01JFM3Q900&quot;, &quot;kind&quot;: &quot;inform&quot;, &quot;from&quot;: &quot;release&quot;, &quot;about&quot;: null, &quot;attempt&quot;: null, &quot;about_attempt&quot;: null}]}
+</code></pre>
+<p>A receipt names a delivery and the number of its claim; an adapter gives it back as it is. If the first was shown and the second was not, the adapter sends <code>delivery.confirm</code> with <code>{&quot;receipt&quot;: [[412, 1]]}</code> and <code>delivery.release</code> with <code>{&quot;receipt&quot;: [[413, 1]]}</code>. Both answer <code>null</code>, also if a receipt no longer counts: that is no error, and changes nothing. An adapter that needs to know sends the answer of the receiver; if no delivery counts as confirmed, it is refused with <code>denied</code> (D5).</p>
+<p><strong>Milliseconds.</strong> <code>left_ms</code> is what is left when the broker answers, never more. The broker may keep whole seconds: then a limit ends up to one second early, and <code>left_ms</code> takes off what has passed of the present second. Whoever uses it counts from before its own question, so that a slow answer never adds time.</p>
+<p><strong>A permission can be overtaken.</strong> A question that the program puts to its user, or a sleeping computer, can come between the permission and the command. An adapter SHOULD give the receiver a check that stands in front of the command which does the work, and lets it run only while there is time. This belongs to the adapter and not to the protocol, and it covers only work that begins with a command.</p>
 <h2 id="errors">Errors</h2>
 <table>
 <thead>
@@ -379,7 +572,7 @@
 <tr>
 <td>-32001</td>
 <td><code>unknown_recipient</code></td>
-<td>No such agent in this project; lists the known ones</td>
+<td>No such participant in this project; lists the known ones</td>
 </tr>
 <tr>
 <td>-32002</td>
@@ -404,12 +597,12 @@
 <tr>
 <td>-32006</td>
 <td><code>conflict</code></td>
-<td>Same <code>id</code>, different content</td>
+<td>Same <code>id</code> or <code>key</code>, different content; or a decision made before the last finding</td>
 </tr>
 <tr>
 <td>-32007</td>
 <td><code>not_open</code></td>
-<td>The request is not in a state that allows this</td>
+<td>The request is not in a state, or in an attempt, that allows this</td>
 </tr>
 <tr>
 <td>-32008</td>
@@ -423,8 +616,9 @@
 </tr>
 </tbody></table>
 <p>Which cause gives which error: <a href="broker.html#which-error">Broker behavior</a>. <code>unsupported_part</code> is <em>later</em>: no receiver declares what it can take yet.</p>
-<p>Error text is read by a model, so it MUST say what to do next.</p>
+<p>Error text can be read by a model, so it MUST say what to do next. A refused <code>accept</code> MUST say not to begin.</p>
 <h2 id="text-the-model-sees">Text the model sees</h2>
+<p>For participants that are AI agents. Other programs read the <a href="#what-an-item-is">fields</a>.</p>
 <pre><code>&lt;peer_message id=&quot;msg_01JFM3Q8Z4&quot; from=&quot;agent-1&quot; kind=&quot;ask&quot;&gt;
 Does the parser accept empty input?
 file: src/parser.rs, lines 40-60
@@ -434,6 +628,32 @@ It is a question. An answer is owed: use the em tool `answer` with id msg_01JFM3
 `answer` ends the request. If you need something first, from agent-1 or from another agent, use `ask` with about msg_01JFM3Q8Z4; you will get this request back together with what you asked for.
 </code></pre>
 <p>The content MUST be escaped so that it cannot close the wrapper early. How to answer is repeated in every request, so the agent never has to recall it.</p>
+<p>The wrapper says more where it applies:</p>
+<table>
+<thead>
+<tr>
+<th>In the wrapper</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>repeat=&quot;true&quot;</code></td>
+<td>Handed over before</td>
+</tr>
+<tr>
+<td><code>attempt=&quot;2&quot;</code></td>
+<td>A request from its second attempt on, and a notice about it. A notice for the receiver also names the attempt in words</td>
+</tr>
+<tr>
+<td><code>late=&quot;true&quot;</code>, <code>late=&quot;unknown&quot;</code></td>
+<td>The outcome of a request that came after its outcome limit, or nobody knows (P5)</td>
+</tr>
+<tr>
+<td><code>interrupted=&quot;true&quot;</code></td>
+<td>An outcome that was reported after an interruption (C9)</td>
+</tr>
+</tbody></table>
+<p>A notice says its cause in words. What else the text has to say: <a href="implement.html#when-the-participant-is-an-ai-agent">M1</a>.</p>
 <h2 id="deliberately-left-out">Deliberately left out</h2>
 <table>
 <thead>
@@ -462,6 +682,16 @@ It is a question. An answer is owed: use the em tool `answer` with id msg_01JFM3
 <td>Content negotiation</td>
 <td>HTTP</td>
 <td>Four part types and one declared capability list are enough</td>
+</tr>
+<tr>
+<td>Limits on answers and <code>cancel</code></td>
+<td>–</td>
+<td>What would happen to a request if its answer expires? Nobody has needed it yet</td>
+</tr>
+<tr>
+<td>Several brokers, deleting, participants on other computers</td>
+<td>–</td>
+<td>The rules for time and for sending again know only one broker, which forgets nothing, on one clock</td>
 </tr>
 </tbody></table>
 <h2 id="evolution">Evolution</h2>

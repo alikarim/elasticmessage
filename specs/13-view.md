@@ -1,33 +1,37 @@
 # 13. The view
 
-What a person sees of their agents. **It answers one question first: does anything need me?** Any client app can show it.
+What a person sees of the participants that work for them. **It answers one question first: does anything need me?** Any client app can show it.
 
 ## What it shows
 
 | Place | Shows | Source |
 |---|---|---|
 | **Needs You**, first in the side bar | Requests that are `uncertain` or `escalated`, and why each stopped | `requests.list` |
-| Agents | Name, host, state, how much each owes; the project only if it is another one. `blocked` stands first: its terminal waits for the person. An agent whose request needs a decision has a mark beside its state | `agents.list`, `requests.list` |
+| Participants | Name, host, state, how much each owes; the project only if it is another one. `blocked` stands first: its terminal waits for the person. One whose request needs a decision has a mark beside its state | `participants.list`, `requests.list` |
 | Open Requests | Who owes whom what, since when, and whom it waits for | `requests.list` |
 | Conversations | Every thread, the latest first | `messages.list` |
 | A conversation, below the terminals | All messages of a thread, notes and notices included | `messages.list` |
 | Needs You, below the terminals | One card for each decision | `requests.list` |
 | Status bar | How many run, how many requests need the person | The same |
 
-**A request belongs to one place at a time.** `open` and `accepted`: the agent owes it. `uncertain` and `escalated`: it needs the person, and no agent owes it. Every other state: neither. All counts use this one rule. What an agent does (its state) and what it owes are shown apart.
+**A request belongs to one place at a time.** `open` and `accepted`: it is live. `uncertain` and `escalated`: it needs the person, and nobody else owes it. Every other state: neither. **Two numbers are shown for what is live:** all of it, and what was confirmed to its receiver and is still owed ([D7](12-broker.md#delivery)). What a participant does (its state) and what it owes are shown apart.
 
-**Nothing covers the agents.** Conversations and decisions open below the terminals, which stay visible. An empty section is closed and opens with its first entry. Every colour has an icon and a word beside it.
+**Nothing covers the participants.** Conversations and decisions open below the terminals, which stay visible. An empty section is closed and opens with its first entry. Every colour has an icon and a word beside it.
 
-A card begins with what the decision depends on: what stopped, the request in its own words, who asked whom, and why it stopped. Then the choices, each with a button that copies its command. Ids, exact times and the history of states are under Technical Details.
+A card begins with what the decision depends on: what stopped, the request in its own words, who asked whom, why it stopped, how old it is, and which attempt this was. After a restart of unknown length it says "at least so old". **If the receiver has looked, its findings stand here**, as what the receiver *says*, not as what is so ([C9](12-broker.md#check-first)). Then the choices, each with a button that copies its command. Ids, exact times and the history of states are under Technical Details.
 
-> **Retry task.** The agent checks what is already done and continues. `em retry msg_…`
-> **Close task.** It is not attempted again, and both agents are told. `em close msg_…`
+> **Give the task back.** It is asked for again, as the next attempt; the receiver checks first what is already done. `em retry msg_… 2 1`
+> **Close the task.** It is not attempted again, and both are told. `em close msg_… 2 1`
+
+The two numbers are the attempt and how many findings were shown, left out as long as they are 1 and 0. If something new was reported since, the command is refused and shows it ([A2](12-broker.md#attempts)).
+
+A request that the receiver has not been shown yet is marked so, and one of which it is not known whether it came in time ([P5](12-broker.md#when-a-limit-passes)).
 
 ## How it connects
 
 Over the broker's socket, with one connection that stays open; the broker does not leave while it is. It asks once a second while a window shows it, and not at all otherwise. It keeps the last `seq`, so it misses nothing after a pause. If no broker runs, it starts the one it brings along.
 
-It uses only `agents.list`, `requests.list` and `messages.list`. It does not read the store's file and decides nothing itself: every rule stays in the broker.
+It uses only `participants.list`, `requests.list` and `messages.list`. It does not read the store's file and decides nothing itself: every rule stays in the broker.
 
 ## What can go wrong
 
@@ -47,7 +51,7 @@ Today "the person" means "has a terminal" ([04](04-security.md#who-is-calling)).
 
 One form asks for the host, a name, and who may give this agent tasks; nobody is chosen beforehand. It suggests a free name and turns what the person types into a valid one: "Code Reviewer" becomes `code-reviewer`, and is shown as Code Reviewer.
 
-The view may start `em run` in a terminal of its own, where the person sees and uses the agent as in any other terminal. It types nothing into it. It uses `--resume-or-new`, so that the same command starts an agent and later continues it, and finds an agent's terminal by the `pid` in `agents.list`. Before a program ends that agents run in, it asks if one of them is `working` or `blocked`.
+The view may start `em run` in a terminal of its own, where the person sees and uses the agent as in any other terminal. It types nothing into it. It uses `--resume-or-new`, so that the same command starts an agent and later continues it, and finds an agent's terminal by the `pid` in `participants.list`. Before a program ends that agents run in, it asks if one of them is `working` or `blocked`.
 
 ## How we will know that it helps
 

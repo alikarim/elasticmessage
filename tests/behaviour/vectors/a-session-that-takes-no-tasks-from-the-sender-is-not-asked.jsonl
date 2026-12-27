@@ -1,0 +1,14 @@
+{"about": "A session that takes no tasks from the sender is not asked, and the next one is", "rules": ["EM-CHK-003"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "tick", "gone": ["r"]}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "open", "session": "n", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "n"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "state", "session": "n", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "pending", "session": "n"}, "answer": {"ok": false}}
+{"ask": {"at": 3, "op": "take", "session": "n", "point": "inbox", "claim": "2"}, "answer": {"ok": []}}
+{"ask": {"at": 4, "op": "tick", "gone": ["n"]}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "open", "session": "m", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "m"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "take", "session": "m", "point": "working", "claim": "3"}, "answer": {"ok": [{"cause": null, "left": null, "notice": "msg_0000000001", "says": "check", "state": "uncertain"}]}}
