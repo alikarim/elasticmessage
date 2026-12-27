@@ -138,12 +138,11 @@ fn hook(c: &Client, event: &str) -> i32 {
             Ok(Some(h)) => h.drop(),
             Ok(None) => {}
         }
-        let Ok(r) = quick("delivery.take", json!({"point": point})) else { return false };
-        let Some(t) = r["text"].as_str() else { return false };
+        let Ok(Some(taken)) = c.take(point, limit) else { return false }; let t = &taken.text();
         if t.encode_utf16().count() >= HOOK {
-            return c.hold(t, &r["receipt"], point != "working", limit).is_ok() && say(wrap(TOO_LONG));
+            return c.hold(&taken, point != "working", limit).is_ok() && say(wrap(TOO_LONG));
         }
-        if say(wrap(t)) { let _ = quick("delivery.confirm", json!({"receipt": r["receipt"]})); return true; }
+        if say(wrap(t)) { let _ = c.confirm(&taken.receipt(), limit); return true; }
         false
     };
     // The waiter did its work, so the next one may be asked for at once.

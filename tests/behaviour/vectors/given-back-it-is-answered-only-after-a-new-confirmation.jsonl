@@ -1,0 +1,11 @@
+{"about": "Given back, a task can be answered only after a new confirmation", "rules": ["EM-DLV-034"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": 300, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "B", "point": "working", "claim": "k1"}, "answer": {"ok": [{"left": 299, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 20, "op": "take", "session": "B", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"interrupted": false, "left": 280, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 20, "op": "take", "session": "B", "point": "idle", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "left": 280, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 20, "op": "take", "session": "B", "point": "idle", "claim": "k4"}, "answer": {"ok": []}}
+{"ask": {"at": 30, "op": "retry", "id": "msg_0000000001", "attempt": 1}, "answer": {"ok": null}}
+{"ask": {"at": 31, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "failed", "to": [], "parts": [{"type": "text", "text": "here it is"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null, "attempt": 2}, "answer": {"error": "denied"}}

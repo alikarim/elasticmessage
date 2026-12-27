@@ -1,0 +1,10 @@
+{"about": "A question that is with the person is not interrupted by another conversation, and can be declined", "rules": ["EM-CHK-001"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "which one?"}], "reply_to": null, "timing": null, "expires_in_s": 34, "deliver_within_s": null, "start_within_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 5, "op": "take", "session": "B", "point": "working", "claim": "k1"}, "answer": {"ok": [{"left": 29, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 6, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 8, "op": "restart", "computer": true}, "answer": {"ok": null}}
+{"ask": {"at": 16, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c3"}, "answer": {"ok": null}}
+{"ask": {"at": 18, "op": "conversation", "session": "B2", "conversation": "c4"}, "answer": {"ok": null}}
+{"ask": {"at": 21, "op": "send", "session": "B2", "id": "msg_0000000002", "kind": "decline", "to": [], "parts": [{"type": "data", "data": {"reason": "needs_person"}}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}

@@ -12,8 +12,8 @@ HERE = pathlib.Path(__file__).parent; ROOT = HERE.parent.parent; WORK = ROOT / "
 BROKER = ROOT / "tests/behaviour/second/broker.mjs"; READER = ROOT / "tests/messages/reader.mjs"
 KINDS = ["positive", "negative", "boundary", "recovery"]
 # Which parts of the pages set rules. None: the whole page.
-PAGES = {"02": ["Message", "Parts", "Hash", "Kinds", "Refusals", "Methods", "Errors", "Text the model sees", "Evolution"], "03": ["Consent comes first", "The one rule against forgetting", "Interruption", "Limits"],
-         "04": ["Who is calling", "Rules", "Data"], "11": ["Delivery", "Requests", "Reminders and waiting", "Interruption"], "12": None, "15": ["Today: `em/0.x`", "From `em/1.0`"]}
+PAGES = {"02": ["Message", "Parts", "Hash", "Kinds", "Refusals", "Methods", "What the calls take and answer", "What a list says", "What an item is", "Errors", "Text the model sees", "Evolution"], "03": ["Consent comes first", "The one rule against forgetting", "Interruption", "Limits", "Limits that the sender sets"],
+         "04": ["Who is calling", "Rules", "Data"], "11": ["Delivery", "Requests", "Reminders and waiting", "Interruption"], "12": None, "14": ["When the participant is an AI agent"], "15": ["Today: `em/0.x`", "From `em/1.0`"]}
 FILES = {p: next((ROOT / "specs").glob(p + "-*.md")) for p in PAGES}
 
 def load():
@@ -29,7 +29,7 @@ def rules_in_pages():
             if l.startswith("#"):
                 head = l.lstrip("# "); top = head if l.startswith("## ") else "" if l.startswith("### When") else top if l.startswith("### ") else ""; continue
             if parts is not None and top not in parts or not top and parts is not None: continue
-            if re.match(r"\|[-| ]+\|$", l) or l.startswith("|") and n + 1 < len(L) and re.match(r"\|[-| ]+\|$", L[n + 1]): continue
+            if re.match(r" *\|[-| ]+\|$", l) or l.lstrip().startswith("|") and n + 1 < len(L) and re.match(r" *\|[-| ]+\|$", L[n + 1]): continue
             yield page, n + 1, head, l
 def where(says):
     page, quote = says.split(": ", 1); head = ""; hits = []

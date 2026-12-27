@@ -13,10 +13,10 @@
 {"ask": {"at": 2, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open", "msg_0000000002": "open", "msg_0000000003": "open"}}}
 {"ask": {"at": 3, "op": "open", "session": "B2", "agent": "b", "project": "/p", "tasks_from": ["c"], "conversation": "c-b"}, "answer": {"ok": null}}
 {"ask": {"at": 3, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated", "msg_0000000002": "open", "msg_0000000003": "open"}}}
-{"ask": {"at": 3, "op": "take", "session": "A", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"notice": "msg_0000000001"}]}}
+{"ask": {"at": 3, "op": "take", "session": "A", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"left": null, "notice": "msg_0000000001", "state": "escalated"}]}}
 {"ask": {"at": 3, "op": "take", "session": "C", "point": "idle", "claim": "k0"}, "answer": {"ok": []}}
 {"ask": {"at": 3, "op": "state", "session": "B2", "state": "idle"}, "answer": {"ok": null}}
-{"ask": {"at": 4, "op": "take", "session": "B2", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"message": "msg_0000000002", "repeat": false}, {"message": "msg_0000000003", "repeat": false}, {"message": "msg_0000000004", "repeat": false}]}}
+{"ask": {"at": 4, "op": "take", "session": "B2", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"left": null, "message": "msg_0000000002", "repeat": false}, {"left": 1797, "message": "msg_0000000003", "repeat": false}, {"left": null, "message": "msg_0000000004", "repeat": false}]}}
 {"ask": {"at": 4, "op": "confirm", "session": "B2", "claim": "k2"}, "answer": {"ok": null}}
 {"ask": {"at": 5, "op": "retry", "id": "msg_0000000001"}, "answer": {"error": "denied"}}
 {"ask": {"at": 5, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated", "msg_0000000002": "open", "msg_0000000003": "open"}}}
@@ -31,13 +31,13 @@
 {"ask": {"at": 8, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated", "msg_0000000002": "answered", "msg_0000000003": "answered"}}}
 {"ask": {"at": 8, "op": "state", "session": "B3", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 8, "op": "pending", "session": "B3"}, "answer": {"ok": false}}
-{"ask": {"at": 8, "op": "retry", "id": "msg_0000000001"}, "answer": {"error": "denied"}}
+{"ask": {"at": 8, "op": "retry", "id": "msg_0000000001", "attempt": 2}, "answer": {"error": "denied"}}
 {"ask": {"at": 9, "op": "tick", "gone": ["B3"]}, "answer": {"ok": null}}
 {"ask": {"at": 9, "op": "open", "session": "B4", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c-b"}, "answer": {"ok": null}}
 {"ask": {"at": 9, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "escalated", "msg_0000000002": "answered", "msg_0000000003": "answered"}}}
 {"ask": {"at": 9, "op": "state", "session": "B4", "state": "idle"}, "answer": {"ok": null}}
-{"ask": {"at": 9, "op": "retry", "id": "msg_0000000001"}, "answer": {"ok": null}}
-{"ask": {"at": 10, "op": "take", "session": "B4", "point": "idle", "claim": "k4"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false, "check_first": true}]}}
+{"ask": {"at": 9, "op": "retry", "id": "msg_0000000001", "attempt": 2}, "answer": {"ok": null}}
+{"ask": {"at": 10, "op": "take", "session": "B4", "point": "idle", "claim": "k4"}, "answer": {"ok": [{"attempt": 3, "check_first": true, "left": null, "message": "msg_0000000001", "repeat": false}]}}
 {"ask": {"at": 10, "op": "confirm", "session": "B4", "claim": "k4"}, "answer": {"ok": null}}
-{"ask": {"at": 10, "op": "send", "session": "B4", "id": "msg_0000000007", "kind": "done", "to": [], "parts": [{"type": "text", "text": "text 7"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000007", "repeat": false}}}
+{"ask": {"at": 10, "op": "send", "session": "B4", "id": "msg_0000000007", "kind": "done", "to": [], "parts": [{"type": "text", "text": "text 7"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null, "attempt": 3}, "answer": {"ok": {"id": "msg_0000000007", "repeat": false}}}
 {"ask": {"at": 10, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "answered", "msg_0000000002": "answered", "msg_0000000003": "answered"}}}

@@ -1,5 +1,5 @@
 //! Claude Code: hooks and tools passed for this launch only. No configuration file is written.
-use em_client::{Client, adapter::{Adapter, Launch, Start}};
+use em_client::{Client, adapter::{Adapter, Launch, Start}, taken::{IN_TIME, word}};
 use serde_json::{Value, json};
 use std::{io::{Read, Write}, process::Command, time::Duration};
 
@@ -18,8 +18,6 @@ impl Adapter for Claude {
     fn start(&self, _: &Client, l: &Launch) -> anyhow::Result<Start> { Ok(Start { command: command(l)?, beside: None }) }
     fn hook(&self, c: &Client, event: &str) -> i32 { hook(c, event) }
 }
-/// For a shell. Paths with quotes are refused before they come here.
-fn word(w: &str) -> String { if w.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') { w.into() } else { format!("'{w}'") } }
 
 fn command(l: &Launch) -> anyhow::Result<Command> {
     let (args, resume, notice) = (l.args, l.resume, l.notice); let Some(reference) = l.reference else { anyhow::bail!("Claude Code needs the id of its conversation") };
@@ -28,11 +26,12 @@ fn command(l: &Launch) -> anyhow::Result<Command> {
     let hook = |event: &str, more: Value| { let mut k = json!({"type": "command", "command": format!("{ours} {event}")}); k.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); json!({"hooks": [k]}) };
     let quick = || json!({"timeout": 10});
     let waiter = || hook("wait", json!({"asyncRewake": true, "timeout": 86400}));
-    let settings = json!({"permissions": {"allow": ["mcp__em"]}, "hooks": {
+    let settings = json!({"permissions": {"allow": ["mcp__em", format!("Bash({} {IN_TIME}:*)", word(tools))]}, "hooks": {
         "SessionStart": [hook("start", quick()), waiter()], "UserPromptSubmit": [hook("prompt", quick())],
         "PermissionRequest": [hook("permission", quick())], "PostToolUse": [hook("tool", quick())], "Stop": [hook("stop", quick()), waiter()] }});
     let mut k = Command::new("claude");
-    k.args([if resume { "--resume" } else { "--session-id" }, reference, "--settings", &settings.to_string(), "--mcp-config", &json!({"mcpServers": {"em": {"command": tools, "args": with}}}).to_string(), "--append-system-prompt", notice]).args(args);
+    // Otherwise the host shows only the names of our tools, and an agent spends turns on searching for them. This holds for this session only.
+    k.args([if resume { "--resume" } else { "--session-id" }, reference, "--settings", &settings.to_string(), "--mcp-config", &json!({"mcpServers": {"em": {"command": tools, "args": with, "alwaysLoad": true}}}).to_string(), "--append-system-prompt", notice]).args(args);
     Ok(k)
 }
 
@@ -53,11 +52,10 @@ fn hook(c: &Client, event: &str) -> i32 {
             Ok(Some(h)) => h.drop(),
             Ok(None) => {}
         }
-        let Ok(r) = quick("delivery.take", json!({"point": point})) else { return };
-        let Some(t) = r["text"].as_str() else { return };
+        let Ok(Some(taken)) = c.take(point, limit) else { return }; let t = &taken.text();
         // Unconfirmed until the agent has read it. If it cannot be kept, it is given again when the claim runs out.
-        if t.encode_utf16().count() >= HOOK { if c.hold(t, &r["receipt"], point != "working", limit).is_ok() { say(wrap(TOO_LONG)); } return }
-        if say(wrap(t)) { let _ = quick("delivery.confirm", json!({"receipt": r["receipt"]})); }
+        if t.encode_utf16().count() >= HOOK { if c.hold(&taken, point != "working", limit).is_ok() { say(wrap(TOO_LONG)); } return }
+        if say(wrap(t)) { let _ = c.confirm(&taken.receipt(), limit); }
     };
     match event {
         "start" => {

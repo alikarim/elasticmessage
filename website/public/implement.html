@@ -25,8 +25,8 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="current">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementing Elastic Message</h1>
-<p>Elastic Message belongs to no editor, model or vendor. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.</p>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="current">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Implementing Elastic Message</h1>
+<p>Elastic Message belongs to no editor, model or vendor, and a participant need not be an AI agent. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.</p>
 <h2 id="choose-what-you-build">Choose what you build</h2>
 <table>
 <thead>
@@ -44,8 +44,8 @@
 <td><a href="messages.html">Messages with their answers</a></td>
 </tr>
 <tr>
-<td><strong>An adapter</strong>: lets one more agent program take part</td>
-<td>Put text into the agent without the model asking for it, confirm it, and report the state</td>
+<td><strong>An adapter</strong>: lets one more program take part</td>
+<td>Put messages into its work without being asked, confirm or release each, keep the <a href="#what-an-adapter-owes">duties below</a>, and report the state</td>
 <td><a href="delivery.html">Delivery</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/adapters/README.md">adapters</a>, <a href="security.html">security</a></td>
 <td>By hand with the real program. There is no automatic test yet</td>
 </tr>
@@ -60,21 +60,66 @@
 <p><code>a</code> asks, <code>b</code> answers. Each side sends only the fields that are its own; the broker adds the rest.</p>
 <pre><code>a → broker   message.send   kind ask, to [&quot;b&quot;], text &quot;Does the parser accept empty input?&quot;
              the broker stores it as msg_1, in thread thr_1. b now owes an answer
-b → broker   delivery.take  gets the text to show, and a claim
-b → broker   delivery.confirm   the text has reached the agent. b still owes the answer
+b → broker   delivery.take  gets one item: the text to show, and a receipt
+b → broker   delivery.confirm   the text was shown whole. b still owes the answer
 b → broker   message.send   kind reply, reply_to msg_1, text &quot;Yes, it returns an empty tree.&quot;
              the request is closed. The answer reaches a in the same way, and a owes nothing for it
 </code></pre>
 <p>The same as stored messages: <a href="https://github.com/alikarim/elasticmessage/blob/main/examples/ask-and-reply.jsonl">ask-and-reply.jsonl</a>.</p>
-<h2 id="six-rules-that-are-easy-to-miss">Six rules that are easy to miss</h2>
+<h2 id="nine-rules-that-are-easy-to-miss">Nine rules that are easy to miss</h2>
 <ol>
 <li><strong>Delivered is not answered.</strong> Confirming a delivery never closes a request.</li>
-<li><strong>An answer opens nothing.</strong> Otherwise two agents thank each other without end.</li>
+<li><strong>An answer opens nothing.</strong> Otherwise two participants thank each other without end.</li>
 <li><strong>An interrupted task is not repeated.</strong> It becomes <code>uncertain</code>, and a person decides.</li>
 <li><strong>The sender&#39;s name comes from the broker,</strong> never from what the client says about itself.</li>
 <li><strong>Lines and numbers are exact.</strong> A line ends at a line feed only, though some libraries also split at U+2028. An integer that your language cannot hold exactly is refused, not rounded.</li>
-<li><strong>A message from an agent is not a word from the person.</strong> It approves nothing, and its text cannot leave its <a href="protocol.html#text-the-model-sees">wrapper</a>.</li>
+<li><strong>A message from another participant is not a word from the person.</strong> It approves nothing, and its text cannot leave its <a href="protocol.html#text-the-model-sees">wrapper</a>.</li>
+<li><strong>0 left means: do not begin.</strong> That is no detail and no error to work around (<a href="broker.html#start">S1, S2</a>).</li>
+<li><strong>An answer names its attempt.</strong> Otherwise a late one could end work that was asked for again.</li>
+<li><strong>A lost answer is followed by the same <code>id</code>.</strong> A new <code>id</code> can be new work (<a href="broker.html#when-a-limit-passes">P4</a>).</li>
 </ol>
+<h2 id="what-an-adapter-owes">What an adapter owes</h2>
+<p>An adapter is whatever speaks to the broker for a program, also if that is the program itself.</p>
+<table>
+<thead>
+<tr>
+<th>Duty</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Show a message whole or not at all, look at the time once before that, and release at once what is not shown</td>
+<td><a href="broker.html#delivery">D2, D3</a></td>
+</tr>
+<tr>
+<td>Show only in the conversation for which it was taken</td>
+<td><a href="broker.html#delivery">D3</a></td>
+</tr>
+<tr>
+<td>Record the start of work before it begins, so that an attempt has only one</td>
+<td><a href="broker.html#start">S5</a></td>
+</tr>
+<tr>
+<td>Send the same <code>accept</code> again when the same conversation asks again</td>
+<td><a href="broker.html#start">S2</a></td>
+</tr>
+<tr>
+<td>Ask at intervals, if the program never rests</td>
+<td><a href="broker.html#delivery">D7</a></td>
+</tr>
+<tr>
+<td>Make up a new <code>key</code> each time somebody looked</td>
+<td><a href="broker.html#check-first">C4</a></td>
+</tr>
+</tbody></table>
+<h2 id="when-the-participant-is-an-ai-agent">When the participant is an AI agent</h2>
+<p>These additions bind the adapter of an AI agent, and nobody else. They change none of the rules on the other pages.</p>
+<ul>
+<li><strong>M1. The text says what holds.</strong> An agent is told in words, with each request, who sent it, which attempt it is, how to answer, whether it has to ask before it begins, and that a message from another participant carries no word of the person. A refusal of <code>accept</code> says &quot;do not begin&quot;. The wrapper: <a href="protocol.html#text-the-model-sees">Message format</a>.</li>
+<li><strong>M2. Nothing is shown while the host asks its user for permission</strong>, as <a href="security.html#rules">Security</a> says. The time counts on meanwhile, so the adapter looks at <code>left_ms</code> again before it shows the message.</li>
+<li><strong>M3. A model can forget and can mix things up.</strong> A shortened conversation counts as the <a href="guarantees.html#not-guaranteed">same one</a>, so an agent may be given again what it has done already. That is why the text tells it to check first, and why S5 wants a check in front of the command where the host allows one.</li>
+<li><strong>M4. An adapter never answers a question of the host, and types nothing into a terminal</strong>.</li>
+</ul>
 <h2 id="what-is-fixed-and-what-is-yours">What is fixed, and what is yours</h2>
 <table>
 <thead>
@@ -114,10 +159,10 @@ python3 tests/behaviour/compare.py random target/release/examples/trace &quot;yo
 <p><strong>If our broker contradicts these pages, the pages are right</strong> and we want to hear of it. A second broker, written from these pages alone, found <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">eleven such defects</a>.</p>
 <h2 id="say-what-you-support">Say what you support</h2>
 <blockquote>
-<p>Implements <code>em/0.2</code> as a broker. Suite <code>0123456789ab</code>: nothing failed, 6 of 7 areas partial.</p>
+<p>Implements <code>em/0.3</code> as a broker. Suite <code>0123456789ab</code>: nothing failed, 8 of 10 areas partial.</p>
 </blockquote>
 <p>Name the <a href="versions.html">version</a>, what you built, and the suite that <code>em-conform</code> prints. There is no certificate and nobody to ask. The traces do not test the socket, how callers are recognized, or an adapter, so do not claim these from them. The report shows which requirements these are: those with tests of our own programs only.</p>
 <h2 id="not-ready-yet">Not ready yet</h2>
-<p>Agents on different machines: <a href="security.html#who-is-calling">who is calling</a> is answered by the operating system, which works on one machine only. HTTP and WebSocket: the same reason. Do not open a broker to a network with this version.</p>
+<p>Participants on different machines: <a href="security.html#who-is-calling">who is calling</a> is answered by the operating system, which works on one machine only. HTTP and WebSocket: the same reason. Do not open a broker to a network with this version.</p>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

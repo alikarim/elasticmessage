@@ -117,9 +117,9 @@ fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, 
 #[test] fn expired_while_kept_is_not_shown() {
     // The hook has to come before the end of the request. On a slow computer that takes a longer life.
     for life in [1, 3, 9] {
-        let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": life, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
+        let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": life, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
         let r = w.run("a", &format!("nc -U {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); let Some(signal) = put(&w.hook("b", "tool")) else { assert_eq!(w.status()["requests"][0]["state"], "expired", "not given, so it was too late"); continue }; assert!(signal.contains("`inbox`"));
-        assert!(until(life + 3, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("Nothing is waiting"), "{got}"); return;
+        assert!(until(life + 3, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("no longer wanted"), "{got}"); return;
     }
     panic!("the hook never came in time");
 }
@@ -138,6 +138,31 @@ fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, 
     let (got, _) = read_all(&w, "b"); assert!(got.contains(&body('1')) && got.contains("may already be done")); assert_eq!(deliveries(&w, "b"), [injected(1)]);
     // Without a look in between: kept, given up, retried, and only then read.
     let q = ask(&w, "a", "b", &body('2'), None); w.hook("b", "tool"); begin("three", "clear"); person(&w, "retry", &q); let (got, _) = read_all(&w, "b"); assert!(got.contains(&body('2')) && got.contains("may already be done"));
+}
+/// What the person gives back is a new attempt. An answer that does not name it was meant for the old one.
+#[test] fn an_answer_names_the_attempt_that_was_given_back() {
+    let w = pair(); let begin = |id: &str| w.run("b", &format!("echo '{{\"session_id\": \"{id}\", \"source\": \"clear\"}}' | {EM} --home {} hook claude start", w.home()));
+    let q = ask(&w, "a", "b", "Which port?", None); w.hook("b", "tool"); begin("two"); person(&w, "retry", &q); assert_eq!(state(&w, &q), "open");
+    let got = inbox(&w, "b"); assert!(got.contains("attempt=\"2\"") && got.contains(&format!("id {q} and attempt 2")), "{got}");
+    let old = w.tool("b", "answer", json!({"id": q, "text": "80"})); assert!(old.contains("now attempt 2 counts") && state(&w, &q) == "open", "{old}");
+    w.tool("b", "answer", json!({"id": q, "text": "8080", "attempt": 2})); assert_eq!(state(&w, &q), "answered");
+}
+/// Agents that were told in one text to look first and then to begin did finished work again. So a task that is given back is a question first.
+#[test] fn a_task_that_was_given_back_is_a_question_first() {
+    let w = pair(); let begin = |id: &str| w.run("b", &format!("echo '{{\"session_id\": \"{id}\", \"source\": \"clear\"}}' | {EM} --home {} hook claude start", w.home()));
+    let r = w.tool("a", "task", json!({"to": "b", "text": "Make the build"})); let q = r[r.find("msg_").unwrap()..].split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap().to_string();
+    inbox(&w, "b"); let first = w.tool("b", "answer", json!({"id": q, "outcome": "accepted"})); assert!(first.contains("You may begin"), "{first}"); begin("two"); person(&w, "retry", &q);
+    let say = |attempt: i64, l: &[(&str, Option<&str>)]| w.tools("b", &l.iter().map(|(o, t)| ("answer", json!({"id": q, "attempt": attempt, "outcome": o, "text": t}))).collect::<Vec<_>>());
+    let got = inbox(&w, "b"); for x in ["was this task done? Do not begin before", "they want it done if it is not done yet", "It was given to you first ", "`not_done`", " and attempt 2"] { assert!(got.contains(x), "{x}: {got}"); } for x in ["you may do now", "It is a task."] { assert!(!got.contains(x), "{x}: {got}"); }
+    // No text opens it, only the answer to the question; and that needs to say what was seen.
+    let r = say(2, &[("accepted", None), ("accepted", Some("I have no record of it")), ("not_done", None), ("accepted", None)]);
+    for i in [0, 1, 3] { assert!(r[i].contains("do not begin") && !r[i].contains("You may begin"), "{r:?}"); } assert!(r[2].contains("where you looked"), "{r:?}"); assert_eq!(state(&w, &q), "open");
+    let r = say(2, &[("not_done", Some("No build in the log")), ("accepted", None), ("accepted", None)]);
+    assert!(r[0].contains("send `accepted` with attempt 2") && !r[0].contains("You may begin") && r[1].contains("You may begin") && r[2].contains("You may begin"), "{r:?}"); assert_eq!(state(&w, &q), "accepted");
+    // Interrupted again, a finding is for the person as before; and what was seen for one attempt does not count for the next.
+    begin("three"); assert!(inbox(&w, "b").contains("Was this task done? Do not do it now.")); let r = say(2, &[("not_done", Some("Still none"))]); assert!(r[0].contains("The person decides now"), "{r:?}");
+    let o = std::process::Command::new("script").args(["-q", "/dev/null", EM, "--home", &w.home(), "retry", &q, "2", "1"]).stdin(std::process::Stdio::null()).output().unwrap(); assert!(String::from_utf8_lossy(&o.stdout).contains("Done"), "{o:?}");
+    inbox(&w, "b"); let r = say(3, &[("accepted", None), ("unclear", Some("No trace"))]); assert!(r[0].contains("do not begin") && r[1].contains("is declined"), "{r:?}"); assert_eq!(state(&w, &q), "declined"); // unclear is no dead end
 }
 /// Each part works alone; this mixes them. What is closed is never shown afterwards, and everything else arrives whole.
 #[test] fn mixed_at_random_nothing_closed_is_shown_and_the_rest_arrives() {

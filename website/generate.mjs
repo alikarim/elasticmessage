@@ -82,7 +82,7 @@ for(const [page,title,file,description] of docs){
  const target=ref?ref[0]+'.html':loc==='schemas/message.schema.json'||loc==='schemas'?'message.schema.json':'https://github.com/alikarim/elasticmessage/blob/main/'+loc;
  return 'href="'+target+(hash?'#'+hash:'')+'"';
  });
- writeFileSync('public/'+page+'.html',start.replace(homeMetadata,metadata(page,title+' — Elastic Message',description))+`<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div>${nav}<a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader">${body}</article></main>`+end);
+ writeFileSync('public/'+page+'.html',start.replace(homeMetadata,metadata(page,title+' — Elastic Message',description))+`<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div>${nav}<a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader">${body}</article></main>`+end);
 }
 copyFileSync('../schemas/message.schema.json','public/message.schema.json');
 execFileSync('python3',['../tests/conform/build.py','public/em-conform']);

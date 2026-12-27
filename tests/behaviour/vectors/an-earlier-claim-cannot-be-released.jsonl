@@ -1,0 +1,12 @@
+{"about": "The release of an earlier claim changes nothing: the count of tries stays", "rules": ["EM-DLV-032"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b"], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "which one?"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 51, "op": "take", "session": "B", "point": "turn_end", "claim": "k1"}, "answer": {"ok": [{"left": 1753, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 60, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"left": 1744, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 65, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"left": 1739, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 72, "op": "take", "session": "B", "point": "turn_end", "claim": "k4"}, "answer": {"ok": [{"left": 1732, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 77, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 81, "op": "take", "session": "B", "point": "turn_end", "claim": "k5"}, "answer": {"ok": [{"left": 1723, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 82, "op": "release", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
+{"ask": {"at": 94, "op": "take", "session": "B", "point": "turn_end", "claim": "k6"}, "answer": {"ok": []}}

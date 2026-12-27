@@ -1,4 +1,4 @@
-{"about": "Who may start under which name", "rules": ["EM-REC-012", "EM-IDN-006", "EM-IDN-007", "EM-IDN-008"]}
+{"about": "Who may start under which name", "rules": ["EM-IDN-006", "EM-IDN-007", "EM-IDN-008"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "X", "agent": "broker", "project": "/p", "tasks_from": ["a", "b", "c"], "conversation": "c-broker"}, "answer": {"error": "invalid"}}

@@ -25,11 +25,11 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="current">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Delivery and obligations</h1>
-<p>How it works and why. The exact rules, free of any host, are in <a href="guarantees.html">Guarantees</a>.</p>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="current">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Delivery and obligations</h1>
+<p>How it works and why. The exact rules are in <a href="guarantees.html">Guarantees</a> and <a href="broker.html">Broker behavior</a>; this page explains, except for the two tables of limits, which bind.</p>
 <p>Two records, kept apart. A message can be delivered and still owed an answer. Each rule here has a test in <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">broker.rs</a> or <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">processes.rs</a>.</p>
 <h2 id="consent-comes-first">Consent comes first</h2>
-<p>An agent answers its peers reliably only if <strong>the person</strong> has told it to expect them. Unannounced messages beside a tool result were answered 1 time in 8, announced ones 10 in 10 (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/README.md">probes</a>).</p>
+<p>This part is about AI agents. An agent answers its peers reliably only if <strong>the person</strong> has told it to expect them. Unannounced messages beside a tool result were answered 1 time in 8, announced ones 10 in 10 (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/README.md">probes</a>).</p>
 <ul>
 <li>The client app that starts an agent adds the notice for that launch only, and shows it, so the person sees what was said in their name.</li>
 <li>The notice says that the person&#39;s own words come first. Without that sentence, an agent answered peers although its user had told it not to (3 of 3 trials; 0 of 3 with it: <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/README.md">probes</a>).</li>
@@ -40,32 +40,111 @@
 <h2 id="delivery-one-per-message-and-recipient">Delivery (one per message and recipient)</h2>
 <pre><code>queued ──take──▶ claimed ──confirm──▶ injected
                  ▲     │
-   5 s passed: may be claimed again         failed: 5 attempts; the sender is told,
-                 └─────┘                            and a request goes to the person
+   5 s passed, or released unshown:         failed: 5 attempts; the sender is told,
+   may be claimed again                             and a request goes to the person
+                 └─────┘                    expired: closed, or a limit has passed
 </code></pre>
 <ul>
 <li>Taking is one transaction, so two hooks running at once cannot both get a message.</li>
-<li>Each claim has a number that only rises, also after a retry. A confirmation with an older number counts for nothing.</li>
-<li>When a request is closed, it is not given out again, even if nobody confirmed it.</li>
+<li>Each claim has a number that only rises, also after the person gave the request back. A confirmation with an older number permits nothing.</li>
+<li><strong>Each message is confirmed by itself.</strong> What a program could not show in time is released, and holds up nothing else.</li>
+<li>When a request is closed, it is not handed over again, even if nobody confirmed it.</li>
 <li>Delivery is <strong>at least once</strong>. The text may have gone in just before a crash. The second copy is marked <code>repeat=&quot;true&quot;</code>, and a second, different answer is refused with <code>not_open</code>.</li>
 </ul>
-<p>&quot;Injected&quot; means that the host accepted the text or that our hook wrote it. It does not mean the model has read it. The obligation covers the difference.</p>
+<p>&quot;Injected&quot; means that the program accepted the text or that our hook wrote it. It does not mean that anybody has read it. The obligation covers the difference.</p>
 <h2 id="obligation-one-per-request">Obligation (one per request)</h2>
 <pre><code>open ──▶ accepted ──▶ answered | failed | declined | cancelled | expired      (final)
   │          │
-  └──────────┴──▶ escalated | uncertain ──▶ the person: retry, close
+  └──────────┴──▶ escalated | uncertain ──▶ the person: give back, close
 </code></pre>
-<p>An <code>escalated</code> or <code>uncertain</code> request can still be answered late, but the agent cannot make it an ordinary open request again: <code>accept</code> and <code>progress</code> are refused until the person has decided. Final states cannot be changed, not even with direct SQL; the history is append-only.</p>
+<p>An <code>escalated</code> or <code>uncertain</code> request can still be answered late, but the receiver cannot make it an ordinary open request again: <code>accept</code> is refused until the person has decided, and <code>progress</code> is passed on without changing the state. Final states cannot be changed, not even with direct SQL; the history is append-only.</p>
+<p><strong>Each asking is an attempt with a number.</strong> The sending is attempt 1; each time the person gives the request back, the next begins. An answer names the attempt it belongs to, so a late answer to the first cannot end the second.</p>
+<h2 id="limits-that-the-sender-sets">Limits that the sender sets</h2>
+<p><strong>A limit counts from the last time somebody asked for the work</strong>: the sender by sending it, or the person by giving it back. A participant cannot renew a limit, and neither can a new session, a restart or a repeated send.</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Question</th>
+<th>Field</th>
+<th>For</th>
+<th>If it passes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Delivery</td>
+<td>Until when may it be handed over?</td>
+<td><code>deliver_within_s</code></td>
+<td><code>inform</code>, <code>ask</code>, <code>task</code></td>
+<td>It is not handed over any more</td>
+</tr>
+<tr>
+<td>Start</td>
+<td>Until when may the work begin?</td>
+<td><code>start_within_s</code></td>
+<td><code>task</code></td>
+<td>No permission to begin is given</td>
+</tr>
+<tr>
+<td>Outcome</td>
+<td>From when does the person look at it, if no result has come?</td>
+<td><code>expires_in_s</code></td>
+<td><code>ask</code>, <code>task</code></td>
+<td>A question ends. A task goes to the person if its work may have begun</td>
+</tr>
+</tbody></table>
+<p>Whole seconds from 1. Without a field there is no limit, except the 30 minutes of an <code>ask</code>. A limit on any other kind is refused with <code>invalid</code>: answers and <code>cancel</code> have no limit.</p>
+<p><strong>One exchange.</strong> The deployment: deliver within 60 seconds, start within 5 minutes, outcome within 30 minutes.</p>
+<table>
+<thead>
+<tr>
+<th>Second</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td><code>release</code> sends the task</td>
+</tr>
+<tr>
+<td>20</td>
+<td>The adapter of <code>deploy</code> takes it, shows it whole and confirms it. The delivery limit is met</td>
+</tr>
+<tr>
+<td>25</td>
+<td><code>deploy</code> sends <code>accept</code>. The answer: accepted, attempt 1, 275 seconds left. The start limit is met</td>
+</tr>
+<tr>
+<td>40</td>
+<td>It begins</td>
+</tr>
+<tr>
+<td>1800</td>
+<td>No result yet. The task goes to the person as <code>uncertain</code>. Nothing is stopped, and <code>deploy</code> is asked how it stands</td>
+</tr>
+<tr>
+<td>2000</td>
+<td><code>deploy</code> sends <code>done</code>. The task is <code>answered</code>, and the result is marked as late</td>
+</tr>
+</tbody></table>
+<p>Had <code>deploy</code> come back after six hours, it would have been told nothing of the task, and <code>release</code> would have been told that it was not delivered.</p>
+<ul>
+<li><strong>Only the start limit keeps work from beginning late.</strong> Delivered in time, and without a start limit, a task can still begin hours later.</li>
+<li><strong>The outcome limit is a deadline, not an estimate.</strong> A task that runs normally when it passes goes to the person as well: that is intended. Whoever has only a guess leaves the limit out.</li>
+<li><strong>The broker sees calls, not work.</strong> It can refuse a permission. It cannot stop a participant that begins without one.</li>
+</ul>
 <h2 id="the-one-rule-against-forgetting">The one rule against forgetting</h2>
-<p><strong>Whenever an agent would otherwise rest, it is given what is pending. If nothing is, it is given what it still owes, with the original text.</strong></p>
+<p><strong>Whenever a participant would otherwise rest, it is given what is pending. If nothing is, it is shown what it still owes, with the original text.</strong></p>
 <p>The same rule covers drift, compaction, a crash and a resumed conversation, so there is no separate recovery mode.</p>
 <ol>
-<li>At most <strong>2</strong> such reminders per request. Then it is <code>escalated</code>, the requester is told, and the agent may rest.</li>
+<li>At most <strong>2</strong> such reminders per request. Then it is <code>escalated</code>, the requester is told, and the participant may rest.</li>
 <li><code>progress</code> resets the count, at most 5 times.</li>
 <li>A turn is prolonged at most <strong>4</strong> times in a row.</li>
-<li>A request waiting for the agent&#39;s own question to someone else is not due.</li>
-<li>An agent that the person interrupted is left alone. Nothing is put into an agent that is <code>blocked</code>, until a tool runs, its turn ends or it asks for its inbox: each proves that no prompt is open.</li>
-<li>Reading the <code>inbox</code> always shows what is owed, beside new messages. It uses up no reminder, except to give a request back after an interruption.</li>
+<li>A request waiting for the receiver&#39;s own question to someone else is not due.</li>
+<li>A participant that the person interrupted is left alone. Nothing is put into one that is <code>blocked</code>, until a tool runs, its turn ends or it asks for its inbox: each proves that no prompt is open.</li>
+<li>Reading the <code>inbox</code> always shows what is owed, beside new messages. It uses up no reminder, except to show a request again after an interruption.</li>
+<li>An <code>accept</code> alone wakes nobody: it asks nothing of the one who gets it.</li>
+<li><strong>A service that never rests asks for what it owes at intervals of its own</strong> (<a href="broker.html#delivery">D7</a>). Otherwise nobody would hear that it forgot something.</li>
 </ol>
 <h2 id="interruption">Interruption</h2>
 <p>A session lives exactly as long as the process that started it. When that process is gone:</p>
@@ -77,12 +156,12 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Not yet given out</td>
+<td>Not yet handed over</td>
 <td>Delivered normally to the next session. A <code>task</code> only if that session was started with permission for its sender; otherwise it goes to the person, <code>escalated</code></td>
 </tr>
 <tr>
 <td><code>ask</code>, seen, and the <strong>same conversation</strong> is resumed</td>
-<td>Given back: &quot;You were interrupted before you answered this&quot;</td>
+<td>Shown again: &quot;You were interrupted before you answered this&quot;</td>
 </tr>
 <tr>
 <td><code>ask</code>, seen, and <strong>another conversation</strong> starts under this name</td>
@@ -90,12 +169,14 @@
 </tr>
 <tr>
 <td><code>task</code>, seen</td>
-<td><code>uncertain</code>. <strong>It is not repeated.</strong> It may be partly done, and only the world knows: the repository, the server. The person decides, and after a retry the agent is told to check first</td>
+<td><code>uncertain</code>. <strong>It is not repeated.</strong> It may be partly done, and only the world knows: the repository, the server. The person decides, and when they give it back the receiver is told to check first</td>
 </tr>
 </tbody></table>
+<p><strong>Check first.</strong> Often the receiver can find out whether an interrupted task was done, without doing anything. So the broker asks it to look, and never to work. If it finds the result, <code>done</code> closes the task, marked as reported after an interruption. If not, it says <code>not_done</code> or <code>unclear</code>, with what it saw, and the person decides with that before them (<a href="broker.html#check-first">C1 to C9</a>).</p>
 <p>Why the conversation decides, and not the wording: a mislabelled operation can hide in any question. Agents that remembered having started did not repeat it; a fresh conversation did (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/STAGE3.md">measured</a>).</p>
-<p>The broker itself holds nothing in memory that matters. The agents&#39; launchers start it again if it dies, and the agents do not notice.</p>
+<p>The broker itself holds nothing in memory that matters. The launchers start it again if it dies, and the participants do not notice.</p>
 <h2 id="limits">Limits</h2>
+<p>These belong to the protocol, and no sender can change them, except the last.</p>
 <table>
 <thead>
 <tr>
@@ -128,8 +209,16 @@
 <td>5 s</td>
 </tr>
 <tr>
-<td>Delivery attempts</td>
+<td>Attempts to deliver, for each asking</td>
 <td>5</td>
+</tr>
+<tr>
+<td>Reminders of a check</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Findings kept for each attempt</td>
+<td>5, all are counted</td>
 </tr>
 <tr>
 <td>Life of an <code>ask</code></td>
@@ -137,5 +226,31 @@
 </tr>
 </tbody></table>
 <p>These are starting guesses, to be corrected by <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">measurement</a>.</p>
+<h2 id="what-the-limits-cost">What the limits cost</h2>
+<p>Each of these is known and accepted. None is a mistake of a broker that behaves so.</p>
+<ul>
+<li><strong>A check can be answered wrongly.</strong> In 40 live trials nobody began the work again and nobody reported <code>done</code> wrongly, but 2 of 10 said <code>not_done</code> about work that had been done without leaving a trace. A person who trusts that and gives the task back gets it done twice. If somebody else did the same work in the same minutes, only a trace that names who did it tells the two apart.</li>
+<li><strong>Work that was given on can still be done twice.</strong> If the receiver does not cancel what it had given on, or if that was permitted already, both the old and the new one are done. The broker names the open ones, and no more.</li>
+<li><strong>The broker does not know whether accepted work began in time.</strong> Once a task is <code>accepted</code>, its receiver can give work on for it, also when the time of the permission is over (A4). And the receiver of a question, who may change nothing for it, can still ask somebody else for work: that one needs the permission of its own person, as always.</li>
+<li><strong>A real failure after an interruption waits for the person</strong>, although the receiver may know it for certain. The sender hears of it only when the person closes the task or gives it back.</li>
+<li><strong>Not everybody who could look is asked.</strong> If the task went to the person for another reason and the program ends after that, there is no check. And if a start limit passes during the check, the task ends as <code>expired</code>, because its work was never permitted; what the receiver then says is refused.</li>
+<li><strong>The question itself can lead to the work</strong>, because the receiver now reads the text of the task. The broker sees no work. 40 trials without a case still allow up to about 7 % (95 % limit).</li>
+<li><strong>Only a start limit keeps old work from beginning, and the person can renew it.</strong> They are shown the age of the request, and the sender is told, but perhaps too late to cancel.</li>
+<li><strong>A participant can name the wrong attempt.</strong> If the person gives a task back to a participant that is still busy with the first attempt, it has both texts and can mix them up. The number stops what arrives late, not what is misunderstood. The receiver is told to check first.</li>
+<li><strong>Nobody checks what an answer says.</strong> The kind has to fit the request, and a refusal its reasons. That a well-formed <code>done</code> tells of other work, nobody notices, as <a href="guarantees.html#not-guaranteed">page 11</a> says.</li>
+<li><strong>A permission that was given cannot be called back.</strong> If the sender cancels a moment later, the work can still begin: the check in front of the command knows the time, not the state of the request. The sender is told that a cancellation stops nothing that runs.</li>
+<li><strong>A new permission is not given if the first one gets lost with the adapter.</strong> If the program that sent the <code>accept</code> forgets its <code>id</code>, the next one is answered with <code>taken</code>. Then nobody begins, and the person decides in the end.</li>
+<li><strong>Two parts of one participant look the same to the broker.</strong> If one of them sends <code>failed</code> for a task that the other works on, the task is over. And where the adapter cannot record a start (S5), only the participant itself keeps the two from both beginning.</li>
+<li><strong>The sender may read &quot;it may still be running&quot; about a program that has ended</strong>, if the broker noticed the end only after the outcome limit. The person decides in both cases, and the sender is told no more.</li>
+<li><strong>A notice can get lost as well.</strong> If it fails five times, nobody is told. The list shows how the request ended.</li>
+<li><strong>A new <code>id</code> after a lost answer can be new work</strong> (P4). A program that does not keep its ids loses this protection.</li>
+<li><strong>Work that is sent as a question can be done twice.</strong> An <code>ask</code> ends as <code>expired</code>, and the same one sent again is new. Whatever changes something has to be sent as a <code>task</code>.</li>
+<li><strong>A task whose work was not permitted disappears from the person&#39;s list when a limit surely passes.</strong> Nothing old begins. The sender is told and can send it again.</li>
+<li><strong>An answer can be lost for the requester.</strong> If a question was read, its confirmation got lost and its limit passed, the late answer is refused. The receiver can still use <code>inform</code>. The same happens to finished work if the program ended before the confirmation.</li>
+<li><strong>The last part of a long message can be shown late</strong>, because what was begun is finished. The delivery can then count as missed although the receiver has the text. Only a start limit, if there is one, still keeps the work from beginning.</li>
+<li><strong>A message that a host never gets to show is not reported after five attempts.</strong> If it is released each time, it waits until a limit passes or, for a request, the session is interrupted.</li>
+<li><strong>A participant whose conversation is resumed after an interruption is not told that the person decides now.</strong> Without a start limit it may begin.</li>
+<li><strong>S3 trusts a report.</strong> A participant that begins without asking is recorded as permitted at its first report.</li>
+</ul>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

@@ -1,0 +1,5 @@
+{"about": "A stored message names the limits that its sender chose", "rules": ["EM-MSG-025"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "expires_in_s": null, "deliver_within_s": 34, "start_within_s": 35}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 22866, "op": "stored", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "deliver_within_s": 34, "expires_in_s": null, "from": "a", "hops": 0, "kind": "task", "parts": [{"text": "do this", "type": "text"}], "reply_to": null, "start_within_s": 35, "thread": "msg_0000000001", "timing": "soon", "to": ["b"]}}}

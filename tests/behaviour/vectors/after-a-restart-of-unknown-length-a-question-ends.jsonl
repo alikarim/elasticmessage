@@ -1,0 +1,6 @@
+{"about": "After a restart of unknown length a question with an unmet delivery limit ends", "rules": ["EM-LIM-004"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "which one?"}], "reply_to": null, "timing": null, "deliver_within_s": 60, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 20, "op": "restart", "computer": true}, "answer": {"ok": null}}
+{"ask": {"at": 20, "op": "history", "id": "msg_0000000001"}, "answer": {"ok": [[0, "open", null], [20, "expired", "time_unknown"]]}}

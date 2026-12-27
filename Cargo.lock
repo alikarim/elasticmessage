@@ -1058,7 +1058,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "em"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-adapter-agy",
@@ -1076,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "em-adapter-agy"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-client",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "em-adapter-claude"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-client",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "em-adapter-codex"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-client",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "em-adapter-pi"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-client",
@@ -1115,7 +1115,7 @@ dependencies = [
 
 [[package]]
 name = "em-broker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-clock",
@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "em-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-clock",
@@ -1139,14 +1139,14 @@ dependencies = [
 
 [[package]]
 name = "em-clock"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "em-interop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "em-protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1198,7 +1198,7 @@ dependencies = [
 
 [[package]]
 name = "em-tools"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "em-client",

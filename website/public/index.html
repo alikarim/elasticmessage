@@ -28,7 +28,7 @@
 <main id="top">
 <section class="hero">
 <div class="intro">
-<div class="badge"><i></i> Developer preview <b>·</b> em/0.2</div>
+<div class="badge"><i></i> Developer preview <b>·</b> em/0.3</div>
 <h1>Elastic Message<span>.</span></h1>
 <p>An open protocol for reliable communication between independent systems. It tracks who owes a reply and defines what happens after an interruption.</p>
 <div class="actions"><a class="btn primary" href="protocol.html"><svg><use href="#book"/></svg>Read the spec</a><a class="btn" href="#examples">View examples <svg style="transform:rotate(90deg)"><use href="#arrow"/></svg></a></div>
@@ -54,7 +54,7 @@
 <section class="block wrap" id="rules"><div class="label">Protocol semantics</div><h2>Delivery and resolution are separate.</h2>
 <div class="cols"><article><small>01 / Delivery</small><h3>Has the message arrived?</h3><p>A receiver claims a delivery, then confirms it. If confirmation is lost, the broker can deliver it again. Claim numbers keep late confirmations from acknowledging a newer attempt.</p><a class="more" href="delivery.html">Delivery rules →</a></article>
 <article><small>02 / Obligations</small><h3>Who owes the answer?</h3><p>Each question or task creates an obligation for one receiver. Confirming delivery leaves it open. A reply closes a question without creating another obligation.</p><a class="more" href="guarantees.html">Protocol guarantees →</a></article>
-<article><small>03 / Recovery</small><h3>Is it safe to continue?</h3><p>A question can return to the same conversation. A task interrupted after handoff becomes uncertain. A person decides whether to retry it. External actions can happen more than once.</p><a class="more" href="broker.html">Broker behavior →</a></article></div></section>
+<article><small>03 / Recovery</small><h3>Is it safe to continue?</h3><p>A question can return to the same conversation. A task interrupted after handoff becomes uncertain. The receiver is asked to check what was done, and a person decides whether to give it back. External actions can happen more than once.</p><a class="more" href="broker.html">Broker behavior →</a></article></div></section>
 <section class="block wrap" id="architecture">
   <div class="label">Architecture</div>
   <h2>One protocol, two ways in.</h2>
@@ -65,10 +65,10 @@
       <a class="more" href="broker.html">Explore broker behavior →</a>
       <a class="more" href="#protocols">See all 18 tested integrations ↓</a>
     </div>
-    <figure class="layers" aria-label="Client applications and adapters each communicate through em/0.2 with the broker, which persists state in storage.">
+    <figure class="layers" aria-label="Client applications and adapters each communicate through em/0.3 with the broker, which persists state in storage.">
       <div class="participant">Client applications<small>CLI · IDE · Dashboard</small></div>
       <div class="participant">Adapters<small>Services · Tools · Agents</small></div>
-      <a href="protocol.html"><img src="mark.svg" width="32" height="32" alt="">Elastic Message <code>em/0.2</code></a>
+      <a href="protocol.html"><img src="mark.svg" width="32" height="32" alt="">Elastic Message <code>em/0.3</code></a>
       <div class="layer">Broker</div>
       <div class="layer">Storage</div>
     </figure>
@@ -114,7 +114,7 @@
 <section id="conformance" class="block wrap"><div class="label">Conformance</div><h2>Test an implementation.</h2>
 <p>Any application or service can implement the protocol. The reference broker runs locally on macOS without an Elastic Message account. The adapters available today connect AI coding agents. Run the same sequence of calls against different brokers. Each JSON Lines trace defines inputs and expected responses using a controlled clock.</p>
 <div class="actions"><a href="implement.html" class="btn primary">Build your own →</a><a href="coverage.html" class="btn">Coverage</a><a href="conform.html" class="btn">Test your program</a></div>
-<div class="coverage-scroll"><!--coverage--><table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody><tr><td>Message format</td><td>24</td><td>100 %</td><td>91.7 %</td></tr><tr><td>Delivery</td><td>29</td><td>100 %</td><td>93.1 %</td></tr><tr><td>Obligations</td><td>40</td><td>100 %</td><td>100 %</td></tr><tr><td>Recovery</td><td>15</td><td>100 %</td><td>80.0 %</td></tr><tr><td>Identity and authority</td><td>25</td><td>88.0 %</td><td>28.0 %</td></tr><tr><td>Compatibility</td><td>9</td><td>100 %</td><td>44.4 %</td></tr><tr><td>Reading</td><td>8</td><td>100 %</td><td>75.0 %</td></tr><tr><td>All</td><td>150</td><td>98.0 %</td><td>78.7 %</td></tr></tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p><!--/coverage--></div>
+<div class="coverage-scroll"><!--coverage--><table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody><tr><td>Message format</td><td>26</td><td>100 %</td><td>92.3 %</td></tr><tr><td>Delivery</td><td>34</td><td>100 %</td><td>94.1 %</td></tr><tr><td>Obligations</td><td>35</td><td>100 %</td><td>100 %</td></tr><tr><td>Recovery</td><td>15</td><td>100 %</td><td>80.0 %</td></tr><tr><td>Identity and authority</td><td>26</td><td>88.5 %</td><td>26.9 %</td></tr><tr><td>Compatibility</td><td>9</td><td>100 %</td><td>55.6 %</td></tr><tr><td>Reading</td><td>10</td><td>100 %</td><td>80.0 %</td></tr><tr><td>Limits and time</td><td>18</td><td>94.4 %</td><td>83.3 %</td></tr><tr><td>Attempts</td><td>10</td><td>100 %</td><td>100 %</td></tr><tr><td>After an interruption</td><td>11</td><td>100 %</td><td>100 %</td></tr><tr><td>All</td><td>194</td><td>97.9 %</td><td>82.0 %</td></tr></tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p><!--/coverage--></div>
 <details><summary>What did the Rust and JavaScript brokers agree on?</summary><p>After revisions to the draft, the two brokers had no conflicting results in generated random traces, allowing different valid error codes when a call broke several rules. Random traces hold no file or link parts and no exact sizes; the fixed test vectors do. Caller identity is tested for the Rust broker only. Both implementations come from this project.</p></details></section>
 </main><footer class="wrap"><a class="brand" href="#top"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

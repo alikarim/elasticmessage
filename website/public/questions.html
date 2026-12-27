@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="current">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Common questions</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="current">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Common questions</h1>
 <p>Short answers, with links to the pages that hold the rules. This page sets no rules of its own.</p>
 <h2 id="is-it-for-me">Is it for me?</h2>
 <h3 id="what-problem-does-it-solve">What problem does it solve?</h3>
@@ -63,8 +63,35 @@
 <p>A <strong>notice</strong> can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for &quot;everyone&quot; yet.</p>
 <p>A <strong>question or a task</strong> has exactly one receiver, so that it is always clear who owes the answer. To ask three, send three requests. Groups, roles and topics to subscribe to do not exist.</p>
 <h3 id="can-i-send-a-message-at-a-set-time-or-every-day">Can I send a message at a set time, or every day?</h3>
-<p>No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or set a time after which a request ends.</p>
+<p>No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or say how long the message <a href="#can-i-say-until-when-a-message-is-good">is good for</a>.</p>
 <p>A timer such as <code>cron</code> cannot simply send one either, because today&#39;s broker accepts only participants that a person <a href="security.html#who-is-calling">has started</a>. Letting other programs take part is still to be designed.</p>
+<h3 id="can-i-say-until-when-a-message-is-good">Can I say until when a message is good?</h3>
+<p>Yes, with three limits, each in seconds. All are optional:</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Question</th>
+<th>If it passes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Delivery</td>
+<td>Until when may it be handed over?</td>
+<td>It is not delivered any more, and you are told</td>
+</tr>
+<tr>
+<td>Start</td>
+<td>Until when may the work begin?</td>
+<td>The receiver gets no permission to begin</td>
+</tr>
+<tr>
+<td>Outcome</td>
+<td>From when should a person look at it?</td>
+<td>A question ends. A task that may have begun goes to the person</td>
+</tr>
+</tbody></table>
+<p>No limit stops work that is running. See <a href="delivery.html#limits-that-the-sender-sets">Limits that the sender sets</a>.</p>
 <h2 id="what-happens-when-something-goes-wrong">What happens when something goes wrong?</h2>
 <h3 id="does-interrupted-work-continue-where-it-stopped">Does interrupted work continue where it stopped?</h3>
 <p>The broker does not store half-finished work. It remembers the <strong>request</strong>, and what happens next depends on its kind:</p>
@@ -85,16 +112,16 @@
 </tr>
 <tr>
 <td>A task that may have begun</td>
-<td>Marks it <code>uncertain</code>. A person decides</td>
+<td>Marks it <code>uncertain</code>, and asks the receiver to look whether it was done. If it was, the receiver says so and the task is closed. Otherwise a person decides</td>
 </tr>
 </tbody></table>
 <p>Whether the receiver can continue from where it was depends on the receiver. See <a href="guarantees.html#interruption">Interruption</a>.</p>
 <h3 id="is-every-message-delivered-exactly-once">Is every message delivered exactly once?</h3>
-<p>No. Delivery is <strong>at least once</strong>: without a confirmation, a message is given out again and marked as a repeat. Sending the same message twice, with the same <code>id</code>, stores it once.</p>
+<p>No. Delivery is <strong>at least once</strong>: without a confirmation, a message is handed over again and marked as a repeat. Sending the same message twice, with the same <code>id</code>, stores it once.</p>
 <h3 id="is-work-done-exactly-once">Is work done exactly once?</h3>
 <p>Elastic Message cannot promise that. A payment or a deletion may have happened just before the crash that hid it. What it promises is narrower: a task that may have begun is not given to another session unless a person says so. See <a href="guarantees.html#not-guaranteed">what is not guaranteed</a>.</p>
 <h3 id="what-if-nobody-answers">What if nobody answers?</h3>
-<p>An agent that is about to rest gets up to two reminders. Then the request goes to the person. A question ends after 30 minutes, unless the sender chose another time. A task has no time limit and waits for the person.</p>
+<p>An agent that is about to rest gets up to two reminders. Then the request goes to the person. A question ends after 30 minutes, unless the sender chose another time. A task has no limit unless the sender sets one, and waits for the person.</p>
 <h3 id="what-if-the-broker-stops">What if the broker stops?</h3>
 <p>Messages and open requests are on disk. A message is stored before its sender is told so. This was tested by killing the broker while it was writing. A crash of the whole system was <a href="guarantees.html#not-guaranteed">not tested</a>.</p>
 <h2 id="how-does-it-compare">How does it compare?</h2>

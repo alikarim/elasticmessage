@@ -11,7 +11,7 @@ python3 tests/coverage/coverage.py breaks ID    what notices when this rule is b
 
 ## Identifiers
 
-`EM-DLV-004`: the area and a number. **An identifier keeps its meaning.** Another meaning gets a new one; a withdrawn one goes to `retired` and is not used again. The areas are `MSG` message format, `DLV` delivery, `OBL` obligations, `REC` recovery, `IDN` identity and authority, `CMP` compatibility, `RDG` reading.
+`EM-DLV-004`: the area and a number. **An identifier keeps its meaning.** Another meaning gets a new one; a withdrawn one goes to `retired` and is not used again. The areas are `MSG` message format, `DLV` delivery, `OBL` obligations, `REC` recovery, `IDN` identity and authority, `CMP` compatibility, `RDG` reading, `LIM` limits and time, `ATT` attempts, `CHK` after an interruption.
 
 ## Fields
 

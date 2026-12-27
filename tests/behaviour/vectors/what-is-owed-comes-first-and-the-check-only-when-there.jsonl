@@ -1,0 +1,16 @@
+{"about": "What is owed comes first, and the check only when there is nothing else", "rules": ["EM-CHK-008"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "conversation", "session": "r", "conversation": "x"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "take", "session": "r", "point": "working", "claim": "2"}, "answer": {"ok": [{"cause": null, "left": null, "notice": "msg_0000000001", "says": "check", "state": "uncertain"}]}}
+{"ask": {"at": 3, "op": "confirm", "session": "r", "claim": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "send", "session": "s", "id": "msg_00000000ZZ", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "and this?"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000ZZ", "repeat": false}}}
+{"ask": {"at": 4, "op": "take", "session": "r", "point": "working", "claim": "3"}, "answer": {"ok": [{"left": 1800, "message": "msg_00000000ZZ", "repeat": false}]}}
+{"ask": {"at": 4, "op": "confirm", "session": "r", "claim": "3"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "take", "session": "r", "point": "idle", "claim": "i1"}, "answer": {"ok": [{"interrupted": false, "left": 1799, "owed": "msg_00000000ZZ"}]}}
+{"ask": {"at": 5, "op": "take", "session": "r", "point": "inbox", "claim": "x1"}, "answer": {"ok": [{"interrupted": false, "left": 1799, "owed": "msg_00000000ZZ"}, {"check": "msg_0000000001", "left": null, "state": "uncertain"}]}}
+{"ask": {"at": 6, "op": "send", "session": "r", "id": "msg_00000000YY", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "yes"}], "reply_to": "msg_00000000ZZ", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000YY", "repeat": false}}}
+{"ask": {"at": 6, "op": "take", "session": "r", "point": "idle", "claim": "i2"}, "answer": {"ok": [{"check": "msg_0000000001", "left": null, "state": "uncertain"}]}}

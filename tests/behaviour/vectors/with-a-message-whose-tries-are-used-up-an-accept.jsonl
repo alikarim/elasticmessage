@@ -1,0 +1,17 @@
+{"about": "With a message whose tries are used up, an accept is not handed over either", "rules": ["EM-DLV-036"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "send", "session": "r", "id": "msg_00000000II", "kind": "inform", "to": ["a"], "parts": [{"type": "text", "text": "note"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000II", "repeat": false}}}
+{"ask": {"at": 2, "op": "take", "session": "s", "point": "working", "claim": "w0"}, "answer": {"ok": [{"left": null, "message": "msg_00000000II", "repeat": false}]}}
+{"ask": {"at": 7, "op": "take", "session": "s", "point": "working", "claim": "w1"}, "answer": {"ok": [{"left": null, "message": "msg_00000000II", "repeat": true}]}}
+{"ask": {"at": 12, "op": "take", "session": "s", "point": "working", "claim": "w2"}, "answer": {"ok": [{"left": null, "message": "msg_00000000II", "repeat": true}]}}
+{"ask": {"at": 17, "op": "take", "session": "s", "point": "working", "claim": "w3"}, "answer": {"ok": [{"left": null, "message": "msg_00000000II", "repeat": true}]}}
+{"ask": {"at": 22, "op": "take", "session": "s", "point": "working", "claim": "w4"}, "answer": {"ok": [{"left": null, "message": "msg_00000000II", "repeat": true}]}}
+{"ask": {"at": 23, "op": "send", "session": "r", "id": "msg_00000000A1", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "A1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": null, "state": "accepted", "why": null}}}
+{"ask": {"at": 30, "op": "pending", "session": "s"}, "answer": {"ok": true}}
+{"ask": {"at": 30, "op": "take", "session": "s", "point": "idle", "claim": "x"}, "answer": {"ok": []}}
+{"ask": {"at": 30, "op": "pending", "session": "s"}, "answer": {"ok": false}}
+{"ask": {"at": 31, "op": "take", "session": "s", "point": "working", "claim": "y"}, "answer": {"ok": [{"left": null, "message": "msg_00000000A1", "repeat": false}]}}

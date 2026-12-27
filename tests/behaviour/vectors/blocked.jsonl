@@ -9,6 +9,6 @@
 {"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": []}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "agents"}, "answer": {"ok": {"a": "idle", "b": "blocked"}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k2"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "inbox", "claim": "k2"}, "answer": {"ok": [{"left": 1800, "message": "msg_0000000001", "repeat": false}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "open"}}}

@@ -45,6 +45,11 @@ impl World {
         let q = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}});
         let r: Value = serde_json::from_str(&self.run(name, &format!("echo '{q}' | {EM} --home {} mcp --page 24000", self.home()))).unwrap(); r["result"]["content"][0]["text"].as_str().unwrap().into()
     }
+    /// Several calls to one process, as in one conversation of a real host.
+    pub fn tools(&self, name: &str, calls: &[(&str, Value)]) -> Vec<String> {
+        let q: Vec<String> = calls.iter().map(|(tool, args)| format!("'{}'", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}))).collect();
+        self.run(name, &format!("printf '%s\\n' {} | {EM} --home {} mcp --page 24000", q.join(" "), self.home())).lines().map(|l| serde_json::from_str::<Value>(l).unwrap()["result"]["content"][0]["text"].as_str().unwrap().into()).collect()
+    }
     pub fn status(&self) -> Value { serde_json::from_slice(&Command::new(EM).args(["--home", &self.home(), "status", "--all", "--json"]).envs(self.vars.iter().cloned()).output().unwrap().stdout).unwrap_or_default() }
     pub fn agent(&self, name: &str) -> String { self.status()["agents"].as_array().unwrap().iter().find(|a| a["name"] == name).map(|a| a["state"].as_str().unwrap().into()).unwrap_or_default() }
     pub fn launcher(&self, name: &str) -> i32 { std::fs::read_to_string(self.file(&format!("{name}.em"))).unwrap().trim().parse().unwrap() }

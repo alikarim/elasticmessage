@@ -35,4 +35,4 @@
 {"ask": {"at": 0, "op": "send", "session": "B", "id": "msg_0000000053", "kind": "vote", "to": [], "parts": [{"type": "text", "text": "text 53"}], "reply_to": "msg_0000000090", "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_short", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text msg_short"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000054", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 54"}], "reply_to": null, "timing": null, "expires_in_s": null, "priority": 3}, "answer": {"ok": {"id": "msg_0000000054", "repeat": false}}}
-{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000090": "open", "msg_0000000052": "open"}}}
+{"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000052": "open", "msg_0000000090": "open"}}}

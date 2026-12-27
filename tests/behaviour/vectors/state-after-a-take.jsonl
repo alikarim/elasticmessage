@@ -17,10 +17,10 @@
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k4"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "agents"}, "answer": {"ok": {"a": "idle", "b": "idle"}}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k5"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k5"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k5"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "agents"}, "answer": {"ok": {"a": "idle", "b": "working"}}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 2"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k6"}, "answer": {"ok": [{"message": "msg_0000000002", "repeat": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k6"}, "answer": {"ok": [{"left": null, "message": "msg_0000000002", "repeat": false}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k6"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "agents"}, "answer": {"ok": {"a": "idle", "b": "working"}}}

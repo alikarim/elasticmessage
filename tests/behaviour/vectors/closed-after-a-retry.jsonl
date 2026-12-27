@@ -1,25 +1,25 @@
-{"about": "Who saw a request before a retry hears that the person closed it", "rules": ["EM-DLV-028", "EM-OBL-002", "EM-OBL-036", "EM-OBL-038"]}
+{"about": "Who saw a request before a retry hears that the person closed it", "rules": ["EM-DLV-028", "EM-OBL-036", "EM-OBL-038"]}
 {"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b", "c"], "conversation": "c-a"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "A", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a", "c"], "conversation": "c-b"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "state", "session": "B", "state": "idle"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "text 1"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k1"}, "answer": {"ok": [{"left": 1800, "message": "msg_0000000001", "repeat": false}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k2"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k2"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"owed": "msg_0000000001", "interrupted": false}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "left": 1800, "owed": "msg_0000000001"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k3"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "take", "session": "B", "point": "turn_end", "claim": "k4"}, "answer": {"ok": []}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k4"}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "retry", "id": "msg_0000000001"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "close", "id": "msg_0000000001"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "close", "id": "msg_0000000001", "attempt": 2}, "answer": {"ok": null}}
 {"ask": {"at": 0, "op": "requests"}, "answer": {"ok": {"msg_0000000001": "cancelled"}}}
-{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k5"}, "answer": {"ok": [{"notice": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "take", "session": "B", "point": "idle", "claim": "k5"}, "answer": {"ok": [{"attempt": 2, "left": null, "notice": "msg_0000000001", "state": "cancelled"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "B", "claim": "k5"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "take", "session": "A", "point": "idle", "claim": "k6"}, "answer": {"ok": [{"notice": "msg_0000000001"}, {"notice": "msg_0000000001"}]}}
+{"ask": {"at": 0, "op": "take", "session": "A", "point": "idle", "claim": "k6"}, "answer": {"ok": [{"left": null, "notice": "msg_0000000001", "state": "cancelled"}, {"attempt": 2, "cause": null, "left": null, "notice": "msg_0000000001", "says": "given_back", "state": "cancelled"}, {"attempt": 2, "left": null, "notice": "msg_0000000001", "state": "cancelled"}]}}
 {"ask": {"at": 0, "op": "confirm", "session": "A", "claim": "k6"}, "answer": {"ok": null}}
-{"ask": {"at": 0, "op": "close", "id": "msg_0000000001"}, "answer": {"error": "not_open"}}
+{"ask": {"at": 0, "op": "close", "id": "msg_0000000001", "attempt": 2}, "answer": {"error": "not_open"}}
 {"ask": {"at": 0, "op": "close", "id": "msg_0000000009"}, "answer": {"error": "not_open"}}
 {"ask": {"at": 0, "op": "retry", "id": "msg_0000000009"}, "answer": {"error": "not_open"}}
 {"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000002", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 2"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}

@@ -1,0 +1,7 @@
+{"about": "A question needs no permission, also from a sender whose tasks are not taken", "rules": ["EM-REC-016"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "tick", "gone": ["r"]}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "open", "session": "r2", "agent": "b", "project": "/p", "tasks_from": [], "conversation": "r2"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "take", "session": "r2", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 1797, "message": "msg_0000000001", "repeat": false}]}}

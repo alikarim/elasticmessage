@@ -6,7 +6,7 @@ use world::*;
 
 #[test] fn accepting_a_task_needs_no_text() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &["--tasks-from", "a"]); let q = id(&w.tool("a", "task", json!({"to": "b", "text": "Fix the parser"}))); w.hook("b", "stop");
-    let t = w.tool("b", "answer", json!({"id": q, "outcome": "accepted"})); assert!(t.contains("Sent to a"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
+    let t = w.tool("b", "answer", json!({"id": q, "outcome": "accepted"})); assert!(t.contains("You may begin"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
     let t = w.tool("b", "answer", json!({"id": q, "outcome": "done"})); assert!(t.contains("say something"), "{t}"); assert_eq!(w.status()["requests"][0]["state"], "accepted");
     w.tool("b", "answer", json!({"id": q, "outcome": "done", "text": "Fixed"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
 }
@@ -29,7 +29,7 @@ use world::*;
     let t = w.tool("a", "tell", json!({"to": ["b", "c"], "text": "for-two"})); assert!(t.contains("Sent to b, c."), "{t}");
     assert!(got(&w, "b", "for-two") && got(&w, "c", "for-two") && !got(&w, "d", "for-two"));
     // One wrong name, and nobody gets it: the sender would not know who did.
-    let t = w.tool("a", "tell", json!({"to": ["b", "nobody"], "text": "half-sent"})); assert!(t.contains("no agent `nobody`"), "{t}"); assert!(!got(&w, "b", "half-sent"));
+    let t = w.tool("a", "tell", json!({"to": ["b", "nobody"], "text": "half-sent"})); assert!(t.contains("no participant `nobody`"), "{t}"); assert!(!got(&w, "b", "half-sent"));
     let t = w.tool("a", "tell", json!({"to": ["*", "b"], "text": "half-sent"})); assert!(t.contains("nothing was sent"), "{t}"); assert!(!got(&w, "b", "half-sent"));
     end(&w, "d"); let t = w.tool("a", "tell", json!({"to": ["*"], "text": "for-everyone"}));
     assert!(t.contains("Sent to b, c.") && t.contains("Not running, and not told: d."), "{t}");
@@ -57,7 +57,7 @@ use world::*;
 #[test] fn an_agent_that_ends_its_own_session_does_not_become_the_person() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "Which port?"}));
     let id = w.status()["requests"][0]["id"].as_str().unwrap().to_string();
-    let ask = |method: &str, params: Value| w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.2", "id": 1, "method": method, "params": params}), w.home()));
+    let ask = |method: &str, params: Value| w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.3", "id": 1, "method": method, "params": params}), w.home()));
     assert!(ask("messages.list", json!({})).contains("-32005"), "an agent does not read the conversations of others");
     assert!(ask("session.end", json!({})).contains("result"));
     for (m, p) in [("messages.list", json!({})), ("requests.list", json!({})), ("request.close", json!({"id": id}))] { let r = ask(m, p); assert!(r.contains("-32005"), "{m} after the end: {r}"); }
@@ -65,9 +65,9 @@ use world::*;
 }
 #[test] fn another_version_is_refused_and_told_which_one_is_spoken() {
     let mut w = World::new(); w.start("a", &[]);
-    let ask = |v: &str| w.run("a", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": v, "id": 1, "method": "agents.list", "params": {}}), w.home()));
-    assert!(ask("em/0.2").contains("result"));
-    for v in ["em/0.3", "em/0.1", "em/0.20", "em/1.0", ""] { let r = ask(v); assert!(r.contains("-32602") && r.contains("em/0.2"), "{v}: {r}"); }
+    let ask = |v: &str| w.run("a", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": v, "id": 1, "method": "participants.list", "params": {}}), w.home()));
+    assert!(ask("em/0.3").contains("result"));
+    for v in ["em/0.2", "em/0.1", "em/0.30", "em/1.0", ""] { let r = ask(v); assert!(r.contains("-32602") && r.contains("em/0.3"), "{v}: {r}"); }
 }
 #[test] fn a_broker_without_its_socket_makes_room_for_another() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "Which port?"})); let first = w.broker();
@@ -105,7 +105,7 @@ use world::*;
     let mut w = World::new(); w.start("a", &[]); w.start("b", &["--resume-or-new"]);
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); assert!(w.hook("b", "tool").contains("What is x?"));
     let l = w.launcher("b"); let pid = |w: &World, n: &str| w.status()["agents"].as_array().unwrap().iter().find(|a| a["name"] == n).unwrap()["pid"].as_i64();
-    assert_eq!(pid(&w, "b"), Some(l as i64), "a program that started it can tell which one it is"); assert!(!w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.2", "id": 1, "method": "agents.list", "params": {}}), w.home())).contains("pid"));
+    assert_eq!(pid(&w, "b"), Some(l as i64), "a program that started it can tell which one it is"); assert!(!w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.3", "id": 1, "method": "participants.list", "params": {}}), w.home())).contains("pid"));
     unsafe { libc::kill(l, libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone")); assert_eq!(pid(&w, "b"), None);
     w.start("b", &["--resume-or-new"]); let t = w.tool("b", "inbox", json!({})); assert!(t.contains("You were interrupted") && t.contains("What is x?"), "{t}");
     w.tool("b", "answer", json!({"id": q, "text": "42"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
@@ -150,7 +150,7 @@ impl World {
         self.run(name, &format!("nc -U {}/broker.sock < {}", self.home(), f.display())).split('\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 }
-fn call(id: impl Into<Value>, method: &str, params: Value) -> Value { json!({"v": "em/0.2", "id": id.into(), "method": method, "params": params}) }
+fn call(id: impl Into<Value>, method: &str, params: Value) -> Value { json!({"v": "em/0.3", "id": id.into(), "method": method, "params": params}) }
 #[test] fn each_error_has_its_number_and_its_name() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); let id = |n: usize| format!("msg_{n:010}");
     let send = |n: usize, kind: &str, to: Value, about: Value, text: &str| call(n, "message.send", json!({"id": id(n), "kind": kind, "to": to, "parts": [{"type": "text", "text": text}], "reply_to": about}));
@@ -167,15 +167,15 @@ fn call(id: impl Into<Value>, method: &str, params: Value) -> Value { json!({"v"
 #[test] fn one_line_is_one_call_and_is_answered_with_its_id() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]);
     let text = |t: &str| json!({"kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": t}]});
-    let r = w.wire("a", &[call("first", "message.send", text("one\u{2028}two\u{85}\u{2029}three")), call(2, "agents.list", json!({})), call(Value::Null, "message.send", json!({"kind": "inform", "to": ["b"], "parts": [{"type": "data", "data": 1}], "priority": 1}))]);
+    let r = w.wire("a", &[call("first", "message.send", text("one\u{2028}two\u{85}\u{2029}three")), call(2, "participants.list", json!({})), call(Value::Null, "message.send", json!({"kind": "inform", "to": ["b"], "parts": [{"type": "data", "data": 1}], "priority": 1}))]);
     assert_eq!(r.iter().map(|x| x["id"].clone()).collect::<Vec<_>>(), [json!("first"), json!(2), Value::Null]); assert!(r.iter().all(|x| x["result"].is_object() || x["result"].is_array()), "{r:?}");
     assert!(w.hook("b", "stop").contains("one\u{2028}two"));
 }
 #[test] fn waiting_and_an_empty_report_change_nothing() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "SECRET-WORDS"}));
     let r = w.wire("b", &[call(1, "session.state", json!({"state": "idle"})), call(2, "delivery.wait", json!({"seconds": 2})), call(3, "delivery.wait", json!({"seconds": 2})), call(4, "delivery.take", json!({"point": "idle"}))]);
-    for i in [1, 2] { assert_eq!(r[i]["result"], json!({"pending": "idle"})); } let t = r[3]["result"]["text"].as_str().unwrap(); assert!(t.contains("SECRET-WORDS") && !t.contains("repeat="), "{t}");
-    w.wire("b", &[call(5, "delivery.confirm", json!({"receipt": r[3]["result"]["receipt"]}))]);
+    for i in [1, 2] { assert_eq!(r[i]["result"], json!({"pending": "idle"})); } let t = r[3]["result"]["items"][0]["text"].as_str().unwrap(); assert!(t.contains("SECRET-WORDS") && !t.contains("repeat="), "{t}");
+    w.wire("b", &[call(5, "delivery.confirm", json!({"receipt": [r[3]["result"]["items"][0]["receipt"]]}))]);
     for p in [json!({}), json!({"ref": ""}), json!({"ref": null})] { w.wire("b", &[call(6, "session.ref", p)]); } assert_eq!(w.status()["requests"][0]["state"], "open");
 }
 #[test] fn the_store_is_open_to_its_owner_only() {
@@ -287,7 +287,7 @@ impl World {
     let after = look(&w); assert_eq!(before.len(), after.len(), "{:?}", after.iter().filter(|x| !before.iter().any(|y| y.0 == x.0)).map(|x| &x.0).collect::<Vec<_>>()); for (x, y) in before.iter().zip(&after) { assert!(x == y, "{} was changed", x.0.display()); }
     // What it asks for is said on the command line, for this launch only, and it is no more than its own tools.
     let args = ["a", "b", "c", "d"].map(|n| std::fs::read_to_string(w.file(&format!("{n}.args"))).unwrap()).concat();
-    assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp__em\"]}").count(), 2, "{args}");
+    assert_eq!(args.matches(&format!("\"permissions\":{{\"allow\":[\"mcp__em\",\"Bash({EM} in-time:*)\"]}}")).count(), 2, "{args}");
     assert_eq!(args.matches("\"permissions\":{\"allow\":[\"mcp(em_em/*)\",\"command(").count(), 1, "{args}");
     assert_eq!(args.matches("approval").count(), args.matches("mcp_servers.em.default_tools_approval_mode").count(), "{args}");
     for x in ["dangerously", "bypass", "sandbox", "--yolo", "full-auto", "permission-mode", "trust"] { assert!(!args.contains(x), "{x}"); }
@@ -476,7 +476,7 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
     for x in ["a", "b"] { writeln!(o, "\ntools of {x}\n{}", w.run(x, &format!("echo '{}' | {EM} --home {} mcp", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), w.home()))).unwrap(); }
     // What differs at each run.
     let real = std::fs::canonicalize(&w.dir).unwrap().display().to_string(); let mut o = o.replace(&q, "MSG").replace(EM, "EM").replace(&real, "DIR").replace(&w.dir.display().to_string(), "DIR");
-    for (before, fits) in [("--session-id ", "0123456789abcdef-"), ("run/codex-", "0123456789"), ("\"pid\":", "0123456789"), ("\"created\":", "0123456789"), ("\"since\":", "0123456789"), ("_at\":\"", "0123456789-T:Z"), ("_at\":", "0123456789"), ("\"at\":", "0123456789"), ("\"thread\":\"thr_", "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"), ("\"ends\":", "0123456789"), ("\"host_ref\":\"", "0123456789abcdef-")] {
+    for (before, fits) in [("--session-id ", "0123456789abcdef-"), ("run/codex-", "0123456789"), ("\"pid\":", "0123456789"), ("\"created\":", "0123456789"), ("\"since\":", "0123456789"), ("_at\":\"", "0123456789-T:Z"), ("_at\":", "0123456789"), ("\"at\":", "0123456789"), ("age_s\":", "0123456789"), ("\"thread\":\"thr_", "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"), ("\"ends\":", "0123456789"), ("\"host_ref\":\"", "0123456789abcdef-")] {
         let mut out = String::new(); let mut rest = o.as_str(); while let Some(i) = rest.find(before) { let j = i + before.len(); out += &rest[..j]; rest = &rest[j..]; let n = rest.find(|c| !fits.contains(c)).unwrap_or(rest.len()); if n > 0 { out.push('N'); rest = &rest[n..]; } } out += rest; o = out;
     }
     let f = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/relied-on.txt"); if std::env::var_os("EM_RECORD").is_some() { std::fs::write(&f, &o).unwrap(); }

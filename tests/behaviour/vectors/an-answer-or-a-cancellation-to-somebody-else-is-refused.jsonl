@@ -1,0 +1,15 @@
+{"about": "An answer or a cancellation to somebody else is refused", "rules": ["EM-OBL-041"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "ask", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 1799, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "i", "agent": "i", "project": "/p", "tasks_from": ["b"], "conversation": "i"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "send", "session": "r", "id": "msg_00000000R1", "kind": "reply", "to": ["i"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
+{"ask": {"at": 2, "op": "send", "session": "r", "id": "msg_00000000R2", "kind": "reply", "to": ["b"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
+{"ask": {"at": 2, "op": "send", "session": "s", "id": "msg_00000000C1", "kind": "cancel", "to": ["a"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
+{"ask": {"at": 2, "op": "send", "session": "r", "id": "msg_00000000R3", "kind": "reply", "to": ["a", "i"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
+{"ask": {"at": 2, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": null, "checked": null, "interrupted": false, "late": null, "state": "open"}}}
+{"ask": {"at": 3, "op": "send", "session": "r", "id": "msg_00000000R1", "kind": "reply", "to": ["a"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000R1", "repeat": false}}}
+{"ask": {"at": 4, "op": "send", "session": "r", "id": "msg_00000000R1", "kind": "reply", "to": ["i"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"error": "invalid"}}
+{"ask": {"at": 4, "op": "send", "session": "r", "id": "msg_00000000R1", "kind": "reply", "to": ["a"], "parts": [{"type": "text", "text": "install"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000R1", "repeat": true}}}

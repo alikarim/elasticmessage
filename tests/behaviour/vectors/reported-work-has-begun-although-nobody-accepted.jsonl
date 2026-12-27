@@ -1,0 +1,11 @@
+{"about": "Work that was reported to the person has begun: the start limit does not end the task", "rules": ["EM-LIM-012"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": 300, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 5, "op": "take", "session": "B", "point": "working", "claim": "k1"}, "answer": {"ok": [{"left": 295, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 5, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 10, "op": "take", "session": "B", "point": "idle", "claim": "k2"}, "answer": {"ok": [{"interrupted": false, "left": 290, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 10, "op": "take", "session": "B", "point": "idle", "claim": "k3"}, "answer": {"ok": [{"interrupted": false, "left": 290, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 10, "op": "take", "session": "B", "point": "idle", "claim": "k4"}, "answer": {"ok": []}}
+{"ask": {"at": 20, "op": "send", "session": "B", "id": "msg_0000000002", "kind": "progress", "to": [], "parts": [{"type": "text", "text": "here it is"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null, "attempt": 1}, "answer": {"ok": {"id": "msg_0000000002", "repeat": false}}}
+{"ask": {"at": 310, "op": "send", "session": "B", "id": "msg_0000000003", "kind": "done", "to": [], "parts": [{"type": "text", "text": "here it is"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null, "attempt": 1}, "answer": {"ok": {"id": "msg_0000000003", "repeat": false}}}

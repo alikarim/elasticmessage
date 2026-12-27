@@ -1,0 +1,13 @@
+{"about": "A confirmed check is over when the task is", "rules": ["EM-LIM-018"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": 10, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 9, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "conversation", "session": "r", "conversation": "x"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "take", "session": "r", "point": "working", "claim": "2"}, "answer": {"ok": [{"cause": null, "left": null, "notice": "msg_0000000001", "says": "check", "state": "uncertain"}]}}
+{"ask": {"at": 3, "op": "confirm", "session": "r", "claim": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 10, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 1, "cause": "not_accepted", "checked": "asked", "interrupted": true, "late": null, "state": "expired"}}}
+{"ask": {"at": 11, "op": "take", "session": "r", "point": "inbox", "claim": "3"}, "answer": {"ok": [{"cause": "not_accepted", "left": null, "notice": "msg_0000000001", "says": "unwanted", "state": "expired"}]}}
+{"ask": {"at": 11, "op": "confirm", "session": "r", "claim": "3"}, "answer": {"ok": null}}
+{"ask": {"at": 12, "op": "take", "session": "r", "point": "idle", "claim": "i"}, "answer": {"ok": []}}

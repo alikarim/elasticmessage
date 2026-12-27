@@ -38,7 +38,7 @@ impl Timed {
     /// A call as this agent, straight to the broker.
     fn call(&self, who: &str, method: &str, params: Value) -> Value { let r = self.reply(who, method, params); assert!(r["error"].is_null(), "{r}"); r["result"].clone() }
     fn reply(&self, who: &str, method: &str, params: Value) -> Value {
-        let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
+        let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
         serde_json::from_str(&self.w.run(who, &format!("nc -U {}/broker.sock < {}", self.w.home(), f.display()))).unwrap()
     }
     fn send(&self, kind: &str, text: &str, life: Option<u32>) -> String { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": text}]}); if let Some(l) = life { p["expires_in_s"] = json!(l); } self.call("a", "message.send", p)["id"].as_str().unwrap().into() }
@@ -51,23 +51,31 @@ impl Timed {
     let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.pass(59); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }
 #[test] fn an_unconfirmed_message_is_free_again_after_exactly_five_seconds() {
-    let mut t = Timed::new(); t.send("inform", "hello", None); assert!(t.take()["text"].as_str().unwrap().contains("hello"));
-    t.pass(4); assert!(t.take().is_null()); t.pass(1); assert!(t.take()["text"].as_str().unwrap().contains("hello"));
+    let mut t = Timed::new(); t.send("inform", "hello", None); assert!(t.take()["items"][0]["text"].as_str().unwrap().contains("hello"));
+    t.pass(4); assert!(t.take().is_null()); t.pass(1); assert!(t.take()["items"][0]["text"].as_str().unwrap().contains("hello"));
 }
 /// The program that reads for the agent uses the same clock as the broker.
 #[test] fn a_long_request_that_expires_while_it_is_kept_is_not_shown() {
     let mut t = Timed::new(); let q = t.send("ask", &"1😀".repeat(4000), Some(60)); assert!(t.w.hook("b", "tool").contains("`inbox`")); t.pass(60); assert_eq!(t.state(&q), "expired");
     let got = t.w.tool("b", "inbox", json!({})); assert!(!got.contains("1😀1😀") && got.contains("Do not act on"), "{got}");
 }
-#[test] fn after_sleep_a_request_expires_with_the_next_run_of_the_clock() {
-    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.sleep(3600); assert_eq!(t.state(&q), "open", "the broker has not run yet"); t.pass(1); assert_eq!(t.state(&q), "expired");
+#[test] fn after_sleep_a_request_has_expired_for_whoever_looks_first() {
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.sleep(3600); assert_eq!(t.state(&q), "expired", "whoever looks finds it over (em/0.3, T1)");
 }
-#[test] fn what_ran_out_while_the_computer_was_off_has_expired_after_the_restart() {
-    let mut t = Timed::new(); let (long, short) = (t.send("ask", "x", Some(600)), t.send("ask", "y", Some(60))); t.restart(120); assert_eq!(t.state(&short), "expired"); assert_eq!(t.state(&long), "open");
+/// em/0.3, T4: how long the computer was off, nobody knows, whatever its clock shows. Only what has surely passed counts.
+#[test] fn the_time_off_is_not_guessed_after_a_restart() {
+    let mut t = Timed::new(); let q = t.send("ask", "y", Some(120)); t.pass(60); /* now it is stored how much has passed */ t.restart(120); assert_eq!(t.state(&q), "open"); t.pass(59); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+}
+/// T4: what still had a delivery or start limit to meet is not handed over after a restart of the computer. If only the broker stops, nothing is in doubt.
+#[test] fn an_unmet_limit_is_in_doubt_only_after_a_restart_of_the_computer() {
+    let mut t = Timed::new(); let send = |t: &Timed, kind: &str, field: &str| { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": field}]}); p[field] = json!(300); t.call("a", "message.send", p)["id"].as_str().unwrap().to_string() };
+    let (task, start, ask, free) = (send(&t, "task", "deliver_within_s"), send(&t, "task", "start_within_s"), send(&t, "ask", "deliver_within_s"), t.send("task", "x", None)); let now = |t: &Timed, id: &str| { let v = t.w.status(); let r = v["requests"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap().clone(); (r["state"].as_str().unwrap().to_string(), r["why"].as_str().map(String::from)) };
+    t.without_broker(100, 0); for q in [&task, &start, &ask, &free] { assert_eq!(now(&t, q), ("open".into(), None)); }
+    t.restart(1); let doubt = Some("time_unknown".to_string()); assert_eq!(now(&t, &task), ("uncertain".into(), doubt.clone())); assert_eq!(now(&t, &start), ("uncertain".into(), doubt.clone())); assert_eq!(now(&t, &ask), ("expired".into(), doubt)); assert_eq!(now(&t, &free), ("open".into(), None));
 }
 /// How long a call waits does not depend on the time of day.
 #[test] fn waiting_ends_by_the_time_that_has_passed() {
-    let mut t = Timed::new(); let f = t.w.file("wait"); std::fs::write(&f, json!({"v": "em/0.2", "id": 1, "method": "delivery.wait", "params": {"seconds": 30}}).to_string() + "\n").unwrap(); let out = t.w.file("waited");
+    let mut t = Timed::new(); let f = t.w.file("wait"); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": "delivery.wait", "params": {"seconds": 30}}).to_string() + "\n").unwrap(); let out = t.w.file("waited");
     // Started by the agent's own shell, so the broker knows who asks. `sleep` keeps the connection open: who hangs up is not waited for.
     std::fs::write(t.w.file("b.do"), format!("(cat {}; sleep 40) | nc -U {}/broker.sock > {} 2>&1 &\n", f.display(), t.w.home(), out.display())).unwrap(); let said = || std::fs::read_to_string(&out).unwrap_or_default();
     for _ in 0..3 { t.jump(86400); std::thread::sleep(Duration::from_millis(700)); assert_eq!(said(), "", "a day later on the wall, but no time has passed"); }
@@ -79,7 +87,7 @@ impl Timed {
     let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.jump(-3600); t.pass(59); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }
 #[test] fn a_clock_that_goes_back_does_not_hold_an_unconfirmed_message() {
-    let mut t = Timed::new(); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.jump(-3600); t.pass(4); assert!(t.take().is_null()); t.pass(1); assert!(t.take()["text"].as_str().unwrap().contains("hello"));
+    let mut t = Timed::new(); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.jump(-3600); t.pass(4); assert!(t.take().is_null()); t.pass(1); assert!(t.take()["items"][0]["text"].as_str().unwrap().contains("hello"));
 }
 #[test] fn a_clock_that_goes_back_does_not_silence_a_sender() {
     let mut t = Timed::new(); for _ in 0..20 { t.send("inform", "x", None); } t.jump(-3600);
@@ -88,7 +96,7 @@ impl Timed {
 /// The broker cannot know how long it was off. It counts on from the latest moment that it stored, and from there exactly.
 #[test] fn a_clock_that_went_back_while_the_broker_was_off() {
     let mut t = Timed::new(); let q = t.send("ask", "x", Some(60)); t.send("inform", "hello", None); assert!(!t.take().is_null()); t.restart(-3600); assert_eq!(t.state(&q), "open");
-    t.pass(5); assert!(t.take()["text"].as_str().unwrap().contains("hello")); t.pass(54); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+    t.pass(5); assert!(t.take()["items"].as_array().unwrap().iter().any(|i| i["text"].as_str().unwrap().contains("hello"))); t.pass(54); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }
 /// Back, and then right again: the hour is not counted twice, nor lost when the computer sleeps after it.
 #[test] fn back_and_forth_counts_once() {
@@ -125,16 +133,16 @@ impl Timed {
 #[test] fn time_since_the_restart_counts_before_the_broker_runs() {
     let mut t = Timed::new(); let (short, long) = (t.send("ask", "x", Some(120)), t.send("ask", "y", Some(180))); t.jump(-3600); t.pass(1); t.restart_late(10, 120); assert_eq!(t.state(&short), "expired"); assert_eq!(t.state(&long), "open"); t.pass(58); assert_eq!(t.state(&long), "open"); t.pass(1); assert_eq!(t.state(&long), "expired");
 }
-/// With a right clock the time off counts, and what has passed since the restart is part of it, not added to it.
+/// What has passed since the restart is certain, also with a right clock; the time off is not (em/0.3, T4).
 #[test] fn time_since_the_restart_is_not_counted_twice() {
-    let mut t = Timed::new(); let q = t.send("ask", "x", Some(200)); t.restart_late(10, 120); assert_eq!(t.state(&q), "open"); t.pass(69); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
+    let mut t = Timed::new(); let q = t.send("ask", "x", Some(200)); t.restart_late(10, 120); assert_eq!(t.state(&q), "open"); t.pass(80); /* one second passed after the last checkpoint and before the restart: it is not certain */ assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired");
 }
 /// People read the time of day, also after it was set, and the order stays.
 #[test] fn what_people_read_shows_the_time_of_day() {
     let mut t = Timed::new(); let mut days = vec![]; let mut ids = vec![]; for set in [0, 7200, -3600, -86400] { t.jump(set); ids.push(t.send("ask", &format!("{set}"), None)); days.push(t.wall); }
     let all = t.w.status(); for (id, day) in ids.iter().zip(&days) { assert_eq!(all["requests"].as_array().unwrap().iter().find(|r| r["id"] == id.as_str()).unwrap()["history"][0]["at"], *day); }
     // Only the person may read conversations, and this test is no agent.
-    let text = { use std::io::{BufRead, BufReader, Write}; let mut c = std::os::unix::net::UnixStream::connect(t.w.file("h/broker.sock")).unwrap(); writeln!(c, "{}", json!({"v": "em/0.2", "id": 1, "method": "messages.list", "params": {}})).unwrap(); let mut l = String::new(); BufReader::new(c).read_line(&mut l).unwrap(); serde_json::from_str::<Value>(&l).unwrap()["result"].clone() }; let shown: Vec<_> = text["messages"].as_array().unwrap().iter().filter_map(|m| Some((m["id"].as_str()?.to_string(), m["created_at"].as_str()?.to_string()))).filter(|m| ids.contains(&m.0)).collect();
+    let text = { use std::io::{BufRead, BufReader, Write}; let mut c = std::os::unix::net::UnixStream::connect(t.w.file("h/broker.sock")).unwrap(); writeln!(c, "{}", json!({"v": "em/0.3", "id": 1, "method": "messages.list", "params": {}})).unwrap(); let mut l = String::new(); BufReader::new(c).read_line(&mut l).unwrap(); serde_json::from_str::<Value>(&l).unwrap()["result"].clone() }; let shown: Vec<_> = text["messages"].as_array().unwrap().iter().filter_map(|m| Some((m["id"].as_str()?.to_string(), m["created_at"].as_str()?.to_string()))).filter(|m| ids.contains(&m.0)).collect();
     let day = |t: i64| { let o = std::process::Command::new("date").args(["-u", "-r", &t.to_string(), "+%Y-%m-%dT%H:%M:%SZ"]).output().unwrap(); String::from_utf8(o.stdout).unwrap().trim().to_string() }; assert_eq!(shown.len(), 4, "{text}"); for (id, at) in &shown { assert_eq!(*at, day(days[ids.iter().position(|x| x == id).unwrap()])); }
 }
 /// The program that reads for the agent counts the same way: what it keeps is still its own, whatever the clock says.
@@ -151,8 +159,37 @@ impl Timed {
     let mut t = Timed::new(); t.boot = 0; t.write(); t.send("ask", &format!("{}END", "\u{1}😀".repeat(3998)), None); assert!(t.w.hook("b", "tool").contains("`inbox`"));
     let (one, two) = (t.w.tool("b", "inbox", json!({})), t.w.tool("b", "inbox", json!({}))); assert!(one.starts_with("Part 1 of 2") && !one.contains("END"), "{one}"); assert!(two.contains("END"), "{two}");
 }
-/// The broker stopped 15 minutes before the computer, which was off for 10 seconds and has run for 120. With a right clock
-/// all of it counts. With a clock that is behind, only the 120 are certain.
+/// The broker stopped 15 minutes before the computer, which was off for 10 seconds and has run for 120. Only
+/// these 120 are certain, whatever the clock shows, and what had passed when the broker last stored it: 2 seconds before, or just then, because the clock was set (em/0.3, T4).
 #[test] fn what_a_restart_of_the_computer_can_hide() {
-    for (set, counted) in [(0, 1030), (-3600, 120)] { let mut t = Timed::new(); t.jump(set); t.pass(1); let q = t.send("ask", "x", Some(1200)); t.restart_late(910, 120); t.pass(1200 - counted - 1); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired"); }
+    for (set, counted) in [(0, 118), (-3600, 120)] { let mut t = Timed::new(); t.jump(set); t.pass(1); let q = t.send("ask", "x", Some(1200)); t.restart_late(910, 120); t.pass(1200 - counted - 1); assert_eq!(t.state(&q), "open"); t.pass(1); assert_eq!(t.state(&q), "expired"); }
+}
+/// em/0.3, D2 and D3: a text of several messages, too long for the host. Each has its own time and is confirmed by itself.
+#[test] fn a_late_message_is_left_out_of_a_long_text_and_the_rest_is_read() {
+    for (wait, late) in [(3, false), (20, true)] {
+        let mut t = Timed::new(); t.send("inform", &"😀".repeat(6000), None); t.call("a", "message.send", json!({"kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "2😀".repeat(1000)}], "deliver_within_s": 10}));
+        assert!(t.w.hook("b", "tool").contains("`inbox`")); let state = |t: &Timed| { let c = rusqlite::Connection::open(t.w.file("h/em.db")).unwrap(); let mut s = c.prepare("SELECT state FROM deliveries WHERE recipient='b' ORDER BY message_seq").unwrap(); s.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect::<Vec<_>>() };
+        let mut n = 0; let mut got = String::new(); let inbox = |t: &Timed| t.w.tool("b", "inbox", json!({}));
+        // The first message alone takes more than one part.
+        got += &inbox(&t); assert!(got.starts_with("Part 1 of") && got.contains("😀😀") && !got.contains("2😀2"), "{got}"); assert_eq!(state(&t), ["claimed", "claimed"]);
+        t.pass(wait); while n < 5 { let x = inbox(&t); n += 1; if x.contains("Nothing is waiting") { break; } got += &x; }
+        assert!(n < 5); assert_eq!(got.contains("2😀2"), !late, "{got}"); assert_eq!(state(&t), ["injected", if late { "expired" } else { "injected" }]);
+        if late { let told = t.w.tool("a", "inbox", json!({})); assert!(told.contains("may have seen it"), "{told}"); }
+    }
+}
+/// em/0.3 through the tools that an agent has: the limits, and the permission with its time.
+#[test] fn an_agent_sets_the_limits_and_asks_before_it_begins() {
+    let mut t = Timed::new(); let id = |s: String| s[s.find("msg_").unwrap()..].split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap().to_string();
+    let task = |t: &Timed, text: &str| id(t.w.tool("a", "task", json!({"to": "b", "text": text, "deliver_within_s": 60, "start_within_s": 300, "expires_in_s": 1800}))); let answer = |t: &Timed, q: &str, outcome: &str| t.w.tool("b", "answer", json!({"id": q, "text": "x", "outcome": outcome}));
+    let one = task(&t, "deploy 41"); let two = task(&t, "deploy 42"); let got = t.w.tool("b", "inbox", json!({})); assert!(got.contains("deploy 41") && got.contains("If it is an error, do not begin"), "{got}");
+    t.pass(10); let a = t.w.tool("b", "answer", json!({"id": one, "outcome": "accepted"})); assert!(a.contains("290 seconds"), "without a text: {a}");
+    let check = a.split('`').find(|x| x.contains(" in-time ")).unwrap().to_string(); let deploy = |t: &Timed| t.w.run("b", &format!("{check}echo DEPLOYED 2>&1")); assert_eq!(t.state(&one), "accepted");
+    // Another task gets its permission now and is held up until the time is over.
+    let held = task(&t, "deploy 40"); t.w.tool("b", "inbox", json!({})); let h = t.w.tool("b", "answer", json!({"id": held, "outcome": "accepted"})); let held = h.split('`').find(|x| x.contains(" in-time ")).unwrap().to_string();
+    t.pass(288); assert!(deploy(&t).contains("DEPLOYED"), "{check}"); assert!(!deploy(&t).contains("DEPLOYED"), "one start for each attempt"); t.pass(12); assert!(!t.w.run("b", &format!("{held}echo DEPLOYED")).contains("DEPLOYED"), "held up, so it does not run"); assert_eq!((t.state(&one), t.state(&two)), ("accepted".into(), "expired".into())); let a = answer(&t, &two, "accepted"); assert!(a.starts_with("Not granted: do not begin."), "{a}");
+    // One program that asks twice has one permission; another program that asks for the same attempt has none.
+    let three = task(&t, "deploy 43"); t.w.tool("b", "inbox", json!({})); let q = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "answer", "arguments": {"id": three, "outcome": "accepted"}}});
+    let both = t.w.run("b", &format!("printf '%s\\n%s\\n' '{q}' '{q}' | {EM} --home {} mcp", t.w.home())); assert_eq!((both.matches("You may begin within").count(), both.matches(" in-time ").count()), (2, 2), "{both}");
+    let other = t.w.tool("b", "answer", json!({"id": three, "outcome": "accepted"})); assert!(other.contains("already accepted") && !other.contains(" in-time "), "{other}");
+    t.w.tool("a", "tell", json!({"to": "b", "text": "note-7", "deliver_within_s": 30})); t.pass(30); assert!(!t.w.tool("b", "inbox", json!({})).contains("note-7")); assert!(t.w.tool("a", "inbox", json!({})).contains("not delivered"));
 }

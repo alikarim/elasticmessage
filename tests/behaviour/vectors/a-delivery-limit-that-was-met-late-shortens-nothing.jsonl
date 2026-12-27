@@ -1,0 +1,13 @@
+{"about": "A delivery limit that was met late shortens nothing", "rules": ["EM-LIM-008", "EM-LIM-017"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": 2, "start_within_s": 300, "expires_in_s": 100}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": 5, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 4, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "send", "session": "r", "id": "msg_00000000A1", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "A1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"attempt": 1, "left": 95, "state": "accepted", "why": null}}}
+{"ask": {"at": 120, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"ok": null}}
+{"ask": {"at": 121, "op": "take", "session": "r", "point": "working", "claim": "2"}, "answer": {"ok": [{"attempt": 2, "check_first": true, "left": 5, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 124, "op": "confirm", "session": "r", "claim": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 125, "op": "send", "session": "r", "id": "msg_00000000A2", "kind": "accept", "to": [], "parts": [{"type": "text", "text": "A2"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null, "attempt": 2}, "answer": {"ok": {"attempt": 2, "left": 95, "state": "accepted", "why": null}}}
+{"ask": {"at": 180, "op": "send", "session": "r", "id": "msg_00000000D1", "kind": "done", "to": [], "parts": [{"type": "text", "text": "D1"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null, "attempt": 2}, "answer": {"ok": {"id": "msg_00000000D1", "repeat": false}}}
+{"ask": {"at": 180, "op": "request", "id": "msg_0000000001"}, "answer": {"ok": {"attempt": 2, "cause": null, "checked": null, "interrupted": false, "late": "late", "state": "answered"}}}

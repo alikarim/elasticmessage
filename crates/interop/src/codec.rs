@@ -301,7 +301,7 @@ impl Codec for Proto {
             C::Path(x) => Part::File { path: Some(x), blob: None, media_type, lines }, C::Blob(x) => Part::File { path: None, blob: Some(x), media_type, lines },
         }) }).collect::<Result<_>>()?;
         let m = Message { v: p.v, id: p.id, seq: p.seq, thread: p.thread, from: p.from, to: p.to, kind: *Kind::ALL.get((p.kind - 1) as usize).context("kind")?, parts, reply_to: p.reply_to,
-            timing: if p.timing == 1 { Timing::TurnEnd } else { Timing::Soon }, expires_in_s: p.expires_in_s, hops: p.hops,
+            timing: if p.timing == 1 { Timing::TurnEnd } else { Timing::Soon }, expires_in_s: p.expires_in_s, deliver_within_s: None, start_within_s: None, attempt: None, hops: p.hops,
             origin: p.origin.map(|o| Origin { protocol: o.protocol, source: o.source, id: o.id }), meta: p.meta.map(|s| from_struct(&s)).unwrap_or_default(), created_at: p.created_at };
         let Value::Object(o) = m.value() else { unreachable!() };
         Ok(o)

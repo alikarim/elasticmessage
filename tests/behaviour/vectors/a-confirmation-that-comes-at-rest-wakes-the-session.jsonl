@@ -1,0 +1,11 @@
+{"about": "A confirmation that comes at rest wakes the session for the reminder", "rules": ["EM-DLV-030"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 2, "op": "take", "session": "r", "point": "idle", "claim": "i"}, "answer": {"ok": []}}
+{"ask": {"at": 2, "op": "state", "session": "r", "state": "idle"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "pending", "session": "r"}, "answer": {"ok": false}}
+{"ask": {"at": 3, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "pending", "session": "r"}, "answer": {"ok": true}}
+{"ask": {"at": 3, "op": "take", "session": "r", "point": "idle", "claim": "j"}, "answer": {"ok": [{"interrupted": false, "left": null, "owed": "msg_0000000001"}]}}

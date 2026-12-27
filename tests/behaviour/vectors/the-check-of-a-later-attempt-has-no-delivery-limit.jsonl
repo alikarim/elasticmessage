@@ -1,0 +1,11 @@
+{"about": "The text was shown in the first attempt, so the check in the second has no delivery limit", "rules": ["EM-ATT-008", "EM-CHK-004"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "expires_in_s": 19, "deliver_within_s": 7, "start_within_s": 8}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "B", "point": "working", "claim": "k1"}, "answer": {"ok": [{"left": 6, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "B", "claim": "k1"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "conversation", "session": "B", "conversation": "c3"}, "answer": {"ok": null}}
+{"ask": {"at": 1, "op": "retry", "id": "msg_0000000001", "attempt": 1, "findings": "all"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "take", "session": "B", "point": "working", "claim": "k2"}, "answer": {"ok": [{"attempt": 2, "check_first": true, "left": 6, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 2, "op": "conversation", "session": "B", "conversation": "c4"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "take", "session": "B", "point": "inbox", "claim": "k3"}, "answer": {"ok": [{"attempt": 2, "cause": null, "left": null, "notice": "msg_0000000001", "says": "check", "state": "uncertain"}]}}

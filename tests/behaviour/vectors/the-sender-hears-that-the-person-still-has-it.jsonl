@@ -1,0 +1,6 @@
+{"about": "The outcome limit passes while the person has the task: the sender is told", "rules": ["EM-LIM-018"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": ["b"], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 1857, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "expires_in_s": 45, "deliver_within_s": 8}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1861, "op": "take", "session": "B", "point": "inbox", "claim": "k1"}, "answer": {"ok": [{"left": 5, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1915, "op": "messages", "session": null, "limit": 5, "side": null, "of": null}, "answer": {"ok": {"items": [{"message": "msg_0000000001"}, {"notice": "msg_0000000001"}, {"notice": "msg_0000000001"}, {"notice": "msg_0000000001"}], "more": false}}}

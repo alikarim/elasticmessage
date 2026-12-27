@@ -1,0 +1,5 @@
+{"about": "The limit that was over first acts first, although both are found at once", "rules": ["EM-LIM-001"]}
+{"ask": {"at": 0, "op": "open", "session": "A", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "c1"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "B", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "c2"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "A", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do this"}], "reply_to": null, "timing": null, "deliver_within_s": 39, "start_within_s": 72, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 3000, "op": "history", "id": "msg_0000000001"}, "answer": {"ok": [[0, "open", null], [39, "expired", "undelivered"]]}}

@@ -25,16 +25,51 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.2</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="current">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>What a broker does at each call</h1>
-<p><a href="guarantees.html">Guarantees</a> says what must hold. This page says what a broker does, so that two of them behave alike. It was written after a second broker had been made from the specification alone, and had to guess in 88 places (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>).</p>
-<p>Limits have the values of <a href="delivery.html#limits">Delivery &amp; obligations</a>. &quot;Live&quot; means <code>open</code> or <code>accepted</code>. &quot;With the person&quot; means <code>escalated</code> or <code>uncertain</code>. &quot;Closed&quot; means a final state.</p>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="current">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>What a broker does at each call</h1>
+<p><a href="guarantees.html">Guarantees</a> says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>).</p>
+<p><strong>How to read this.</strong> Everything here binds, unless it says that it explains. &quot;Is refused&quot;, &quot;is not handed over&quot; and the like mean MUST and MUST NOT. Rules with a label, such as D3, are named by it on other pages.</p>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Live</strong></td>
+<td>A request is live while it is <code>open</code> or <code>accepted</code>. A session is live while its program runs</td>
+</tr>
+<tr>
+<td><strong>With the person</strong></td>
+<td><code>escalated</code> or <code>uncertain</code></td>
+</tr>
+<tr>
+<td><strong>Closed</strong></td>
+<td>In a final state</td>
+</tr>
+<tr>
+<td><strong>Handed over</strong></td>
+<td>Claimed at least once since the last asking, whether or not that was confirmed. &quot;In any attempt&quot; says that earlier askings count too</td>
+</tr>
+<tr>
+<td><strong>The last asking</strong></td>
+<td>The sending, or the last time that the person gave the request back</td>
+</tr>
+<tr>
+<td><strong>The sender, the receiver</strong> of a request</td>
+<td>Who asked, and who owes the answer</td>
+</tr>
+</tbody></table>
+<p>Participant, program, adapter, shown and conversation are explained in <a href="guarantees.html#terms">Guarantees</a>. Limits that the sender does not choose have the values of <a href="delivery.html#limits">Delivery &amp; obligations</a>.</p>
 <h2 id="time">Time</h2>
+<p>The broker&#39;s clock runs at least once a second, and does what is due although nobody calls. It applies the limits that are over (T1), then ends the sessions whose program is gone, then gives to the person the requests that are due and have no reminders left, if their session is at rest. It does so even if a message waits: this must not depend on an adapter.</p>
 <ul>
-<li>The broker&#39;s clock runs at least once a second. In this order it ends the sessions whose program is gone, expires requests, and escalates for idle sessions the requests that are due and have no reminders left. It does so even if a delivery is free: this must not depend on an adapter.</li>
-<li>A moment counts as reached at exactly its second.</li>
-<li><strong>A lease needs no clock.</strong> Whether it is over is decided when somebody claims. Until then the old confirmation still counts.</li>
-<li><strong>The life of a request needs the clock.</strong> Until the clock has run, the request can still be answered.</li>
+<li><strong>T1.</strong> Limits come before sessions. The broker applies every limit that is over before it does anything else with a request, in the same transaction. This holds also for a call that only reads or is then refused: what the limits did stays, and the call itself changes nothing. Whether anybody looks changes nothing: each limit acts once, at its own moment, in the order of these moments. In the same second: delivery, start, outcome. The end of a program counts from when the broker notices it, so limits that passed while the broker was stopped act before it. What happens at the same moment goes limit by limit in the order of the messages, and otherwise session by session in the order in which these were opened, and within a session in the order of the messages. Of two notices about one event, the one to the sender comes first.</li>
+<li><strong>T2.</strong> At exactly its moment a limit is over, and so is a claim after exactly 5 seconds.</li>
+<li><strong>T3.</strong> Limits count the time that has passed, also while the computer sleeps or the broker&#39;s program is stopped. Setting the clock changes nothing. If only the broker&#39;s program restarts, limits and claims go on.</li>
+<li><strong>T4. If the computer restarted and the broker cannot know how long it was off, it does not guess.</strong> What still had a delivery or start limit to meet is not handed over: a <code>task</code> goes to the person as <code>uncertain</code>, an <code>ask</code> or <code>inform</code> ends as <code>expired</code>, and the sender is told. All with the cause <code>time_unknown</code>. The limits go on counting what has surely passed. The restart ends the claims, so limits come first (D1), then this doubt, then the end of the sessions. A <code>task</code> that is with the person already stays as it is; an <code>ask</code> with an unmet delivery limit ends then too. What is closed stays as it is. For the requests that were there at the restart, an outcome that did not surely miss its outcome limit is from then on marked <code>unknown</code> instead of in time (P5). That holds for the <code>reply</code> to a question too.</li>
 </ul>
+<p><strong>The end of a claim needs no clock</strong> otherwise: whether it is over is decided when somebody wants to claim the message again. Until then the old confirmation still counts (D6).</p>
 <h2 id="sessions">Sessions</h2>
 <table>
 <thead>
@@ -45,11 +80,11 @@
 </thead>
 <tbody><tr>
 <td>Open</td>
-<td>Refused with <code>denied</code> if the agent has a live session, or belongs to another project; with <code>invalid</code> if the name is reserved or malformed. The state is <code>starting</code>. Then the interruption rules are applied, at once: a live request that was given out to any other conversation becomes <code>uncertain</code>. <strong>A session that names no conversation is another conversation</strong>, also if it names one later. <strong>An <code>open</code> task whose requester this session takes no tasks from becomes <code>escalated</code>.</strong> The person allowed it for an earlier session. All of these changes are made in the order of the requests</td>
+<td>Refused with <code>denied</code> if the participant has a live session, or belongs to another project; with <code>invalid</code> if the name is reserved or malformed. The state is <code>starting</code>. Then the rules for an <a href="#interruption">interruption</a> are applied, at once: a live request that was handed over in any other conversation becomes <code>uncertain</code>. <strong>A session that names no conversation is another conversation</strong>, also if it names one later. Tasks that this session may not have go to the person (D8)</td>
 </tr>
 <tr>
 <td>Conversation reported</td>
-<td>The first name after none changes nothing. The same name changes nothing. <strong>Another name means that the conversation has changed inside the program</strong>: every live request that was given out becomes <code>uncertain</code></td>
+<td>The first name after none changes nothing. The same name changes nothing. <strong>Another name means that the conversation has changed inside the program</strong>: every live request that was handed over becomes <code>uncertain</code></td>
 </tr>
 <tr>
 <td>State reported</td>
@@ -57,19 +92,18 @@
 </tr>
 <tr>
 <td>End</td>
-<td>Every live task that was given out becomes <code>uncertain</code>. What was given out and not confirmed is <code>queued</code> again</td>
+<td>Every live task that was handed over becomes <code>uncertain</code>. An <code>ask</code> or <code>inform</code> that was handed over and not confirmed is <code>queued</code> again</td>
 </tr>
 </tbody></table>
 <ul>
-<li>&quot;Given out&quot; means claimed at least once since it was sent or last retried, whether or not that was confirmed.</li>
-<li>What was given out before the session named its conversation belongs to the conversation that it then names.</li>
+<li>What was handed over before the session named its conversation belongs to the conversation that it then names.</li>
 <li>A session that was never opened is refused like one that has ended. A report without a name for the conversation changes nothing.</li>
 <li>Any call for a session that has ended is refused with <code>denied</code>.</li>
 <li>Permission to give tasks, and the project, are those of the receiver&#39;s <strong>live</strong> session. Without one, a task is refused.</li>
-<li>A request that is already with the person stays as it is when sessions come and go.</li>
+<li>A request that is already with the person stays there, with its state and cause, when sessions come and go. It can count as interrupted then (I1).</li>
 </ul>
 <h2 id="is-something-pending">Is something pending?</h2>
-<p>A delivery is <strong>free</strong> if it is <code>queued</code>, or its lease is over, or another session holds it. This is also so when its attempts are used up: only a take finds that out, and nobody may be left waiting for it.</p>
+<p>A delivery is <strong>free</strong> if it is <code>queued</code>, or its claim is over, or another session holds it; but not while its request is with the person, nor in the 5 seconds after a release (D2). It is also free when its attempts are used up: only a take finds that out, and nobody may be left waiting for it.</p>
 <table>
 <thead>
 <tr>
@@ -83,14 +117,14 @@
 </tr>
 <tr>
 <td><code>idle</code></td>
-<td>Any delivery is free, or a request is due and has reminders left</td>
+<td>A delivery is free that is not an <code>accept</code> (D9), or a request is due and has reminders left, or a check has a reminder left (C6)</td>
 </tr>
 <tr>
 <td><code>starting</code>, <code>blocked</code></td>
 <td>Never</td>
 </tr>
 </tbody></table>
-<p>A request is <strong>owed</strong> when it is live and its delivery was confirmed. It is <strong>due</strong> when it is owed and does not wait for the debtor&#39;s own question.</p>
+<p>A request is <strong>owed</strong> when it is live and a delivery of it was confirmed since the last asking (D7). It is <strong>due</strong> when it is owed and does not wait for the receiver&#39;s own question.</p>
 <h2 id="take">Take</h2>
 <table>
 <thead>
@@ -107,25 +141,25 @@
 </tr>
 <tr>
 <td><code>turn_end</code>, <code>idle</code></td>
-<td>All</td>
-<td>Only if nothing was given: requests that are due and have no reminders left are escalated; the others that are due are given back, each using one reminder</td>
+<td>All; an <code>accept</code> only beside something else (D9)</td>
+<td>Only if nothing was given: requests that are due and have no reminders left go to the person as <code>escalated</code>; the others that are due are shown again, each using one reminder. If there was none, the check (C6)</td>
 </tr>
 <tr>
 <td><code>inbox</code></td>
 <td>All</td>
-<td>In any case, everything that is <strong>owed</strong>, also what is not due. This uses a reminder only for a request that is given back after an interruption and still has one left</td>
+<td>In any case, everything that is <strong>owed</strong>, also what is not due. This uses a reminder only for a request that is shown again after an interruption and still has one left. Then the check (C6)</td>
 </tr>
 </tbody></table>
 <ul>
 <li>Deliveries come in the order of <code>seq</code>, notices among them. Owed requests follow, oldest first.</li>
-<li>A claim is refused silently once the allowed attempts are used up: the delivery becomes <code>failed</code>, and the sender is told. <strong>If it was a live request, it becomes <code>escalated</code></strong>, or a task would stay open for ever.</li>
-<li><code>repeat</code> marks a message that was given out before, for any reason.</li>
+<li>A claim is refused silently once the five attempts are used up: the delivery becomes <code>failed</code>, and the sender is told. <strong>If it was a live request, it becomes <code>escalated</code></strong>, or a task would stay open for ever.</li>
+<li><code>repeat</code> marks a message that was handed over before, for any reason.</li>
 <li>&quot;Interrupted&quot; marks an owed request the first time it is shown to a session other than the one that last saw it.</li>
-<li><strong>After any retry</strong> a request carries the warning that it may already be done, each time it is shown.</li>
-<li><strong>The request that waited comes along</strong> with every message about the question that is given once the question is closed, any notice included, but only once in a take. The request must be owed. <strong>One that was not given out does not come along</strong>: showing it would not count as giving it out, and a later conversation would get it as if nobody had seen it. This uses no reminder, and counts as shown to this session.</li>
-<li>One take gives whole items, at least one, and as many as fit into the host&#39;s limit.</li>
-<li>At <code>turn_end</code>, after 4 prolonged turns in a row, nothing is given and nothing is escalated. A turn is prolonged by any take at <code>turn_end</code> that gives something. The count starts again when the agent rests, when a take at <code>idle</code> gives something, and when <code>working</code> or <code>idle</code> is reported.</li>
-<li><strong>At <code>idle</code>, a session that is <code>blocked</code> is given nothing.</strong> The other points are proof that no prompt is open: a tool ran, the turn ended, or the agent asked.</li>
+<li><strong>After it was given back once,</strong> a request carries the warning that it may already be done, each time it is shown.</li>
+<li><strong>The request that waited comes along</strong> with every message about the question that is handed over once the question is closed, any notice included, but only once in a take. The request must be owed. <strong>One that was not handed over does not come along</strong>: showing it would not count as handing it over, and a later conversation would get it as if nobody had seen it. This uses no reminder, and counts as shown to this session.</li>
+<li>One take gives whole items, at least one, and as many as fit into the host&#39;s limit. Each has its own receipt (<a href="protocol.html#what-an-item-is">what an item is</a>).</li>
+<li>At <code>turn_end</code>, after 4 prolonged turns in a row, nothing is given and nothing is escalated. A turn is prolonged by any take at <code>turn_end</code> that gives something. The count starts again when the session rests, when a take at <code>idle</code> gives something, and when <code>working</code> or <code>idle</code> is reported.</li>
+<li><strong>At <code>idle</code>, a session that is <code>blocked</code> is given nothing.</strong> The other points are proof that no prompt is open: a tool ran, the turn ended, or the participant asked.</li>
 </ul>
 <table>
 <thead>
@@ -148,8 +182,205 @@
 </tr>
 </tbody></table>
 <p>(Nothing given to a <code>blocked</code> session at <code>idle</code> leaves it <code>blocked</code>.)</p>
+<h2 id="attempts">Attempts</h2>
+<ul>
+<li><strong>A1. Each asking is an attempt, with a number.</strong> The sending is attempt 1, and each giving back raises the number by one. Whoever is given the request, reminded of it or finds it in a list is told the number.</li>
+<li><strong>A2. An answer and a decision of the person belong to one attempt, and name it</strong> in the field <code>attempt</code>. Left out, it means 1. This holds for <code>accept</code>, <code>progress</code>, <code>reply</code>, <code>done</code>, <code>failed</code> and <code>decline</code>, and when the person gives a request back or closes it. If the number is not that of the present attempt, the call is refused with <code>not_open</code> and changes nothing. So a late answer cannot end a newer attempt, and one decision that arrives twice counts once. The error tells a participant to report with <code>inform</code> what it did in the old attempt. What is sent again with the same <code>id</code> is recognized before this. <strong>A decision also names what it was based on</strong>: in <code>findings</code>, how many findings of this attempt (C4) had been reported when the person was shown them; left out, it means 0. If more were reported by now, giving back and closing are refused with <code>conflict</code> and change nothing, and the person is shown the newer ones. A number above what was reported is <code>invalid</code>. The attempt is looked at first. Looking at both and carrying out the decision is one step, in which no finding can come in between. <strong>An answer or a <code>cancel</code> goes to the other side of the request.</strong> If it names receivers in <code>to</code>, and that is not exactly the other side, it is refused with <code>invalid</code>, before anything else: whoever wrote it meant somebody else.</li>
+<li><strong>A3.</strong> <code>cancel</code> withdraws the request, whatever the attempt. <code>attempt</code> on it, on an <code>inform</code> of a participant, or on an <code>ask</code> or <code>task</code> without <code>reply_to</code>, is refused with <code>invalid</code>, also if it is 1, and so is 0 anywhere. This is checked first. Where it is allowed, it is part of the content and of the hash, and 1 is the same as leaving it out.</li>
+<li><strong>A4. What is asked about a request belongs to an attempt too.</strong> An <code>ask</code> or <code>task</code> whose <code>reply_to</code> is a request that its sender owes names the attempt for which it is needed, in the same field; left out, it means 1. If that is the present attempt, the request waits for the answer (<a href="#send">Waiting</a>). If not, the question is sent all the same, but the request does not wait for it. <strong>Giving back ends the waiting</strong>: the old question goes on, but its answer comes alone and holds back no reminder. <strong>A <code>task</code> is given on only for work that is still wanted.</strong> This concerns a <code>task</code> whose sender is the receiver of the request in <code>reply_to</code>, whether or not anything of it was confirmed. It is refused with <code>not_open</code> if the request is closed, in whatever way, or if the number is not that of its present attempt. So a call that was held up on its way cannot begin work for an attempt that is over, also not after a later one has done it. New work that comes out of a finished request is sent without <code>reply_to</code>. <strong>Whoever may not do the work now may not have it done either.</strong> So it is refused with <code>denied</code> while the request is <code>open</code>, if no delivery of it was confirmed since the last asking, or if it has a start limit: first comes the <code>accept</code>. While the request is with the person, it is refused with <code>denied</code> unless this attempt was accepted or reported on (S3) and <code>progress</code> would be taken from the same session now (P2); how many reports there were does not matter. After an interruption that is never so. Only what was sent before with the same <code>id</code> is recognized first. An <code>ask</code> may still be sent, because it changes nothing. A <code>task</code> that was sent before that goes on by itself, whatever becomes of the request: the broker cannot know whether it is still needed. So the receiver is told which ones are still open (A6). Another attempt does not make it another question (P4): asked again with a new <code>id</code> while the first is not over, it is a repeat. If it then names the present attempt, and that attempt has waited for no question yet, the request waits for the first one. An <code>id</code> that was sent before, the first or a remembered one, changes nothing here either. About anything else than a request that its sender owes, the number has no effect.</li>
+<li><strong>A5. A notice of the broker about a request names the attempt</strong>, in the field <code>attempt</code> and in its words. It is the one that the request has once the change is made, so &quot;given back&quot; names the new one. A notice about an answer or an <code>inform</code> that could not be delivered names none. What a notice says is meant for that attempt only, and is worded so that it stays right if it is shown late.</li>
+<li><strong>A6. What was given on is named.</strong> When a request is withdrawn or given back, the receiver may have given tasks on for it. What it is handed then, the <code>cancel</code>, a notice of the broker about the request, or the request itself, names in <code>open_tasks</code> those that are not closed: tasks which the receiver sent with this request in <code>reply_to</code>. If the request is <code>cancelled</code> or <code>expired</code>, that is all of them; if it is not closed, those that name an earlier attempt, except the one that the present attempt waits for (A4); otherwise none. It is what holds at the handing over, in the order of the messages, and is left out if there is none. A reminder, and a request that comes along with an answer, do not name them. The text MAY say only how many there are, if the list is long; the field has them all. <strong>The receiver SHOULD cancel what is no longer wanted before it gives the same work on again.</strong> Nobody does that for it, and it stops nothing that has begun.</li>
+</ul>
+<h2 id="delivery">Delivery</h2>
+<p><strong>Confirmed</strong> means that the adapter has handed the whole text to the host. It does not show that anybody has read it, or understood it (<a href="guarantees.html">Guarantees</a>). So:</p>
+<ul>
+<li>Whether work <em>may have begun</em> depends on the handing over, not on the confirmation.</li>
+<li>Whether work <em>is permitted</em> depends on the receiver&#39;s own <code>accept</code>, if there is a start limit.</li>
+<li>A request that was confirmed and never read stays owed. The receiver is reminded, and the limits for start and outcome still act.</li>
+</ul>
+<p>Each handing over is a <strong>claim</strong> with a number that only rises, also after a retry:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Event</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>queued</code></td>
+<td>Handed over</td>
+<td><code>claimed</code>, next number, one attempt used, 5 seconds</td>
+</tr>
+<tr>
+<td><code>claimed</code>, or <code>injected</code> with an unmet delivery limit</td>
+<td>Confirmed with the latest number, by the session that claimed it, before the delivery limit or while the claim runs</td>
+<td><code>injected</code>: the delivery limit is met. Also after the 5 seconds, and also while the request is with the person (D6), even if an earlier number was confirmed before and the delivery is <code>injected</code> already</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>The 5 seconds are over</td>
+<td>May be handed over again, with the next number</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>Released unshown (D2)</td>
+<td>The claim is over and the attempt is not counted. From 5 seconds later it may be handed over again, with the next number</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>Handed over again</td>
+<td>The earlier number no longer meets a limit. It can still show that the text was handed to the host (D6)</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>The session ends</td>
+<td>An <code>inform</code>, or an <code>ask</code> whose conversation is resumed: may be handed over again. Otherwise I1</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>The request goes to the person</td>
+<td>Stays <code>claimed</code>, but the claim is over, and nothing is handed over</td>
+</tr>
+<tr>
+<td>Any</td>
+<td>The person returns the request to the receiver (G1)</td>
+<td><code>queued</code>. The count of five, all limits and the permission start anew, as the next attempt (A1). Earlier numbers count for nothing</td>
+</tr>
+<tr>
+<td><code>queued</code>, or a claim that is over</td>
+<td>The delivery limit passes</td>
+<td><code>expired</code>. What becomes of the request is said <a href="#when-a-limit-passes">below</a></td>
+</tr>
+<tr>
+<td><code>claimed</code>, <code>expired</code> or <code>failed</code>, while the request is with the person</td>
+<td>Confirmed with any number since the last asking whose message was shown, by the live session that claimed it</td>
+<td><code>injected</code>, so that the receiver may report (D6). A delivery limit that is over stays missed. Nothing is permitted</td>
+</tr>
+<tr>
+<td>Any</td>
+<td>Any other confirmation. Any release of a claim that is not the latest, or that is over. A confirmation of a claim that was released</td>
+<td>Nothing changes</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>D1.</strong> After its delivery limit a message is not handed over. If a claim is running then, the limit acts when the claim ends: after its 5 seconds, or earlier with its release, with its session, or when the broker hands the request to the person for another reason than a limit. <strong>The waiting limit then acts first, and the rest follows.</strong> If another limit passes while this one waits, that one acts at its own moment, and this one has nothing left to do if the request is then over or with the person. <strong>Closing goes first:</strong> if the person closes the request or the sender cancels it, it is <code>cancelled</code>, and a waiting limit does nothing more. That is so while the claim runs. At the moment when it ends, the limit acts first (T1, T2).</li>
+<li><strong>D2. One message, one confirmation.</strong> Several messages may be handed over together, but each has its own time left and is confirmed by itself, with its <code>id</code>. What was not shown is <strong>released</strong> at once, if it has a receipt, with a new method <code>delivery.release</code> that takes the same receipt as <code>delivery.confirm</code>: its claim ends, and it may be handed over again. It still counts as handed over, because the broker cannot check it. <strong>It does not count towards the five times that a message is tried</strong>: otherwise five tries in one second would use up a message that nobody has seen. Only a release while the claim runs does all this. One that comes after 5 seconds or later changes nothing, and that time counts. So that this does not go round in circles, the receiver is not handed the message again until 5 seconds after the release, also in a new session, unless the person gives it back before. A limit does not wait for these 5 seconds. So a message that is too late holds up no other.</li>
+<li><strong>D3. A message is shown whole or not at all.</strong> With each message the broker says how many seconds the adapter has to begin showing it: until the first moment at which a limit would act if nothing else happened. That is the start limit, the outcome limit, or the delivery limit, which waits for the claim (D1), whichever comes first. Without a limit it says nothing. An adapter that has already learned, from a <code>cancel</code> or a notice, that a request is over or given back leaves out what it still holds of it, in the same way. The adapter checks the time once, right before it begins to show the message, and then shows it to its end. When the seconds are over, it leaves the message out and releases it at once, like everything that it does not show. Whether that still changes anything, the broker decides. The seconds can be longer than the claim; then the message may come a second time, marked as a repeat. It confirms after the end. <strong>A reminder, and a request that comes along with an answer, have no claim, but they have such a time too</strong>: until the outcome limit or an unmet start limit, whichever comes first. They cannot be confirmed or released; one that is left out counts as shown for the number of reminders. An answer never waits because of the request that comes along: if a host cannot take both, the adapter shows the answer and leaves out the request, which comes again with a reminder, or goes to the person if there is none left. <strong>What was taken in one conversation is shown only in that one.</strong> If the conversation has changed before an item is shown, the adapter leaves it out as if its time were over. An adapter reports a change of the conversation only when its calls for the old one are answered, and sends none for the old one afterwards. <code>delivery.wait</code> is not meant by this: it only gives a signal, belongs to the session and may go on.</li>
+<li><strong>D4. The receiver sees the text of a message only once a delivery of it was confirmed</strong>, and from then on always. Before, a list says that something waits, not what. For a request that is with the person, the list says so, and not to begin: a new conversation may read there what an earlier one was given. The sender and the person always see it.</li>
+<li><strong>D5. No answer without a confirmed delivery.</strong> Any answer is refused with <code>denied</code> until a delivery of the request was confirmed. <strong>After the person gave it back, that means a new one</strong>, as long as the request is <code>open</code>. The error says that the request comes again. If the request is closed, the error says that instead. While the request is with the person, any earlier one is enough. If only the confirmation got lost, the adapter sends it again first.</li>
+<li><strong>D6. A lost confirmation can be made good.</strong> The latest claim can be confirmed also after its 5 seconds, and also while the request is with the person. <strong>In time, that is before the delivery limit or while the claim still runs, it meets the limit</strong>, whether an earlier number was confirmed before it, after it or not at all. Later, while the request is with the person, it still says one thing: the text was handed to the host. The receiver may then report what it did, and nothing is permitted by it. For this any claim since the last asking counts whose message was shown, also if a later one was released unshown. A delivery limit that it does not meet still acts at its moment, although the delivery is <code>injected</code>. The conversation that has the text is the one it was handed to: a confirmation that comes after the conversation changed does not pass it to the new one (P2). Both ways end when the person gives the request back, and when the session of the claim ends. What was confirmed before stays confirmed. If an answer is refused because of that, the error tells the receiver to report with <code>inform</code>.</li>
+<li><strong>D7.</strong> Only an <code>open</code> request is handed over. A reminder of an <code>accepted</code> one is not a handing over. A request is <strong>owed</strong>, so that the receiver is reminded of it or finds it in its inbox, only if it is live and a delivery was confirmed since the last asking; that its text is visible (D4) is not enough. A session at rest is woken for three things: a message that waits for it, a request that it owes and of which it can still be reminded, and a check of which it can still be reminded (C6). A <strong>message</strong> waits only if it can be handed over now: not while the request is with the person, nor in the 5 seconds after a release. There is one exception: a message whose five tries are used up still wakes the session, because only then does the broker find that out and tell somebody. <strong>A service that never comes to rest would never be reminded</strong>, and nobody would hear that it forgot something. So such a service MUST take at <code>idle</code> at intervals that it sets itself and tells its person, also while it has other work. What it gets there, reminders included, and what goes to the person after the last one, is as for any session at rest. Then it may go on.</li>
+<li><strong>D8. A task goes only to a session that takes tasks from its sender.</strong> Which senders these are, the person decides when they start the session. When a session begins, each <code>open</code> task for its participant whose sender it does not take tasks from goes to the person as <code>escalated</code>, without a cause, and the sender is told. This happens in one go with what I1 does then, in the order of the messages. The limits go on. As long as such a session is live, the person cannot give it a task from that sender, however the task came to them: giving it back is refused with <code>denied</code>, because it would be handed to a session that they did not allow it for. While no session is live they can, and the next one is checked like any other. An <code>ask</code> or <code>inform</code> needs no permission.</li>
+<li><strong>D9. An <code>accept</code> wakes nobody.</strong> It tells the sender that somebody has taken the work on, and asks nothing of it. So it does not wake a session at rest, and does not prolong a turn. If nothing else waits, a take at <code>idle</code> or <code>turn_end</code> goes on as if it were not there: a reminder that is due is given without it. So what is handed over there is chosen as if there were no <code>accept</code>. If that is something, an <code>accept</code> that waits comes along, as far as the host can take it beside the rest; it never takes the place of anything. They are given in the order of the messages. In work, and when the session asks for its inbox, it is handed over as before. If nothing else can be handed over, because the tries of the others are used up, it waits on. That its own five tries are used up wakes nobody either: the broker finds that out, and tells somebody, in the first take in which it would have been handed over.</li>
+</ul>
+<h2 id="start">Start</h2>
+<ul>
+<li><p><strong>S1.</strong> With a start limit the receiver sends <code>accept</code> before it begins, and begins only if it is granted, <strong>and within the time that the grant gives it</strong>. If it was held up, or does not know how long it was, it asks again with the same <code>accept</code>. <strong>0 left always means: do not begin.</strong> Work that has begun goes on. What to do then depends on the reason (S2). The text it is given says all this.</p>
+</li>
+<li><p><strong>S2. One permission for each attempt.</strong> <code>accept</code> needs a confirmed delivery since the last asking. The first one that is taken in an attempt has its permission. The answer names the state, the present attempt, and how much time is left: <strong>until the start limit or the outcome limit of this asking, whichever comes first</strong>. A delivery limit that was met does not shorten it. Without a start limit the answer names no time while the receiver may begin. The same <code>accept</code>, that is one with the same <code>id</code>, sent again is answered with what holds now, also after the task is over, and extends nothing. One with another <code>id</code> is another one, also if it says the same; while the task is <code>accepted</code>, it permits nothing and is answered with 0. <strong>The broker remembers its <code>id</code> and content all the same</strong>, for as long as the request is kept, and answers it by this rule when it is sent again. It is no message: no list shows it, nobody is handed it, and nothing can refer to it. The time left is 0 for one of three reasons, the first that fits:</p>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>When</th>
+<th>The receiver</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>over</code></td>
+<td>The task is not <code>accepted</code> any more, or the attempt is not the present one</td>
+<td>Sends nothing. The task is closed, with the person, or comes again</td>
+</tr>
+<tr>
+<td><code>taken</code></td>
+<td>Another <code>accept</code> of this attempt has the permission, or a report took it (S3)</td>
+<td>Goes on if that was itself. Otherwise it does nothing</td>
+</tr>
+<tr>
+<td><code>too_late</code></td>
+<td>It has the permission, and the time is over</td>
+<td>Says so with <code>failed</code>, if it has not begun</td>
+</tr>
+</tbody></table>
+<p>When the same conversation asks again about the same attempt, the adapter sends the same <code>accept</code> again. Two copies of a task that reached two places thus get one permission.</p>
+</li>
+<li><p><strong>S3. Work that is reported counts as begun.</strong> While the task is <code>open</code>, <code>progress</code> or <code>done</code> without an earlier <code>accept</code>, in time, is taken as the <code>accept</code> too, uses up the permission of the attempt, and needs what an <code>accept</code> needs: a confirmed delivery since the last asking. This holds for every task, also without a start limit. While it is with the person, P2 holds instead. <code>failed</code> needs only D5. <strong><code>decline</code> says that nobody began in this attempt.</strong> So for a task it is refused with <code>denied</code> once the present attempt was accepted or <code>progress</code> was reported in it, also while the task is with the person. Who began and stops says <code>failed</code>. <code>progress</code> makes the task <code>accepted</code>; <code>done</code> makes one change, to <code>answered</code>. So nothing that the broker knows was begun is ever recorded as not begun.</p>
+</li>
+<li><p><strong>S4.</strong> The cause of a missed start limit is <code>not_accepted</code>. The broker knows that nobody accepted since the last asking. It cannot know that nobody began.</p>
+</li>
+<li><p><strong>S5. One start for each attempt.</strong> The broker sees no work, so this is the duty of the adapter. A repeated answer to the same <code>accept</code> tells how much time is left; it is no second permission. If the adapter starts the work itself, or gives the receiver a check that stands in front of the command, it MUST record the start before the work begins, in one step in which only one can be the first, and let no second one through. If it cannot record it, or only hands over text, it MUST tell the receiver to begin only if nothing of this attempt was begun, by itself or by another part of it. If nobody knows, the person decides. <strong>Work begins when somebody does it, not when it is put into a queue.</strong> A service that accepts now and works later asks again right before it works, in the part that does the work, and does not begin if 0 is left.</p>
+</li>
+</ul>
+<h2 id="when-a-limit-passes">When a limit passes</h2>
+<p>A limit counts until it is met: delivery by the confirmation, start by the <code>accept</code>. Then it is over and done with, until the person gives the request back. <strong>May the work have begun?</strong> Yes, if a <code>task</code> was handed over at least once, in any attempt, and either has no start limit, or was accepted at least once, or <code>progress</code> was reported. Everything follows from this. <strong>Limits, and T4, act only on what is not closed</strong>: a request that is closed, and a delivery that is <code>expired</code> or <code>failed</code>, keep their result.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>inform</code></td>
+<td>Delivery <code>expired</code>. The sender is told. A delivery that has <code>failed</code> stays so, and nothing more is told</td>
+</tr>
+<tr>
+<td><code>ask</code>, any limit, also if it is with the person</td>
+<td><code>expired</code>. A question changes nothing, so nothing is left open</td>
+</tr>
+<tr>
+<td><code>task</code>, the work cannot have been permitted</td>
+<td><code>expired</code>, also if it was with the person</td>
+</tr>
+<tr>
+<td><code>task</code>, the work may have begun</td>
+<td><code>uncertain</code>: the person decides. If it is with the person already, nothing changes</td>
+</tr>
+</tbody></table>
+<p>Causes: <code>undelivered</code>, <code>not_accepted</code>, <code>unresolved</code>, <code>time_unknown</code>.</p>
+<ul>
+<li><p><strong>P1.</strong> Passing a limit cancels nothing and stops nothing. No text may say so.</p>
+</li>
+<li><p><strong>P2. A task that is with the person can still be reported on</strong>, whatever the cause. <code>progress</code> is taken and passed on, and the task stays where it is; its work then counts as begun. It is taken only from the session that confirmed a delivery of the request itself since the last asking, and only as long as its conversation has not changed, also if that confirmation came late (D6); otherwise it is refused. A conversation that is resumed after a change does not get this back, and a confirmed check does not give it. So after an interruption there is no <code>progress</code>. At most 5 in all; after that the receiver can still finish, or use <code>inform</code>. <code>done</code> and <code>failed</code>, and <code>decline</code> as far as S3 allows it, are taken from any session, if a delivery was confirmed (D5). After an interruption only <code>done</code> is (C4). If a task goes to the person because of its outcome limit, a live session that has had it is asked how it stands. <strong>That question is for this session only.</strong> If the session ends, or its conversation changes, before the question was confirmed, it is withdrawn, and nobody else is asked. This holds also if the broker was stopped and learns only later that the program had ended.</p>
+</li>
+<li><p><strong>P3.</strong> <code>expired</code> is final. A late answer is refused, and the error tells the receiver to report with <code>inform</code> what it did all the same, without <code>reply_to</code> if the hop limit is reached.</p>
+</li>
+<li><p><strong>P4. Sent again.</strong> Because <code>expired</code> is final, the same request sent again after that with a new <code>id</code> is new. The same <code>id</code> gets the answer of the first. Before that, an <code>ask</code> or <code>task</code> with another <code>id</code> and the same sender, receiver and content is a repeat, also while it is with the person. <strong>Different limits do not make it another request</strong>: otherwise a sender that hears of a missed limit, and sends the task again with more time, would have it done twice. A repeat changes nothing, except that a request can wait for it again (A4). Its answer is that of the first sending, and names what holds:</p>
+<pre><code>{&quot;id&quot;: &quot;msg_FIRST&quot;, &quot;repeat&quot;: true, &quot;state&quot;: &quot;uncertain&quot;, &quot;created_at&quot;: &quot;…&quot;, &quot;deliver_within_s&quot;: 60, &quot;start_within_s&quot;: 300, &quot;expires_in_s&quot;: 1800}
+</code></pre>
+<p><code>id</code>, <code>created_at</code> and the limits are those of the first request. <strong>The new <code>id</code> is remembered as another name of the first request, for sending again only</strong>, before the answer is given and for as long as the request is kept. Sent again with the content that was sent with it, not that of the first, it is told the first <code>id</code> and limits and the state that holds then, also after the request is closed or the broker&#39;s program restarted, and also if an equal request is live by then. With other content it is a <code>conflict</code>. <strong>A sender that got no answer sends the same <code>id</code> with the same content again.</strong> Only that is safe: a new <code>id</code> that reaches the broker for the first time after the end of the request is new work, and the broker cannot know that it was meant otherwise. So a new <code>id</code> after a lost answer is a decision to ask anew. The same holds for every other message that is answered as a repeat of an earlier one. Whether the limits are allowed for this kind is checked before all this. The limits count from when the broker has recorded the request: what was never recorded has no age. A sender that wants a fresh attempt although the first is not over sends <code>cancel</code> first; then the next one is new. That stops nothing that already runs. The same <code>id</code> with other content, which includes other limits, is a <code>conflict</code>.</p>
+</li>
+<li><p><strong>P5. Late means at or after the outcome limit, counted from the sending, and nothing else.</strong> An outcome (<code>reply</code>, <code>done</code>, <code>failed</code>, <code>decline</code>) of a request that has such a limit is marked <code>late</code>, or <code>unknown</code> after a restart of unknown length (T4), or not at all.</p>
+</li>
+</ul>
+<h2 id="the-person-gives-it-back">The person gives it back</h2>
+<ul>
+<li><strong>G1. The person can give back everything that is with them</strong>, whichever limit has passed, except a task that the live session may not have (D8). The decision names the attempt that is with them (A2). They are shown how old the request is and what has passed; after a restart of unknown length, that it is at least so old.</li>
+<li><strong>G2.</strong> This asks for the work anew, as the next attempt. All three limits count from now, and permission given before is gone. So a new attempt is not cut off by the old deadline, and an attempt that also takes too long comes back to the person. But the result is still late if it comes after the first deadline (P5).</li>
+<li><strong>G3.</strong> The requester is told, so that it can cancel what it no longer wants. The receiver is told to check first. Notices about the attempt before that wait for the receiver, or whose handing over is not confirmed, are withdrawn, so that they are not handed over any more. One that an adapter already holds can still be shown; it names its attempt (A5), so it says nothing about the new one.</li>
+<li><strong>G4.</strong> What was confirmed once stays visible to the receiver in a list. It does not count as confirmed for the new attempt (D5, D7). That the work may have begun stays true.</li>
+</ul>
+<h2 id="interruption">Interruption</h2>
+<ul>
+<li><strong>I1.</strong> A live request that was handed over since the last asking becomes <code>uncertain</code>, <strong>whether or not that was confirmed</strong>, without a cause: a <code>task</code> when the program ends or its conversation changes, an <code>ask</code> when another conversation begins. The sender is told. <strong>For a <code>task</code> the attempt then counts as interrupted</strong>, until the person gives it back; an <code>ask</code> never does; that it is given again with a warning after an interruption, and that this uses a reminder, is said under <a href="#take">Take</a>. The receiver is not told that. For a <code>task</code> it is asked to check (<a href="#check-first">below</a>). In its list the request is marked as being with the person (D4). If the same conversation is resumed, it is given its <code>ask</code> again. A request that is with the person already stays as it is, with its state and cause, and nobody is told or asked. <strong>But a <code>task</code> that was handed over since the last asking then counts as interrupted too</strong>, whatever brought it to the person: who comes afterwards does not know how it went either (C4, C9). A limit that waited for the claim acts before this (D1). A new conversation does not inherit the request: not the duty, not a permission, not the right to report <code>progress</code>. It may read the text (D4), be asked to check, and report a result. A service says itself which conversation it goes on with; if it names none, it is a new one.</li>
+<li><strong>I2.</strong> The person can close every request that is not closed, also while a limit waits (D1). Interruption, <code>escalated</code>, giving back, closing and answers have no cause.</li>
+</ul>
+<h2 id="check-first">Check first</h2>
+<p>After an interruption the work may be done, and often the receiver can find that out without doing anything. So it is asked. <strong>It is asked to look, never to work.</strong></p>
+<ul>
+<li><strong>C1. Who is asked.</strong> When a <code>task</code> becomes <code>uncertain</code> by an interruption (I1), the broker makes a notice for its receiver: the <strong>check</strong>. Not for an <code>ask</code>, and not when a limit or a doubt about the time (<code>time_unknown</code>) is the reason. If the computer restarted and no limit was in doubt, the end of the program is an interruption like any other. It waits for a session of the receiver, the live one or a later one, that takes tasks from the sender of the task (D8). For every other session it does not exist: it is not handed over and wakes nobody.</li>
+<li><strong>C2. What it is.</strong> It carries the text of the task and three times: when the task was handed over first, in any attempt, when it was handed over last, and when the interruption was noticed, because a trace can only be matched with a time. It says not to begin, and to look without changing anything whether the work was done. It is handed over, confirmed, released and tried at most five times like any notice. <strong>It is no handing over of the task</strong>: it meets no limit and permits nothing, and the task stays with the person, who can decide at any moment. <strong>It does not get round the delivery limit.</strong> If the receiver may not see the text yet (D4) and the delivery limit of the task is still to come, <strong>the check has that limit too, as if it were its own</strong>, and D1 to D3 and T4 hold for it: it is not handed over after the limit, a running claim is waited for, and a confirmation in time meets it. When this limit acts, or the computer restarts before it is met and nobody knows for how long it was off, the check is over as in C8, and nobody is told. A check without such a limit outlasts the restart. If the text becomes visible before that in another way (D6), the check has no limit any more. No other limit counts for the time in which a check may be shown.</li>
+<li><strong>C3. Confirmed</strong>, it counts as shown: the receiver sees the text of the task from then on (D4), and <code>done</code> is not refused for want of a confirmed delivery as long as the task is with the person (D5). The number of reminders of the request begins again at 0. <strong>What the receiver may say does not depend on this confirmation, but on the interruption (C4)</strong>, because it can find the task in its list as well.</li>
+<li><strong>C4. What the receiver can say after an interruption.</strong> <code>done</code> with the result closes the task, as P2 allows. <strong><code>failed</code> and <code>decline</code> are refused</strong> with <code>denied</code> in the interrupted attempt, from the interruption on and for every session: they would close the task on a conclusion, and the sender might simply ask again. The broker cannot tell a conclusion from a report of somebody who was there, so both go to the person, with the new call <code>request.checked</code>: <code>not_done</code>, or <code>unclear</code>, each with a note that says what was looked at and seen. That changes no state. Any session of the receiver can say it, as with <code>done</code>, also one that was not shown the check. <strong>Findings are kept</strong>, each with its attempt and time, in the order in which they came, also after the task is closed or given back. <strong>Each has a <code>key</code></strong> that the caller makes up for it, a text of 1 to 64 characters. The same <code>key</code> again in the same attempt, with the same word and note, is the same finding sent again after a lost answer, and changes nothing, also if another came in between. With another word or note it is refused with <code>conflict</code>. Another <code>key</code> is another finding, also in the same words: somebody looked again and saw the same. So a caller makes up a new one each time it looked, also after a restart, and uses one again only to send the same again. After the task is closed or given back it is refused like any other (C5), and what was recorded stays. <strong>Of each attempt the newest 5 are kept, and all are counted.</strong> With the sixth the oldest one goes, and its <code>key</code> with it. If that one is sent again after all, it counts as a new one: better one report too many before the person than a decision that did not know the last. So the newest is never refused, and a decision that was made before it does not hold (A2).</li>
+<li><strong>C5. When the call is refused.</strong> <code>not_yours</code> for anybody but the receiver. <code>not_open</code> if the request is closed, or the attempt is not the present one (A2). <code>denied</code> if the attempt was not interrupted, or if the receiver may not see the text (D4). <code>invalid</code> for another word, a missing or too long <code>key</code>, or a note that is empty or longer than a message may be; this is looked at first. It is not a message, so no conversation shows it. <strong>Only the person and the receiver can read the findings, and only they see <code>checked</code></strong>, the word that sums them up. The sender is not told and finds neither in its list: a note can say things about the receiver&#39;s side that are not meant for others.</li>
+<li><strong>C6. Reminded like a request.</strong> As long as the attempt is the present one, the task is with the person, and nothing was said about it, neither with this call nor with an outcome, the session that confirmed the check is reminded of it, in the same conversation, whenever it comes to rest: at most twice, after the requests that it owes, and only if there was nothing else to give. Such a reminder has no claim and no limit. When the session asks for its inbox it is shown too, whatever the count, and that does not count. After two reminders nothing more happens: the person has the task anyway. Another session or conversation is not reminded of it. As long as the receiver waits for the answer to its own question about the present attempt, it is not reminded, as with a request (A4). It does not matter whether it asked that before the interruption or while it checked: for this waiting, A4 holds for it as if it still owed the task, although that is with the person. When that question is closed, its answer comes alone, and the reminders go on. A reminder that is due wakes a session at rest, although the task is with the person. In the trials one of two agents nearly always needed a reminder.</li>
+<li><strong>C7. Once in an attempt.</strong> What is with the person gets no check when it is interrupted (I1), so there is at most one in each attempt. If the session ends or its conversation changes before the confirmation, the claim is over at once, and the check waits for the next one, which can be the new conversation of the same program. A confirmation from before counts for nothing: the conversation that was shown it cannot answer any more.</li>
+<li><strong>C8. Withdrawn.</strong> When the task is closed, in whatever way, or given back, or when a finding was recorded, the check is over: it is not handed over any more, it wakes nobody, nobody is reminded of it and no inbox shows it. If it is not confirmed yet, its numbers count for nothing. One that an adapter already holds can still be shown; it names its attempt.</li>
+<li><strong>C9. A result after an interruption is marked.</strong> A <code>done</code> in an interrupted attempt carries <code>interrupted</code>, for the sender and for the person, whoever sends it and whether or not a check was shown. The mark says when it was reported, not how it was found: it may be concluded from traces. What the person is shown says that the receiver <em>says</em> that the work was not done, not that it was not.</li>
+</ul>
 <h2 id="send">Send</h2>
-<p><strong>The same message.</strong> The content of a message is what its sender chose: kind, receivers, parts, <code>reply_to</code>, timing and life, with defaults filled in. For an answer, <code>to</code> does not count. A repeat is recognised before anything else is checked, so it is never refused because of the receiver, the rate or the hops.</p>
+<p><strong>The same message.</strong> The content of a message is what its sender chose: kind, receivers, parts, <code>reply_to</code>, timing, limits and <code>attempt</code>, with defaults filled in. A repeat is recognised before the receiver, the permission, the rate and the hops are looked at, so it is never refused because of them. What is checked before: the form of the message, the limits and <code>attempt</code> that its kind allows (A3, P4), and the receiver of an answer (A2).</p>
 <table>
 <thead>
 <tr>
@@ -162,30 +393,86 @@
 <td>A repeat. The same <code>id</code> otherwise: <code>conflict</code></td>
 </tr>
 <tr>
-<td>Another <code>id</code>, and an <code>ask</code> or <code>task</code> with the same content is live or with the person</td>
+<td>Another <code>id</code>, and an <code>ask</code> or <code>task</code> with the same content, whatever its limits and <code>attempt</code>, is live or with the person</td>
+<td>A repeat (P4)</td>
+</tr>
+<tr>
+<td>Another <code>id</code>, and the same closing answer in the same attempt</td>
 <td>A repeat</td>
 </tr>
 <tr>
-<td>Another <code>id</code>, and the same closing answer</td>
-<td>A repeat</td>
+<td><code>accept</code> with another <code>id</code></td>
+<td>S2</td>
 </tr>
 <tr>
-<td><code>accept</code> with the same content, while the task is accepted</td>
-<td>A repeat. With other content: <code>not_open</code></td>
-</tr>
-<tr>
-<td><code>progress</code>, <code>inform</code></td>
+<td><code>progress</code>, <code>inform</code> with another <code>id</code></td>
 <td>Never a repeat</td>
 </tr>
 </tbody></table>
-<p><strong>New messages.</strong> <code>inform</code>, <code>ask</code> and <code>task</code> go to agents of the same project; others are treated as unknown. An <code>inform</code> to several is sent to all or none. <code>reply_to</code> may name any message that the sender sent or that is addressed to it, also a closed one. The rate limit counts these three kinds over the last 60 seconds, per agent, without repeats and refusals. An <code>expires_in_s</code> on any other kind than <code>ask</code> and <code>task</code> has no effect.</p>
-<p><strong>Waiting.</strong> An <code>ask</code> <strong>or <code>task</code></strong> whose <code>reply_to</code> is a request the sender has to answer pauses that request, confirmed or not, also if it is sent to somebody else than the requester. A second one takes the place of the first; the answer to the first then brings nothing along.</p>
-<p><strong>Answers.</strong> <code>accept</code>, <code>progress</code> and <code>done</code> belong to tasks, <code>reply</code> to questions, <code>failed</code> and <code>decline</code> to both. <code>to</code> is ignored: the answer goes to the other side. An answer does not have to wait for the debtor&#39;s own question. A sixth <code>progress</code> for one request is refused, or there would be no bound on them; a retry does not renew them.</p>
-<p><strong>A late refusal.</strong> <code>decline</code> says that nobody began. For a task that was accepted or had a <code>progress</code> since it was sent or last retried, it is refused with <code>denied</code>, also while the task is with the person. What was begun and stopped is <code>failed</code>.</p>
-<p><strong>Cancel, and a close by the person.</strong> If the request was never given out since it was sent, the debtor hears nothing. A retry does not change that: who saw it before is told. Otherwise the debtor is told, by the cancel message or a notice.</p>
-<p><strong>Retry</strong> does not give a request a longer life. <strong>Retry of a task</strong> is refused with <code>denied</code> while the debtor has a live session that takes no tasks from the requester: the person starts it again with that permission, or closes the request. Without a live session it is allowed, and the next one that opens decides.</p>
+<p><strong>New messages.</strong> <code>inform</code>, <code>ask</code> and <code>task</code> go to participants of the same project; others are treated as unknown. An <code>inform</code> to several is sent to all or none. <code>reply_to</code> may name any message that the sender sent or that is addressed to it, also a closed one; for a <code>task</code> see A4. The rate limit counts these three kinds over the last 60 seconds, for each participant, without repeats and refusals. A limit on a kind that has none is refused with <code>invalid</code>.</p>
+<p><strong>Waiting.</strong> An <code>ask</code> or <code>task</code> whose <code>reply_to</code> is a request the sender has to answer, and which names its present attempt (A4), pauses that request, confirmed or not, also if it is sent to somebody else than the one who asked. A second one takes the place of the first; the answer to the first then brings nothing along.</p>
+<p><strong>Answers.</strong> <code>accept</code>, <code>progress</code> and <code>done</code> belong to tasks, <code>reply</code> to questions, <code>failed</code> and <code>decline</code> to both. The answer goes to the other side (A2). An answer does not have to wait for the receiver&#39;s own question. A sixth <code>progress</code> for one request is refused, or there would be no bound on them; giving back does not renew them. When a <code>decline</code> is too late: S3.</p>
+<p><strong>Cancel, and a close by the person.</strong> If the request was never handed over in any attempt, the receiver hears nothing. Otherwise it is told, by the cancel message or a notice.</p>
 <h2 id="notices">Notices</h2>
-<p>A notice comes from <code>broker</code>, goes to one agent, is about one message (<code>reply_to</code>), and is delivered like any message. If it fails, nobody is told. It is not withdrawn when its request closes.</p>
+<p>A notice comes from <code>broker</code>, goes to one participant, is about one message (<code>reply_to</code>), and is delivered like any message. If it fails, nobody is told. It is not withdrawn when its request closes, except as G3, P2 and C8 say. <strong>An adapter can read from its <a href="protocol.html#what-an-item-is">fields</a> what it is about.</strong></p>
+<h3 id="who-is-told">Who is told</h3>
+<p>The state after the limit decides, and the first row that fits.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Sender</th>
+<th>Receiver</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Expired, never handed over</td>
+<td>That it was not delivered, or why it ended</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Expired, handed over</td>
+<td>The same, and that it may have been seen</td>
+<td>That it is no longer wanted, and not to begin. For an <code>inform</code>, nothing</td>
+</tr>
+<tr>
+<td><code>uncertain</code> by the outcome limit, and a live session has had it since the last asking</td>
+<td>That it may still be running and was not cancelled</td>
+<td>Asked how it stands</td>
+</tr>
+<tr>
+<td>The outcome limit passes, and the task was with the person and stays there</td>
+<td>That the deadline has passed and the person still has it</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td><code>uncertain</code> by the outcome limit, but no live session has had it since</td>
+<td>That it is not known what was done</td>
+<td>That the person decides, and not to begin</td>
+</tr>
+<tr>
+<td><code>uncertain</code> by an interruption (I1)</td>
+<td>Told, without a cause</td>
+<td>A <code>task</code>: asked to check, and not to begin (C1). An <code>ask</code>: nothing</td>
+</tr>
+<tr>
+<td><code>uncertain</code> by another limit or by doubt (T4)</td>
+<td>Told, with the cause</td>
+<td>If it was handed over: that the person decides now, not to begin, and to report what it has done</td>
+</tr>
+<tr>
+<td><code>escalated</code>: reminded or tried in vain, or not allowed for the new session (D8)</td>
+<td>Told</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Given back by the person</td>
+<td>Told</td>
+<td>Gets it again</td>
+</tr>
+</tbody></table>
+<p>If the person had decided about a request, by giving it back, or was still to decide, they are told too when it expires. &quot;Handed over&quot; means at least once, in any attempt. <strong>A session has had a request</strong> if it was handed over to it and not released unshown. Each change and its notices are recorded once.</p>
+<p>Besides:</p>
 <table>
 <thead>
 <tr>
@@ -194,12 +481,8 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>A request becomes <code>escalated</code>, <code>uncertain</code> or <code>expired</code></td>
-<td>The requester</td>
-</tr>
-<tr>
 <td>The person closes a request</td>
-<td>The requester; the debtor too, if it was ever given out</td>
+<td>The sender; the receiver too, if it was ever handed over</td>
 </tr>
 <tr>
 <td>A delivery fails</td>
@@ -209,16 +492,21 @@
 <h2 id="reading-conversations">Reading conversations</h2>
 <p><code>messages.list</code> takes <code>limit</code>, and <code>after</code> or <code>before</code>, each a <code>seq</code>. It answers <code>{&quot;messages&quot;: […], &quot;more&quot;: …}</code>.</p>
 <ul>
-<li><strong>Only for the person.</strong> An agent is refused with <code>denied</code>; it has its inbox.</li>
+<li><strong>Only for the person.</strong> A participant is refused with <code>denied</code>; it has its inbox.</li>
 <li>Messages are given whole and always in the order of <code>seq</code>, notices and answers included, also those that were never delivered.</li>
 <li>With <code>after</code>: the oldest <code>limit</code> messages after it. With <code>before</code>: the newest <code>limit</code> before it. With neither: the newest <code>limit</code>.</li>
 <li><code>more</code> says whether there are others further on in that direction; with neither, whether there are older ones.</li>
 <li>A <code>seq</code> that no message has is a position like any other.</li>
 <li><code>limit</code> is 1 to 200, 100 if missing. Another value, or <code>after</code> together with <code>before</code>, is <code>invalid</code>.</li>
-<li>Reading changes nothing: no delivery, no reminder, no state.</li>
+<li>Reading changes nothing by itself: no delivery, no reminder, no state. Limits that are over act first all the same (T1).</li>
 </ul>
-<p><code>requests.list</code> also names the open question that a paused request waits for (<code>waits_for</code>), also while that question is with the person.</p>
+<p><code>requests.list</code> also names the open question that a paused request waits for (<code>waits_for</code>), also while that question is with the person. Who sees what in it: D4 and C5.</p>
 <p>&quot;The person&quot; is here any program of this user that never ran below a <a href="security.html#who-is-calling">launcher</a> with a session. For reading, no terminal is needed: whoever could connect could also read the store&#39;s file.</p>
+<h2 id="keeping-records">Keeping records</h2>
+<ul>
+<li><strong>K1.</strong> What is live or with the person is not deleted.</li>
+<li><strong>K2.</strong> Deleting never looks like an outcome.</li>
+</ul>
 <h2 id="which-error">Which error</h2>
 <table>
 <thead>
@@ -228,7 +516,7 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Malformed message, part, name or <code>id</code> (the forms are in the <a href="message.schema.json">schema</a>); a receiver named twice; a kind that does not fit the request; a refusal with anything but a reason; <code>reply_to</code> of a new message that does not exist</td>
+<td>Malformed message, part, name or <code>id</code> (the forms are in the <a href="message.schema.json">schema</a>); a receiver named twice; a kind that does not fit the request; a refusal with anything but a reason; <code>reply_to</code> of a new message that does not exist; a limit or an <code>attempt</code> where none is allowed; an answer or a <code>cancel</code> to anybody but the other side; a finding without its parts; a decision that names more findings than there were</td>
 <td><code>invalid</code></td>
 </tr>
 <tr>
@@ -244,21 +532,25 @@
 <td><code>ambiguous_recipient</code></td>
 </tr>
 <tr>
-<td>An answer about something that is not a request, or is closed; a retry of what is not with the person; a close of what is closed or unknown</td>
+<td>The same <code>id</code> or <code>key</code> with other content; a decision made before the last finding</td>
+<td><code>conflict</code></td>
+</tr>
+<tr>
+<td>An answer, a finding or a decision about something that is not a request, is closed, or is in another attempt; a <code>task</code> for such a request (A4); giving back what is not with the person</td>
 <td><code>not_open</code></td>
 </tr>
 <tr>
-<td>An answer by somebody else than the debtor, a cancel by somebody else than the requester, also if it is closed; <code>reply_to</code> of a new message between other agents</td>
+<td>An answer or a finding by somebody else than the receiver, a cancel by somebody else than the sender, also if the request is closed; <code>reply_to</code> of a new message between other participants</td>
 <td><code>not_yours</code></td>
 </tr>
 <tr>
-<td>A task without permission; <code>accept</code> or <code>progress</code> for what is with the person; a sixth <code>progress</code>; a late <code>decline</code>; a retry for a session that takes no tasks from the requester; an ended session; what only the person may do</td>
+<td>A task without permission; an answer before a confirmed delivery (D5); <code>accept</code> for what is with the person; <code>progress</code> that P2 does not allow; a sixth <code>progress</code>; a late <code>decline</code> (S3); anything but <code>done</code> after an interruption (C4); a finding where nothing was interrupted; giving back to a session that takes no tasks from the sender (D8); an ended session; what only the person may do</td>
 <td><code>denied</code></td>
 </tr>
 </tbody></table>
-<p><strong>If several causes apply, any of their errors is right.</strong> A refused call changes nothing.</p>
+<p><strong>If several causes apply, any of their errors is right</strong>, except where a rule says what is looked at first. A refused call changes nothing by itself (T1).</p>
 <h2 id="left-to-each-broker">Left to each broker</h2>
-<p>The wording of texts, how many items fit into one take, which error comes first, the order of notices made at the same moment, which of several equal <code>accept</code>s around a retry counts as the repeat, how it stores things, and how it tells who is calling.</p>
-<p><strong>The adapter&#39;s part:</strong> an agent that the person interrupted is left alone because its adapter does not ask, not because the broker knows.</p>
+<p>The wording of texts, how many items fit into one take, which error comes first where no rule says it, how it stores things, whether it counts in seconds or finer, and how it tells who is calling.</p>
+<p><strong>The adapter&#39;s part:</strong> a participant that the person interrupted is left alone because its adapter does not ask, not because the broker knows.</p>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

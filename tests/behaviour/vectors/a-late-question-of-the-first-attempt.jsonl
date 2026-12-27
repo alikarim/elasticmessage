@@ -1,0 +1,17 @@
+{"about": "A late question of the first attempt", "rules": ["EM-ATT-004"]}
+{"ask": {"at": 0, "op": "open", "session": "s", "agent": "a", "project": "/p", "tasks_from": [], "conversation": "a"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "open", "session": "r", "agent": "b", "project": "/p", "tasks_from": ["a"], "conversation": "b"}, "answer": {"ok": null}}
+{"ask": {"at": 0, "op": "send", "session": "s", "id": "msg_0000000001", "kind": "task", "to": ["b"], "parts": [{"type": "text", "text": "do"}], "reply_to": null, "timing": null, "deliver_within_s": null, "start_within_s": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000001", "repeat": false}}}
+{"ask": {"at": 1, "op": "take", "session": "r", "point": "working", "claim": "1"}, "answer": {"ok": [{"left": null, "message": "msg_0000000001", "repeat": false}]}}
+{"ask": {"at": 1, "op": "confirm", "session": "r", "claim": "1"}, "answer": {"ok": null}}
+{"ask": {"at": 2, "op": "conversation", "session": "r", "conversation": "x"}, "answer": {"ok": null}}
+{"ask": {"at": 3, "op": "retry", "id": "msg_0000000001", "findings": "all"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "take", "session": "r", "point": "working", "claim": "2"}, "answer": {"ok": [{"attempt": 2, "check_first": true, "left": null, "message": "msg_0000000001", "repeat": true}]}}
+{"ask": {"at": 4, "op": "confirm", "session": "r", "claim": "2"}, "answer": {"ok": null}}
+{"ask": {"at": 5, "op": "send", "session": "r", "id": "msg_00000000B1", "kind": "ask", "to": ["a"], "parts": [{"type": "text", "text": "which one?"}], "reply_to": "msg_0000000001", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000B1", "repeat": false}}}
+{"ask": {"at": 6, "op": "take", "session": "r", "point": "idle", "claim": "i"}, "answer": {"ok": [{"attempt": 2, "check_first": true, "interrupted": false, "left": null, "owed": "msg_0000000001"}]}}
+{"ask": {"at": 7, "op": "take", "session": "s", "point": "working", "claim": "q"}, "answer": {"ok": [{"cause": null, "left": null, "notice": "msg_0000000001", "says": "with_person", "state": "open"}, {"attempt": 2, "cause": null, "left": null, "notice": "msg_0000000001", "says": "given_back", "state": "open"}, {"left": 1798, "message": "msg_00000000B1", "repeat": false}]}}
+{"ask": {"at": 7, "op": "confirm", "session": "r", "claim": "q"}, "answer": {"ok": null}}
+{"ask": {"at": 7, "op": "confirm", "session": "s", "claim": "q"}, "answer": {"ok": null}}
+{"ask": {"at": 8, "op": "send", "session": "s", "id": "msg_00000000R1", "kind": "reply", "to": [], "parts": [{"type": "text", "text": "that"}], "reply_to": "msg_00000000B1", "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_00000000R1", "repeat": false}}}
+{"ask": {"at": 9, "op": "take", "session": "r", "point": "working", "claim": "z"}, "answer": {"ok": [{"left": null, "message": "msg_00000000R1", "repeat": false}]}}
