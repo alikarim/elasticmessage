@@ -1,8 +1,25 @@
 //! The agents' side: MCP tools over stdio. The host starts this outside its command sandbox, so no sandbox is opened for us.
 use em_client::{Client, held::Held, taken::{Taken, check, passed}};
 use serde_json::{Value, json};
-use std::{collections::HashMap, io::{BufRead, Write}, time::Duration};
+pub mod through;
+use std::{collections::{HashMap, VecDeque}, io::{BufRead, Write}, sync::mpsc::{Receiver, TryRecvError, channel}, time::{Duration, Instant}};
 
+/// The host name of a session whose program is reached by its tool calls only. Nothing can be put in front of it.
+pub const PLAIN: &str = "mcp";
+/// The longest wait of one `inbox`, in seconds. Many hosts give a tool a minute.
+const LONGEST: u64 = 45;
+/// The page for a host that nobody has looked at: a little less than the smallest limit that is known.
+pub const PAGE: usize = 19_000;
+/// For a program that has to look for its messages itself.
+fn plain_tools() -> Value {
+    let mut l = tools();
+    for t in l.as_array_mut().into_iter().flatten() { match t["name"].as_str() {
+        Some("ask") => t["description"] = json!("Ask another agent a question that it can answer without changing anything; for anything else use `task`. The answer is not brought to you: call `inbox` later, with `wait_s` if you have nothing else to do."),
+        Some("inbox") => { t["description"] = json!("Read messages that are waiting for you, and what you still owe. Nothing is brought to you, so call it after you have asked something, and before you finish."); t["inputSchema"]["properties"] = json!({"wait_s": {"type": "integer", "minimum": 1, "maximum": LONGEST, "description": "If nothing is there, wait up to so many seconds for a message"}}); }
+        _ => {}
+    } }
+    l
+}
 fn tools() -> Value {
     let t = |name: &str, about: &str, props: Value, need: &[&str]| json!({"name": name, "description": about, "inputSchema": {"type": "object", "properties": props, "required": need}});
     let s = |d: &str| json!({"type": "string", "description": d});
@@ -129,23 +146,98 @@ fn tool(c: &Client, name: &str, a: &Value, mine: &mut HashMap<String, String>) -
         _ => anyhow::bail!("no tool `{name}`"),
     }
 }
-/// `page`: the longest result, in bytes of JSON, that the host shows whole.
-pub fn serve(c: &Client, page: usize) -> anyhow::Result<()> {
-    let (mut out, mut mine) = (std::io::stdout(), HashMap::new());
-    for l in std::io::stdin().lock().lines() {
-        let Ok(q) = serde_json::from_str::<Value>(&l?) else { continue };
-        if q["id"].is_null() { continue; }
-        let mut after = None;
-        let r = match q["method"].as_str().unwrap_or("") {
-            "initialize" => Ok(json!({"protocolVersion": q["params"]["protocolVersion"], "capabilities": {"tools": {}}, "serverInfo": {"name": "em", "version": env!("CARGO_PKG_VERSION")}})),
-            "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({"tools": tools()})),
-            "tools/call" => Ok(match if q["params"]["name"] == "inbox" { inbox(c, page).map(|(t, a)| { after = a; t }) } else { tool(c, q["params"]["name"].as_str().unwrap_or(""), &q["params"]["arguments"], &mut mine) } { Ok(t) => json!({"content": [{"type": "text", "text": t}]}), Err(e) => json!({"content": [{"type": "text", "text": e.to_string()}], "isError": true}) }),
-            m => Err(json!({"code": -32601, "message": format!("no method {m}")})),
-        };
-        let a = match r { Ok(r) => json!({"jsonrpc": "2.0", "id": q["id"], "result": r}), Err(e) => json!({"jsonrpc": "2.0", "id": q["id"], "error": e}) };
-        writeln!(out, "{a}")?; out.flush()?;
-        if let Some(x) = after { x.run(c); }
+/// The lines that a host, or the bridge, sends.
+pub fn lines(r: impl BufRead + Send + 'static) -> Receiver<Value> {
+    let (tx, rx) = channel(); std::thread::spawn(move || for l in r.lines() { let Ok(l) = l else { break }; if let Ok(q) = serde_json::from_str::<Value>(&l) && tx.send(q).is_err() { break; } }); rx
+}
+/// The answers that need nobody else. None: a call of a tool, or nothing to answer.
+fn simple(q: &Value, plain: bool, told: impl Fn() -> Option<String>) -> Option<Value> {
+    let r = match q["method"].as_str().unwrap_or("") {
+        _ if q["id"].is_null() => return None,
+        "tools/call" => return None,
+        "initialize" => { let mut r = json!({"protocolVersion": q["params"]["protocolVersion"], "capabilities": {"tools": {}}, "serverInfo": {"name": "em", "version": env!("CARGO_PKG_VERSION")}}); if let Some(t) = told() { r["instructions"] = json!(t); } Ok(r) }
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({"tools": if plain { plain_tools() } else { tools() }})),
+        m => Err(json!({"code": -32601, "message": format!("no method {m}")})),
+    };
+    Some(match r { Ok(r) => json!({"jsonrpc": "2.0", "id": q["id"], "result": r}), Err(e) => json!({"jsonrpc": "2.0", "id": q["id"], "error": e}) })
+}
+fn result(id: &Value, r: Result<String, String>) -> Value {
+    let (t, bad) = match r { Ok(t) => (t, false), Err(t) => (t, true) }; let mut v = json!({"content": [{"type": "text", "text": t}]}); if bad { v["isError"] = json!(true); } json!({"jsonrpc": "2.0", "id": id, "result": v})
+}
+/// What the program is told, as the person can read it.
+fn told(c: &Client, name: &str) -> Option<String> { std::fs::read_to_string(c.home.join("run").join(format!("{name}.txt"))).ok().map(|t| t.trim_end().into()) }
+
+/// One conversation with a program that calls the tools.
+pub struct Server<'a> {
+    pub client: &'a Client,
+    /// The longest result, in bytes of JSON, that the host shows whole.
+    pub page: usize,
+    /// Nothing can be put in front of this program, so it has to look.
+    pub plain: bool,
+    pub from: Receiver<Value>,
+    /// Between us and the host is another process. What it was given counts as shown only when it says so.
+    pub shown: bool,
+}
+impl Server<'_> {
+    /// `may`: asked before each call; an error is told to the program, and nothing is done.
+    pub fn run(self, out: &mut dyn Write, may: &mut dyn FnMut() -> Result<(), String>) -> anyhow::Result<()> {
+        let (mut mine, mut later, mut begun) = (HashMap::new(), VecDeque::new(), !self.plain);
+        while let Some(q) = later.pop_front().or_else(|| self.from.recv().ok()) {
+            let me = || self.plain.then(|| you(self.client)).flatten().and_then(|n| told(self.client, &n.0));
+            if let Some(a) = simple(&q, self.plain, me) { writeln!(out, "{a}")?; out.flush()?; continue; }
+            if q["id"].is_null() || q["method"] != "tools/call" { continue; }
+            let (name, args) = (q["params"]["name"].as_str().unwrap_or(""), &q["params"]["arguments"]); let mut after = None;
+            let may = may();
+            // No hook says so for this program, and before that the broker does not say what waits.
+            if may.is_ok() && !begun { begun = self.client.call("session.state", json!({"state": "working"})).is_ok(); }
+            let r = match may {
+                Err(e) => Err(e),
+                Ok(()) if name == "inbox" => { match self.inbox(&q, &mut later, out)? { None => continue, Some(r) => r.map(|(t, a)| { after = a; t }).map_err(|e| e.to_string()) } }
+                Ok(()) => tool(self.client, name, args, &mut mine).map(|t| self.look(name, t)).map_err(|e| e.to_string()),
+            };
+            writeln!(out, "{}", result(&q["id"], r))?; out.flush()?;
+            if let Some(x) = after && (!self.shown || self.was_shown(&q["id"], &mut later)) { x.run(self.client); }
+        }
+        Ok(())
     }
-    Ok(())
+    /// The answer to this went out to the host. Without that word the message is not confirmed, and the broker gives it again.
+    fn was_shown(&self, id: &Value, later: &mut VecDeque<Value>) -> bool {
+        let until = Instant::now() + Duration::from_secs(5);
+        loop { match self.from.recv_timeout(until.saturating_duration_since(Instant::now())) { Ok(q) if q["shown"] == *id => return true, Ok(q) => later.push_back(q), Err(_) => return false } }
+    }
+    /// Tells a program that has to look when there is something to see.
+    fn look(&self, name: &str, t: String) -> String {
+        if !self.plain { return t; }
+        let t = t.replace("You will be given the answer when it arrives; do not wait or poll for it.", "The answer is not brought to you: call `inbox` for it, with `wait_s` if you have nothing else to do.");
+        if self.waits(0) == Some(true) { format!("{t}\n\nMessages are waiting for you: call `inbox`.") } else if name == "agents" && t.is_empty() { "Nobody else is here.".into() } else { t }
+    }
+    /// Is there something? None if the broker does not say.
+    fn waits(&self, seconds: u64) -> Option<bool> { self.client.call_in("delivery.wait", json!({"only_idle": false, "seconds": seconds}), Duration::from_secs(seconds + 5)).ok().map(|r| r["pending"].is_string()) }
+    /// None: the host has given up on this call or is gone, so nothing may be taken for it.
+    fn inbox(&self, q: &Value, later: &mut VecDeque<Value>, out: &mut dyn Write) -> anyhow::Result<Option<anyhow::Result<(String, Option<After>)>>> {
+        let wait = q["params"]["arguments"]["wait_s"].as_u64().filter(|_| self.plain).unwrap_or(0).min(LONGEST);
+        let r = inbox(self.client, self.page); if wait == 0 || !matches!(r, Ok((_, None))) { return Ok(Some(r)); }
+        let until = Instant::now() + Duration::from_secs(wait);
+        while Instant::now() < until {
+            match self.waits(1) { Some(true) => return Ok(Some(inbox(self.client, self.page))), Some(false) => {} None => std::thread::sleep(Duration::from_millis(500)) }
+            loop { match self.from.try_recv() {
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return Ok(None),
+                Ok(n) if n["method"] == "notifications/cancelled" && n["params"]["requestId"] == q["id"] => return Ok(None),
+                Ok(n) if n["method"] == "tools/call" => { later.push_back(n); return Ok(Some(inbox(self.client, self.page))); }
+                Ok(n) => if let Some(a) = simple(&n, self.plain, || None) { writeln!(out, "{a}")?; out.flush()?; },
+            } }
+        }
+        Ok(Some(inbox(self.client, self.page)))
+    }
+}
+/// Name and host of the session in which this program runs.
+pub fn you(c: &Client) -> Option<(String, String)> {
+    let l = c.call("participants.list", json!({})).ok()?; let a = l.as_array()?.iter().find(|a| a["you"] == true)?; Some((a["name"].as_str()?.into(), a["host"].as_str()?.into()))
+}
+/// Over stdio, for the host that started this. `page`: None if nobody has said how much the host shows.
+pub fn serve(c: &Client, page: Option<usize>) -> anyhow::Result<()> {
+    let plain = you(c).is_some_and(|y| y.1 == PLAIN);
+    Server { client: c, page: page.unwrap_or(if plain { PAGE } else { usize::MAX }), plain, from: lines(std::io::BufReader::new(std::io::stdin())), shown: false }.run(&mut std::io::stdout(), &mut || Ok(()))
 }

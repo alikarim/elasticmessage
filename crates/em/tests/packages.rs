@@ -8,14 +8,16 @@ use std::{collections::BTreeMap, process::Command};
     let may: BTreeMap<&str, Vec<&str>> = [
         ("em-protocol", vec![]),
         ("em-clock", vec![]),
-        ("em-broker", vec!["em-clock", "em-protocol"]),
+        ("em-peer", vec![]),
+        ("em-broker", vec!["em-clock", "em-peer", "em-protocol"]),
         ("em-client", vec!["em-clock", "em-protocol"]),
         ("em-tools", vec!["em-client", "em-protocol"]),
         ("em-adapter-agy", vec!["em-client"]),
         ("em-adapter-claude", vec!["em-client"]),
         ("em-adapter-codex", vec!["em-client"]),
         ("em-adapter-pi", vec!["em-client"]),
-        ("em", vec!["em-adapter-agy", "em-adapter-claude", "em-adapter-codex", "em-adapter-pi", "em-broker", "em-client", "em-tools"]),
+        ("em-adapter-mcp", vec!["em-client", "em-peer", "em-tools"]),
+        ("em", vec!["em-adapter-agy", "em-adapter-claude", "em-adapter-codex", "em-adapter-mcp", "em-adapter-pi", "em-broker", "em-client", "em-tools"]),
         ("em-interop", vec!["em-protocol"]),
     ].into();
     assert_eq!(uses, may);
@@ -23,7 +25,7 @@ use std::{collections::BTreeMap, process::Command};
 /// The names of products belong to their adapters and to the app that offers them.
 #[test] fn protocol_broker_client_and_tools_name_no_product() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for p in ["protocol", "clock", "broker", "client", "tools"] { for f in std::fs::read_dir(root.join(p).join("src")).unwrap() {
+    for p in ["protocol", "clock", "peer", "broker", "client", "tools", "adapter-mcp"] { for f in std::fs::read_dir(root.join(p).join("src")).unwrap() {
         let f = f.unwrap().path(); let t = std::fs::read_to_string(&f).unwrap().to_lowercase();
         for (n, l) in t.lines().enumerate() { for x in ["claude", "codex", "anthropic", "openai", "antigravity", "sona"] { assert!(!l.contains(x), "{}:{} names {x}", f.display(), n + 1); } }
     } }

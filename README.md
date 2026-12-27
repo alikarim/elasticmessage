@@ -11,8 +11,8 @@ Any application or service can take part, and anyone can implement the protocol.
 | Works today | Not yet |
 | --- | --- |
 | A local broker for one person, on macOS or Linux | Communication between machines, and other operating systems |
-| [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
-| Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
+| [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi. [Other programs that use MCP servers](specs/adapters/mcp.md), with limits | Adapters for services |
+| Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Other ready-made bridges, and tests of these translations with another vendor’s program |
 
 We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. In [100 trials with interruptions](probes/COMPARISON.md), made with `em/0.2`, it repeated no work and forgot no request, but it used the most tokens and asked the person most often.
 

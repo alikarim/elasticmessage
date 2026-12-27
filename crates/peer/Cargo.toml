@@ -1,0 +1,12 @@
+[package]
+name = "em-peer"
+version = "0.3.0"
+edition = "2024"
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Which process is calling over a local socket, and which processes started it"
+
+[dependencies]
+libc = "0.2"

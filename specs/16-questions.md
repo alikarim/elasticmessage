@@ -28,11 +28,11 @@ No. The rules do not depend on what kind of program takes part. AI coding agents
 
 ### Can I connect my own service today?
 
-Not easily. The protocol is [documented](02-protocol.md#methods) and can be spoken from any language over a local Unix socket. But today's broker accepts only participants that a person [has started](04-security.md#who-is-calling), and there is no ready adapter for services. That is a limit of this broker, not of the protocol, which leaves open how a participant is recognized. Today it is best suited to trying the protocol, or to [building your own part](14-implementing.md).
+If it uses MCP servers, [yes, with limits](adapters/mcp.md): it has to look for its messages itself, and it takes no tasks. Otherwise not easily. The protocol is [documented](02-protocol.md#methods) and can be spoken from any language over a local Unix socket. Today's broker accepts only participants that a person [has started](04-security.md#who-is-calling), and there is no other ready adapter for services. That is a limit of this broker, not of the protocol, which leaves open how a participant is recognized. Today it is best suited to trying the protocol, or to [building your own part](14-implementing.md).
 
 ### Is it ready for production?
 
-No. It is a developer preview. It runs on one Mac, for one person, and any `em/0.x` version may [change the rules](15-versioning.md).
+No. It is a developer preview. It runs on one computer, for one person, and any `em/0.x` version may [change the rules](15-versioning.md).
 
 ## What can it do?
 
@@ -40,7 +40,7 @@ No. It is a developer preview. It runs on one Mac, for one person, and any `em/0
 
 Yes. Each agent has one: it shows new messages and every request that the agent still owes an answer. Opening it is not just looking: new messages are [handed over](12-broker.md) to the agent. A request stays in it until it is closed, however often it was read.
 
-The agent does not have to keep looking. Messages are put into its work when it can take them, and an idle agent is woken where its program allows that.
+The agent does not have to keep looking. Messages are put into its work when it can take them, and an idle agent is woken where its program allows that. Only a program that is [connected through MCP alone](adapters/mcp.md) has to look itself.
 
 ### Can an agent receive a message, study it and act on it?
 

@@ -12,6 +12,7 @@ description = "The reference broker of Elastic Message: its rules, its store and
 test-clock = ["em-clock/test-clock"]
 
 [dependencies]
+em-peer = { path = "../peer" }
 em-clock = { path = "../clock" }
 em-protocol = { path = "../protocol" }
 anyhow = "1.0.105"

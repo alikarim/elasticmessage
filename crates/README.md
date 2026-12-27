@@ -44,13 +44,15 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 |---|---|---|
 | [`em-protocol`](protocol/src/lib.rs) | Messages, checks, hash, refusal reasons, error numbers, version | nothing of ours |
 | [`em-clock`](clock/src/lib.rs) | Where the broker and the client read the time | nothing of ours |
-| [`em-broker`](broker/src/broker.rs) | Rules, store, socket server, who is calling | protocol, clock |
+| [`em-peer`](peer/src/lib.rs) | Which program is calling, as the system says | nothing of ours |
+| [`em-broker`](broker/src/broker.rs) | Rules, store, socket server | protocol, clock, peer |
 | [`em-client`](client/src/lib.rs) | The client SDK: calls, waiting, sessions, starting a broker, what an adapter offers | protocol, clock |
 | [`em-tools`](tools/src/lib.rs) | The tools an agent calls, over MCP | protocol, client |
 | [`em-adapter-agy`](adapter-agy/src/lib.rs) | Antigravity CLI (`agy`) | client |
 | [`em-adapter-claude`](adapter-claude/src/lib.rs) | Claude Code | client |
 | [`em-adapter-codex`](adapter-codex/src/lib.rs) | Codex | client |
 | [`em-adapter-pi`](adapter-pi/src/lib.rs) | Pi | client |
+| [`em-adapter-mcp`](adapter-mcp/src/lib.rs) | Any program that uses MCP servers | client, tools, peer |
 | [`em`](em/src/main.rs) | The command-line app, and the one executable with all parts inside | all of the above |
 | [`em-interop`](interop/src/main.rs) | The test of translations between protocols | protocol |
 

@@ -2,13 +2,16 @@
 use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
 use em_adapter_codex::{Codex, guard};
+use em_adapter_mcp::Mcp;
 use em_adapter_pi::Pi;
-use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, notice, private_dir, private_file, project};
+use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, private_dir, private_file, project};
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
 const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
+    em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
+    and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
@@ -18,7 +21,7 @@ em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the num
                              the attempt, and how many findings there were";
 
 /// The agents that this app can start.
-const ADAPTERS: [&dyn Adapter; 4] = [&Claude, &Codex, &Agy, &Pi];
+const ADAPTERS: [&dyn Adapter; 5] = [&Claude, &Codex, &Agy, &Pi, &Mcp];
 fn adapter(name: &str) -> Option<&'static dyn Adapter> { ADAPTERS.into_iter().find(|a| a.name() == name) }
 /// This one executable is also the broker, the hooks, the tools and the guard.
 fn back(home: &Path, host: &str) -> anyhow::Result<Back> {
@@ -35,7 +38,7 @@ fn main() {
         Some("broker") => em_broker::server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
         Some(em_client::taken::IN_TIME) => std::process::exit(match em_client::taken::begin(&a[1..], &em_client::taken::records()) { May::Begin => 0, May::Begun => { eprintln!("Not run again: the work of this attempt was begun before, with this same check. If that was you, look at what it has done; then go on, or repeat what failed, without the check. If you do not know of it, do nothing."); 1 } May::TooLate => { eprintln!("Too late: the time in which you may begin is over, and the command after this check was not run. Do not begin. Use the em tool `answer` with outcome `failed`, and say that you did not begin."); 1 } }),
-        Some("mcp") => em_tools::serve(&c, match (a.get(1).map(String::as_str), a.get(2).and_then(|n| n.parse().ok())) { (Some("--page"), Some(n)) => n, _ => usize::MAX }),
+        Some("mcp") => match (a.get(1).map(String::as_str), a.get(2)) { (Some("--as"), Some(n)) => em_tools::through::serve(&c, n), (Some("--page"), Some(n)) => em_tools::serve(&c, n.parse().ok()), _ => em_tools::serve(&c, None) },
         Some("hook") => std::process::exit(match (a.get(1).and_then(|n| adapter(n)), a.get(2)) { (Some(x), Some(e)) => x.hook(&c, e), _ => 0 }),
         Some("run") => run(&c, &a[1..]),
         Some("status") => status(&c, &a),
@@ -55,13 +58,15 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
         ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
         (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --") } i += 1; }
     let name: String = name.ok_or_else(|| anyhow::anyhow!("give it a name: --name {host}-1"))?;
+    if !tasks.is_empty() && !adapter.takes_tasks() { anyhow::bail!("an {} takes no tasks: em cannot see when its conversation changes, so interrupted work could be done twice", adapter.title()); }
+    if resume && !adapter.takes_tasks() { anyhow::bail!("em does not know the conversations of an {}; start it without --resume", adapter.title()); }
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
     let o = c.open(&name, host, reference.as_deref(), &tasks)?;
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
-    let n = notice(&name, &tasks);
+    let n = adapter.notice(&name, &tasks);
     connected(c, &name, adapter.title(), &tasks, &n); let back = back(&c.home, host)?;
     // What waits for the person is not the agent's to answer.
     let undecided = o["undecided"].as_u64().unwrap_or(0); let owed = o["owed"].as_u64().unwrap_or(0).saturating_sub(undecided);
