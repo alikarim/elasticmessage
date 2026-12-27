@@ -16,7 +16,8 @@ pub fn in_terminal(args: &[&str]) -> Command {
 impl World {
     pub fn new() -> World {
         use std::os::unix::fs::PermissionsExt;
-        let dir = PathBuf::from("/tmp").join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
+        // A folder in memory shows our program and not a busy disk. The path has to be short, for the socket.
+        let dir = PathBuf::from(std::env::var("EM_TEST_DIR").unwrap_or("/tmp".into())).join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
         // The stand-in runs commands from a pipe, as the host would run hooks and tools.
         let stand_in = "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n";
         for host in ["claude", "agy", "pi"] {
