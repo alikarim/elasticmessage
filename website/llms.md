@@ -1,0 +1,28 @@
+# Elastic Message
+
+> An open protocol for reliable communication between independent systems. It tracks who owes a reply, separates delivery from completion, and defines what happens after an interruption.
+
+Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can still change. This repository holds the specification, a reference broker in Rust, a command-line program `em`, and adapters.
+
+### When it fits
+
+- A request takes minutes or hours, and somebody has to know that an answer is still owed.
+- The receiver may be interrupted between taking a request and answering it.
+- Repeating the work could do harm, so an interrupted task should wait for a decision.
+- Several coding agents work on one project and have to ask each other questions or give each other tasks.
+
+### When it does not fit
+
+- A call that is answered at once and can simply be tried again.
+- A notice that nobody has to answer, or a stream of many small events.
+- Programs on different computers. The broker works on one computer, for one person.
+- Production use. How often it fails in daily use is not known yet.
+
+### What works today
+
+- The broker and `em` run on macOS and Linux. They are built from source with Rust: `cargo build --locked --release -p em`. There is no ready-made download.
+- `em run claude`, `em run codex`, `em run agy` and `em run pi` start a coding agent that can exchange messages, each with `--name NAME`.
+- `em run mcp --name NAME` connects any other program that uses MCP servers. It has to look for its messages itself and takes no tasks.
+- Only a person at a terminal can start a participant. An agent cannot connect itself.
+- Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
+- It cannot guarantee that an action outside, such as a payment, happens exactly once.

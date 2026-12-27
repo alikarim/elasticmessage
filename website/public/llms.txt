@@ -1,0 +1,59 @@
+# Elastic Message
+
+> An open protocol for reliable communication between independent systems. It tracks who owes a reply, separates delivery from completion, and defines what happens after an interruption.
+
+Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can still change. This repository holds the specification, a reference broker in Rust, a command-line program `em`, and adapters.
+
+### When it fits
+
+- A request takes minutes or hours, and somebody has to know that an answer is still owed.
+- The receiver may be interrupted between taking a request and answering it.
+- Repeating the work could do harm, so an interrupted task should wait for a decision.
+- Several coding agents work on one project and have to ask each other questions or give each other tasks.
+
+### When it does not fit
+
+- A call that is answered at once and can simply be tried again.
+- A notice that nobody has to answer, or a stream of many small events.
+- Programs on different computers. The broker works on one computer, for one person.
+- Production use. How often it fails in daily use is not known yet.
+
+### What works today
+
+- The broker and `em` run on macOS and Linux. They are built from source with Rust: `cargo build --locked --release -p em`. There is no ready-made download.
+- `em run claude`, `em run codex`, `em run agy` and `em run pi` start a coding agent that can exchange messages, each with `--name NAME`.
+- `em run mcp --name NAME` connects any other program that uses MCP servers. It has to look for its messages itself and takes no tasks.
+- Only a person at a terminal can start a participant. An agent cannot connect itself.
+- Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
+- It cannot guarantee that an action outside, such as a payment, happens exactly once.
+
+## Start here
+
+- [Readme](https://raw.githubusercontent.com/alikarim/elasticmessage/main/README.md): The problem, the core ideas, and what works today.
+- [Try it](https://raw.githubusercontent.com/alikarim/elasticmessage/main/crates/README.md): Build the program, start two agents, and let them talk.
+- [Commands and tools](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/05-interfaces.md): What a person types, and the tools that an agent calls.
+- [Programs that use MCP servers](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/mcp.md): How to connect one, and its limits.
+- [Adapters](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/README.md): Which coding agents are supported, and how.
+
+## Documentation
+
+- [Common questions](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/16-questions.md): What Elastic Message is for, when it is too much, how it compares, and what has been measured.
+- [Implement it](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/14-implementing.md): Build a message reader, adapter, client, or broker and check your first exchange.
+- [Message format](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/02-protocol.md): Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.
+- [Delivery & obligations](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/03-delivery-and-obligations.md): Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.
+- [Guarantees](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/11-guarantees.md): Understand what the broker guarantees and where external actions require human judgment.
+- [Broker behavior](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/12-broker.md): Implement broker calls and state transitions consistently across programs.
+- [Security](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/04-security.md): Review the trust model, permissions, and limits of local agent identity.
+- [Versions](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/15-versioning.md): Check version compatibility and how a change becomes part of the protocol.
+- [Interoperability tests](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/10-conformance.md): Explore the 18 tested formats and transports and what a matching message hash establishes.
+- [Conformance coverage](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/coverage/REPORT.md): Compare reference and portable test coverage for each protocol requirement.
+- [Test your program](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/conform/README.md): Run em-conform against a broker and interpret the results.
+- [Conformance traces](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/behaviour/README.md): Replay the shared broker traces to check behavior across implementations.
+- [Message cases](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/messages/README.md): Validate message parsing and rejection against the shared examples.
+
+## Optional
+
+- [Message schema](https://elasticmessage.com/message.schema.json): JSON Schema of a message.
+- [Ecosystem](https://raw.githubusercontent.com/alikarim/elasticmessage/main/ECOSYSTEM.md): Brokers, adapters and applications that speak the protocol.
+- [100 trials](https://raw.githubusercontent.com/alikarim/elasticmessage/main/probes/COMPARISON.md): Agents with and without Elastic Message, interrupted on purpose, made with em/0.2.
+- [Open questions](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/09-open-questions.md): What is not decided or not known.
