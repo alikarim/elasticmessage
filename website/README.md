@@ -20,6 +20,8 @@ Any host for static files will do: publish `public`, no build step. `public/_hea
 
 Run the build in a clean checkout and publish only the checked `public/` directory. The generator checks filenames against the list in `generate.mjs`. Review the contents of the listed files too, including generated reports, downloads, and examples. Anything committed to this public repository is already public, even outside the website.
 
+`public/llms.txt` is an index for programs that read websites. The build makes it from `llms.md` and the list of pages. When something new works, or stops working, change `llms.md` too.
+
 The sitemap and canonical links use the extensionless URLs served by Cloudflare Pages. The crawler policy welcomes indexing of public documentation. Keep private material out of the repository and hosting project entirely.
 
 ## Preview image

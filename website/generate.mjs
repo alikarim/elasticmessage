@@ -44,7 +44,7 @@ function metadata(page,title,description){
 }
 // Only the reviewed static files belong in the upload directory.
 const assets=['404.html','Inter-LICENSE.txt','LICENSE.txt','_headers','coverage.json','em-conform',
- 'architecture.svg','inter.woff2','mark.svg','message.schema.json','messages.jsonl','preview.png','protocols.svg','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
+ 'architecture.svg','inter.woff2','llms.txt','mark.svg','message.schema.json','messages.jsonl','preview.png','protocols.svg','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
 function checkPublicFiles(complete){
 const expected=new Set([...assets,...pages.map(page=>(page||'index')+'.html')]);
 for(const entry of readdirSync('public',{withFileTypes:true})){
@@ -57,6 +57,24 @@ writeFileSync('public/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(page=>'  <url><loc>'+origin+'/'+page+'</loc></url>').join('\n')}
 </urlset>
+`);
+// An index for programs that read websites. They get the Markdown of each page and not the finished page.
+const raw='https://raw.githubusercontent.com/alikarim/elasticmessage/main/';
+const entry=([name,file,text])=>`- [${name}](${raw+file}): ${text}`;
+writeFileSync('public/llms.txt',readFileSync('llms.md','utf8').trimEnd()+`
+
+## Start here
+
+${[['Readme','README.md','The problem, the core ideas, and what works today.'],['Try it','crates/README.md','Build the program, start two agents, and let them talk.'],['Commands and tools','specs/05-interfaces.md','What a person types, and the tools that an agent calls.'],['Programs that use MCP servers','specs/adapters/mcp.md','How to connect one, and its limits.'],['Adapters','specs/adapters/README.md','Which coding agents are supported, and how.']].map(entry).join('\n')}
+
+## Documentation
+
+${docs.map(([,name,file,text])=>entry([name,file,text])).join('\n')}
+
+## Optional
+
+- [Message schema](${origin}/message.schema.json): JSON Schema of a message.
+${[['Ecosystem','ECOSYSTEM.md','Brokers, adapters and applications that speak the protocol.'],['100 trials','probes/COMPARISON.md','Agents with and without Elastic Message, interrupted on purpose, made with em/0.2.'],['Open questions','specs/09-open-questions.md','What is not decided or not known.']].map(entry).join('\n')}
 `);
 // The figures on the first page come from the last measurement too.
 const coverage=JSON.parse(readFileSync('../tests/coverage/report.json','utf8'));
