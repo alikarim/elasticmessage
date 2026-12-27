@@ -39,7 +39,7 @@ impl Timed {
     fn call(&self, who: &str, method: &str, params: Value) -> Value { let r = self.reply(who, method, params); assert!(r["error"].is_null(), "{r}"); r["result"].clone() }
     fn reply(&self, who: &str, method: &str, params: Value) -> Value {
         let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
-        serde_json::from_str(&self.w.run(who, &format!("nc -U {}/broker.sock < {}", self.w.home(), f.display()))).unwrap()
+        serde_json::from_str(&self.w.run(who, &format!("{NC} {}/broker.sock < {}", self.w.home(), f.display()))).unwrap()
     }
     fn send(&self, kind: &str, text: &str, life: Option<u32>) -> String { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": text}]}); if let Some(l) = life { p["expires_in_s"] = json!(l); } self.call("a", "message.send", p)["id"].as_str().unwrap().into() }
     fn take(&self) -> Value { self.call("b", "delivery.take", json!({"point": "inbox"})) }
@@ -77,7 +77,7 @@ impl Timed {
 #[test] fn waiting_ends_by_the_time_that_has_passed() {
     let mut t = Timed::new(); let f = t.w.file("wait"); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": "delivery.wait", "params": {"seconds": 30}}).to_string() + "\n").unwrap(); let out = t.w.file("waited");
     // Started by the agent's own shell, so the broker knows who asks. `sleep` keeps the connection open: who hangs up is not waited for.
-    std::fs::write(t.w.file("b.do"), format!("(cat {}; sleep 40) | nc -U {}/broker.sock > {} 2>&1 &\n", f.display(), t.w.home(), out.display())).unwrap(); let said = || std::fs::read_to_string(&out).unwrap_or_default();
+    std::fs::write(t.w.file("b.do"), format!("(cat {}; sleep 40) | {NC} {}/broker.sock > {} 2>&1 &\n", f.display(), t.w.home(), out.display())).unwrap(); let said = || std::fs::read_to_string(&out).unwrap_or_default();
     for _ in 0..3 { t.jump(86400); std::thread::sleep(Duration::from_millis(700)); assert_eq!(said(), "", "a day later on the wall, but no time has passed"); }
     assert!((0..10).any(|_| { t.pass(31); t.jump(-31); until(3, || !said().is_empty()) }));
     let r: Value = serde_json::from_str(&said()).unwrap(); assert_eq!(r["result"], json!({"pending": null}), "{r}");
@@ -143,7 +143,7 @@ impl Timed {
     let all = t.w.status(); for (id, day) in ids.iter().zip(&days) { assert_eq!(all["requests"].as_array().unwrap().iter().find(|r| r["id"] == id.as_str()).unwrap()["history"][0]["at"], *day); }
     // Only the person may read conversations, and this test is no agent.
     let text = { use std::io::{BufRead, BufReader, Write}; let mut c = std::os::unix::net::UnixStream::connect(t.w.file("h/broker.sock")).unwrap(); writeln!(c, "{}", json!({"v": "em/0.3", "id": 1, "method": "messages.list", "params": {}})).unwrap(); let mut l = String::new(); BufReader::new(c).read_line(&mut l).unwrap(); serde_json::from_str::<Value>(&l).unwrap()["result"].clone() }; let shown: Vec<_> = text["messages"].as_array().unwrap().iter().filter_map(|m| Some((m["id"].as_str()?.to_string(), m["created_at"].as_str()?.to_string()))).filter(|m| ids.contains(&m.0)).collect();
-    let day = |t: i64| { let o = std::process::Command::new("date").args(["-u", "-r", &t.to_string(), "+%Y-%m-%dT%H:%M:%SZ"]).output().unwrap(); String::from_utf8(o.stdout).unwrap().trim().to_string() }; assert_eq!(shown.len(), 4, "{text}"); for (id, at) in &shown { assert_eq!(*at, day(days[ids.iter().position(|x| x == id).unwrap()])); }
+    let day = |t: i64| { let o = std::process::Command::new("date").arg("-u").args(if cfg!(target_os = "linux") { vec!["-d".into(), format!("@{t}")] } else { vec!["-r".into(), t.to_string()] }).arg("+%Y-%m-%dT%H:%M:%SZ").output().unwrap(); String::from_utf8(o.stdout).unwrap().trim().to_string() }; assert_eq!(shown.len(), 4, "{text}"); for (id, at) in &shown { assert_eq!(*at, day(days[ids.iter().position(|x| x == id).unwrap()])); }
 }
 /// The program that reads for the agent counts the same way: what it keeps is still its own, whatever the clock says.
 #[test] fn what_is_kept_stays_readable_when_the_clock_is_set() {

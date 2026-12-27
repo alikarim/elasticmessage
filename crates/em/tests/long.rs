@@ -99,7 +99,7 @@ fn ask(w: &World, from: &str, to: &str, text: &str, about: Option<&str>) -> Stri
 fn body(mark: char) -> String { format!("{mark}😀").repeat(4000) }
 fn shows(t: &str, mark: char) -> bool { t.matches(mark).count() >= 200 }
 /// The person, in a terminal of their own.
-fn person(w: &World, what: &str, id: &str) { let o = std::process::Command::new("script").args(["-q", "/dev/null", EM, "--home", &w.home(), what, id]).stdin(std::process::Stdio::null()).output().unwrap(); assert!(String::from_utf8_lossy(&o.stdout).contains("Done"), "{o:?}"); }
+fn person(w: &World, what: &str, id: &str) { let o = in_terminal(&["--home", &w.home(), what, id]).stdin(std::process::Stdio::null()).output().unwrap(); assert!(String::from_utf8_lossy(&o.stdout).contains("Done"), "{o:?}"); }
 fn state(w: &World, id: &str) -> String { w.status()["requests"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["state"].as_str().unwrap().into() }
 fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, "text": "never mind"})).contains("msg_")); }
 
@@ -118,7 +118,7 @@ fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, 
     // The hook has to come before the end of the request. On a slow computer that takes a longer life.
     for life in [1, 3, 9] {
         let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": life, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
-        let r = w.run("a", &format!("nc -U {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); let Some(signal) = put(&w.hook("b", "tool")) else { assert_eq!(w.status()["requests"][0]["state"], "expired", "not given, so it was too late"); continue }; assert!(signal.contains("`inbox`"));
+        let r = w.run("a", &format!("{NC} {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); let Some(signal) = put(&w.hook("b", "tool")) else { assert_eq!(w.status()["requests"][0]["state"], "expired", "not given, so it was too late"); continue }; assert!(signal.contains("`inbox`"));
         assert!(until(life + 3, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("no longer wanted"), "{got}"); return;
     }
     panic!("the hook never came in time");
@@ -161,7 +161,7 @@ fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, 
     assert!(r[0].contains("send `accepted` with attempt 2") && !r[0].contains("You may begin") && r[1].contains("You may begin") && r[2].contains("You may begin"), "{r:?}"); assert_eq!(state(&w, &q), "accepted");
     // Interrupted again, a finding is for the person as before; and what was seen for one attempt does not count for the next.
     begin("three"); assert!(inbox(&w, "b").contains("Was this task done? Do not do it now.")); let r = say(2, &[("not_done", Some("Still none"))]); assert!(r[0].contains("The person decides now"), "{r:?}");
-    let o = std::process::Command::new("script").args(["-q", "/dev/null", EM, "--home", &w.home(), "retry", &q, "2", "1"]).stdin(std::process::Stdio::null()).output().unwrap(); assert!(String::from_utf8_lossy(&o.stdout).contains("Done"), "{o:?}");
+    let o = in_terminal(&["--home", &w.home(), "retry", &q, "2", "1"]).stdin(std::process::Stdio::null()).output().unwrap(); assert!(String::from_utf8_lossy(&o.stdout).contains("Done"), "{o:?}");
     inbox(&w, "b"); let r = say(3, &[("accepted", None), ("unclear", Some("No trace"))]); assert!(r[0].contains("do not begin") && r[1].contains("is declined"), "{r:?}"); assert_eq!(state(&w, &q), "declined"); // unclear is no dead end
 }
 /// Each part works alone; this mixes them. What is closed is never shown afterwards, and everything else arrives whole.

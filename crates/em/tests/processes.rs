@@ -57,7 +57,7 @@ use world::*;
 #[test] fn an_agent_that_ends_its_own_session_does_not_become_the_person() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "Which port?"}));
     let id = w.status()["requests"][0]["id"].as_str().unwrap().to_string();
-    let ask = |method: &str, params: Value| w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.3", "id": 1, "method": method, "params": params}), w.home()));
+    let ask = |method: &str, params: Value| w.run("b", &format!("echo '{}' | {NC} {}/broker.sock", json!({"v": "em/0.3", "id": 1, "method": method, "params": params}), w.home()));
     assert!(ask("messages.list", json!({})).contains("-32005"), "an agent does not read the conversations of others");
     assert!(ask("session.end", json!({})).contains("result"));
     for (m, p) in [("messages.list", json!({})), ("requests.list", json!({})), ("request.close", json!({"id": id}))] { let r = ask(m, p); assert!(r.contains("-32005"), "{m} after the end: {r}"); }
@@ -65,7 +65,7 @@ use world::*;
 }
 #[test] fn another_version_is_refused_and_told_which_one_is_spoken() {
     let mut w = World::new(); w.start("a", &[]);
-    let ask = |v: &str| w.run("a", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": v, "id": 1, "method": "participants.list", "params": {}}), w.home()));
+    let ask = |v: &str| w.run("a", &format!("echo '{}' | {NC} {}/broker.sock", json!({"v": v, "id": 1, "method": "participants.list", "params": {}}), w.home()));
     assert!(ask("em/0.3").contains("result"));
     for v in ["em/0.2", "em/0.1", "em/0.30", "em/1.0", ""] { let r = ask(v); assert!(r.contains("-32602") && r.contains("em/0.3"), "{v}: {r}"); }
 }
@@ -105,7 +105,7 @@ use world::*;
     let mut w = World::new(); w.start("a", &[]); w.start("b", &["--resume-or-new"]);
     let q = id(&w.tool("a", "ask", json!({"to": "b", "text": "What is x?"}))); assert!(w.hook("b", "tool").contains("What is x?"));
     let l = w.launcher("b"); let pid = |w: &World, n: &str| w.status()["agents"].as_array().unwrap().iter().find(|a| a["name"] == n).unwrap()["pid"].as_i64();
-    assert_eq!(pid(&w, "b"), Some(l as i64), "a program that started it can tell which one it is"); assert!(!w.run("b", &format!("echo '{}' | nc -U {}/broker.sock", json!({"v": "em/0.3", "id": 1, "method": "participants.list", "params": {}}), w.home())).contains("pid"));
+    assert_eq!(pid(&w, "b"), Some(l as i64), "a program that started it can tell which one it is"); assert!(!w.run("b", &format!("echo '{}' | {NC} {}/broker.sock", json!({"v": "em/0.3", "id": 1, "method": "participants.list", "params": {}}), w.home())).contains("pid"));
     unsafe { libc::kill(l, libc::SIGTERM); } assert!(until(5, || w.agent("b") == "gone")); assert_eq!(pid(&w, "b"), None);
     w.start("b", &["--resume-or-new"]); let t = w.tool("b", "inbox", json!({})); assert!(t.contains("You were interrupted") && t.contains("What is x?"), "{t}");
     w.tool("b", "answer", json!({"id": q, "text": "42"})); assert_eq!(w.status()["requests"][0]["state"], "answered");
@@ -147,7 +147,7 @@ impl World {
     /// Raw lines on the socket from inside an agent, and the lines that come back.
     fn wire(&self, name: &str, lines: &[Value]) -> Vec<Value> {
         let f = self.file(&em_broker::new_id("w")); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
-        self.run(name, &format!("nc -U {}/broker.sock < {}", self.home(), f.display())).split('\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
+        self.run(name, &format!("{NC} {}/broker.sock < {}", self.home(), f.display())).split('\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 }
 fn call(id: impl Into<Value>, method: &str, params: Value) -> Value { json!({"v": "em/0.3", "id": id.into(), "method": method, "params": params}) }

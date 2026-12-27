@@ -58,12 +58,14 @@ mod real {
 
 /// Against what the system says of its start, which counts sleep. On a computer that has slept, a clock that does not count
 /// it is wrong by that much.
-#[cfg(all(test, target_vendor = "apple"))]
+#[cfg(test)]
 #[test] fn the_time_that_has_passed_counts_sleep() {
-    let mut start = libc::timeval { tv_sec: 0, tv_usec: 0 }; let mut n = size_of_val(&start);
-    assert_eq!(unsafe { libc::sysctlbyname(c"kern.boottime".as_ptr(), (&raw mut start).cast(), &mut n, std::ptr::null_mut(), 0) }, 0);
+    #[cfg(target_vendor = "apple")]
+    let start = { let mut start = libc::timeval { tv_sec: 0, tv_usec: 0 }; let mut n = size_of_val(&start); assert_eq!(unsafe { libc::sysctlbyname(c"kern.boottime".as_ptr(), (&raw mut start).cast(), &mut n, std::ptr::null_mut(), 0) }, 0); start.tv_sec };
+    #[cfg(not(target_vendor = "apple"))]
+    let start: i64 = std::fs::read_to_string("/proc/stat").unwrap().lines().find_map(|l| l.strip_prefix("btime ")).unwrap().trim().parse().unwrap();
     assert!(real::boot().len() >= 32 && real::boot() == real::boot());
-    let since = real::wall().as_secs() as i64 - start.tv_sec; let said = real::elapsed().as_secs() as i64; assert!((since - said).abs() < 10 + since / 10_000, "{since} s since the start, but the clock says {said}");
+    let since = real::wall().as_secs() as i64 - start; let said = real::elapsed().as_secs() as i64; assert!((since - said).abs() < 10 + since / 10_000, "{since} s since the start, but the clock says {said}");
 }
 
 /// The time stands in a file, as four numbers: the time of day, the time that has passed and how much of that the computer
