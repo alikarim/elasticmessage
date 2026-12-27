@@ -6,7 +6,7 @@ What speaks Elastic Message today. Nothing on this page is part of the protocol,
 
 | Broker | State |
 |---|---|
-| [Reference broker](crates/README.md), Rust | Developer preview, macOS |
+| [Reference broker](crates/README.md), Rust | Developer preview, macOS and Linux |
 | [Second broker](tests/behaviour/second/broker.mjs), JavaScript | For tests only. Written from the specification alone |
 
 ## Adapters

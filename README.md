@@ -4,11 +4,11 @@ Elastic Message is an open protocol for reliable communication between independe
 
 **Developer preview** · `em/0.3` · [Website](https://elasticmessage.com/) · [Common questions](specs/16-questions.md) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
-Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
+Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and Linux and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
 
 | Works today | Not yet |
 | --- | --- |
-| A local broker for one person, on macOS | Communication between machines, and other operating systems |
+| A local broker for one person, on macOS or Linux | Communication between machines, and other operating systems |
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
 | Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
 
@@ -87,7 +87,7 @@ You can build a message reader, an adapter, a client application, or a broker in
 
 ## Reference implementation
 
-This repository holds a broker, a command-line client application, and adapters, all built into one program, `em`. It runs on **macOS**.
+This repository holds a broker, a command-line client application, and adapters, all built into one program, `em`. It runs on **macOS** and **Linux**. The adapters were tried with live agents on macOS only.
 
 ```sh
 cargo build --locked --release -p em

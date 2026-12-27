@@ -1,6 +1,6 @@
 # The reference implementation
 
-A broker, adapters for two agent programs, and a command-line client application, written in Rust for macOS. The [protocol](../specs/02-protocol.md) does not depend on anything here.
+A broker, adapters for two agent programs, and a command-line client application, written in Rust for macOS and Linux. The [protocol](../specs/02-protocol.md) does not depend on anything here.
 
 ## Try it
 

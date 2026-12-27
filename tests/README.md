@@ -1,6 +1,6 @@
 # Testing Elastic Message
 
-Run each example from the repository root on macOS. See [Contributing](../CONTRIBUTING.md#test) for prerequisites. These checks use no live agents. The separate [live experiments](../probes/) can use your model quota.
+Run each example from the repository root on macOS or Linux. See [Contributing](../CONTRIBUTING.md#test) for prerequisites. These checks use no live agents. The separate [live experiments](../probes/) can use your model quota.
 
 ## Standard suite
 

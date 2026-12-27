@@ -4,10 +4,20 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, process::{Child, Command, Stdio}, time::{Duration, Instant}};
 pub const EM: &str = env!("CARGO_BIN_EXE_em");
 pub struct World { pub dir: PathBuf, kids: Vec<Child>, /** Variables for every program that is started. */ pub vars: Vec<(&'static str, PathBuf)> }
+/// Passes lines on to a socket. On Linux it has to be told to end its side when there are no more: `nc` of OpenBSD.
+pub const NC: &str = if cfg!(target_os = "linux") { "nc -N -U" } else { "nc -U" };
+/// Our program in a terminal of its own, which the system's `script` provides. It takes the command in another form on Linux.
+pub fn in_terminal(args: &[&str]) -> Command {
+    let mut c = Command::new("script");
+    if cfg!(target_os = "linux") { let q = |a: &&str| format!("'{}'", a.replace('\'', "'\\''")); c.args(["-q", "-e", "-c", &format!("exec {} {}", q(&EM), args.iter().map(q).collect::<Vec<_>>().join(" ")), "/dev/null"]); }
+    else { c.args(["-q", "/dev/null", EM]).args(args); }
+    c
+}
 impl World {
     pub fn new() -> World {
         use std::os::unix::fs::PermissionsExt;
-        let dir = PathBuf::from("/tmp").join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
+        // A folder in memory shows our program and not a busy disk. The path has to be short, for the socket.
+        let dir = PathBuf::from(std::env::var("EM_TEST_DIR").unwrap_or("/tmp".into())).join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
         // The stand-in runs commands from a pipe, as the host would run hooks and tools.
         let stand_in = "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n";
         for host in ["claude", "agy", "pi"] {
@@ -28,7 +38,7 @@ impl World {
         let p = self.file(&format!("{name}.do")); let _ = std::fs::remove_file(&p); assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
         let _ = std::fs::remove_file(self.file(&format!("{name}.em")));
         let path = format!("{}:{}", self.dir.join("bin").display(), std::env::var("PATH").unwrap());
-        self.kids.push(Command::new("script").args(["-q", "/dev/null", EM, "--home", &self.home(), "run", host, "--name", name]).args(more).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env_remove("PI_CODING_AGENT_DIR").env_remove("PI_CODING_AGENT_SESSION_DIR").env("AGENT", self.file(name)).envs(self.vars.iter().cloned()).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
+        self.kids.push(in_terminal(&[&["--home", &self.home(), "run", host, "--name", name], more].concat()).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env_remove("PI_CODING_AGENT_DIR").env_remove("PI_CODING_AGENT_SESSION_DIR").env("AGENT", self.file(name)).envs(self.vars.iter().cloned()).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
         assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start");
     }
     pub fn run(&self, name: &str, cmd: &str) -> String {

@@ -24,4 +24,4 @@ The sitemap and canonical links use the extensionless URLs served by Cloudflare 
 
 ## Preview image
 
-`public/preview.png` is what a shared link shows. After changing `preview.html`, open it at 1200 × 630 pixels and save a screenshot there. The build does not draw it.
+`public/preview.png` is what a shared link shows. After changing `preview.html`, open it at 1200 × 630 pixels and save a screenshot there. The build does not draw it, but stops if `preview.html` has changed since. After making the picture, run `shasum -a 256 preview.html | cut -d' ' -f1 > preview.sha256`.

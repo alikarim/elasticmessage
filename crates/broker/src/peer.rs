@@ -1,26 +1,68 @@
 //! Which process is calling, and which processes started it. The system answers; the caller is not asked.
-#[cfg(not(target_os = "macos"))]
-compile_error!("only macOS is supported so far: peer identity needs a version for this system");
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+compile_error!("only macOS and Linux are supported so far: peer identity needs a version for this system");
 use std::os::{fd::AsRawFd, unix::net::UnixStream};
 
+/// `start` tells a process from a later one with the same number. Only compare it: it is no time of day.
 #[derive(Debug, Clone, Copy)]
 pub struct Proc { pub pid: i64, pub start: i64, parent: i64, tty: bool }
 
 /// None when the process is gone, is a zombie, or belongs to somebody else.
+#[cfg(target_os = "macos")]
 pub fn process(pid: i64) -> Option<Proc> {
     let mut i: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
     let size = std::mem::size_of_val(&i) as i32;
     let n = unsafe { libc::proc_pidinfo(pid as i32, libc::PROC_PIDTBSDINFO, 0, (&raw mut i).cast(), size) };
     (n == size && i.pbi_status != libc::SZOMB).then(|| Proc { pid, start: i.pbi_start_tvsec as i64 * 1_000_000 + i.pbi_start_tvusec as i64, parent: i.pbi_ppid as i64, tty: i.e_tdev != 0 && i.e_tdev != u32::MAX })
 }
+/// None when the process is gone or a zombie. Its start is counted from the start of the computer, in hundredths of a second,
+/// so the name of that start is part of it: after a restart no process is taken for one from before.
+#[cfg(target_os = "linux")]
+pub fn process(pid: i64) -> Option<Proc> {
+    // The first 20 bits of a random number that the system draws at each start.
+    static BOOT: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok().and_then(|b| i64::from_str_radix(b.get(..5)?, 16).ok()).unwrap_or(0));
+    let (parent, tty, ticks) = stat(&String::from_utf8_lossy(&std::fs::read(format!("/proc/{pid}/stat")).ok()?))?;
+    Some(Proc { pid, start: *BOOT << 40 | ticks & ((1 << 40) - 1), parent, tty })
+}
+/// The parent, whether there is a terminal, and the start, from a line of `/proc/PID/stat`. The second field is the name of the
+/// program in brackets. A program chooses it, brackets and spaces too, so the fields are counted from the last bracket.
+#[cfg(any(target_os = "linux", test))]
+fn stat(line: &str) -> Option<(i64, bool, i64)> {
+    let f: Vec<&str> = line.rsplit_once(')')?.1.split_whitespace().collect();
+    if ["Z", "X", "x"].contains(f.first()?) { return None; }
+    Some((f.get(1)?.parse().ok()?, f.get(4)?.parse::<i64>().ok()? != 0, f.get(19)?.parse().ok()?))
+}
 pub fn alive(pid: i64, start: i64) -> bool { process(pid).is_some_and(|p| p.start == start) }
 
 pub struct Peer { pub chain: Vec<(i64, i64)>, pub tty: bool }
 pub fn of(s: &UnixStream) -> Option<Peer> {
-    let (mut pid, mut len) = (0i32, 4u32);
-    if unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_LOCAL, libc::LOCAL_PEERPID, (&raw mut pid).cast(), &mut len) } != 0 { return None; }
-    let first = process(pid as i64)?;
+    let first = process(caller(s)?)?;
     let (mut chain, mut at) = (vec![], Some(first));
     while let Some(p) = at { chain.push((p.pid, p.start)); at = if p.parent > 1 && chain.len() < 64 { process(p.parent) } else { None }; }
     Some(Peer { chain, tty: first.tty })
+}
+#[cfg(target_os = "macos")]
+fn caller(s: &UnixStream) -> Option<i64> {
+    let (mut pid, mut len) = (0i32, 4u32);
+    (unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_LOCAL, libc::LOCAL_PEERPID, (&raw mut pid).cast(), &mut len) } == 0).then_some(pid as i64)
+}
+/// The process that connected. The number is 0 if this program cannot see it, as from outside its container.
+#[cfg(target_os = "linux")]
+fn caller(s: &UnixStream) -> Option<i64> {
+    let mut c = libc::ucred { pid: 0, uid: 0, gid: 0 }; let mut len = std::mem::size_of_val(&c) as u32;
+    (unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&raw mut c).cast(), &mut len) } == 0 && c.pid > 0).then_some(c.pid as i64)
+}
+
+#[cfg(test)]
+#[test] fn a_name_with_brackets_changes_no_field() {
+    let line = |name: &str, state: &str, tty: i64| format!("77 ({name}) {state} 41 77 77 {tty} 77 4194304 1 0 0 0 0 0 0 0 20 0 1 0 987654 1 2 3");
+    for name in ["sh", "a b", ") S 1 1 1 0 (", "x) Z 9 (y"] { assert_eq!(stat(&line(name, "S", 34816)), Some((41, true, 987654)), "{name}"); }
+    assert_eq!(stat(&line("sh", "R", 0)), Some((41, false, 987654))); for state in ["Z", "X"] { assert_eq!(stat(&line("sh", state, 0)), None); } assert_eq!(stat("77 (sh"), None);
+}
+#[cfg(test)]
+#[test] fn a_process_and_its_parent_are_found() {
+    let me = process(std::process::id() as i64).unwrap(); assert_eq!(me.parent, unsafe { libc::getppid() } as i64); assert!(me.start > 0 && alive(me.pid, me.start) && !alive(me.pid, me.start + 1));
+    let mut k = std::process::Command::new("sleep").arg("60").spawn().unwrap(); let p = process(k.id() as i64).unwrap(); assert_eq!(p.parent, me.pid); assert!(p.start >= me.start);
+    k.kill().unwrap(); std::thread::sleep(std::time::Duration::from_millis(200)); assert!(process(p.pid).is_none(), "a zombie counts as gone"); k.wait().unwrap(); assert!(!alive(p.pid, p.start));
+    let (a, b) = UnixStream::pair().unwrap(); let c = of(&a).unwrap(); assert_eq!(c.chain[0], (me.pid, me.start)); assert!(c.chain.len() > 1); drop(b);
 }

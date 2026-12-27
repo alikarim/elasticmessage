@@ -31,7 +31,7 @@ python3 tests/behaviour/compare.py random target/release/examples/trace "node te
 python3 tests/coverage/coverage.py         # everything above with every rule broken once; some minutes
 ```
 
-You need Rust, Python 3.11 and Node 22, on macOS. No test uses a model or your account. The scripts in `probes/` do; they are not needed.
+You need Rust, Python 3.11 and Node 22, on macOS or Linux. On Linux also `nc` of OpenBSD, `script` and OpenSSH; `EM_TEST_DIR` can name a folder in memory for the tests. No test uses a model or your account. The scripts in `probes/` do; they are not needed.
 
 After a change in `specs/`, `schemas/` or the tests, build the website again: [website/README.md](website/README.md).
 

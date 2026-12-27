@@ -69,9 +69,10 @@ impl Ring {
 }
 #[test] fn a_kill_in_the_middle_of_a_write_leaves_all_or_nothing() {
     let r = Ring::new(2); let path = r._d.0.join("em.db"); let (mut sent, mut done) = (vec![], vec![]);
+    // A slow computer has hardly begun to write by then, so it gets more time, the longer this takes.
     let mut k = 0u64; while k < 30 || (sent.len() < 150 && k < 300) { k += 1;
         let mut c = Command::new(std::env::current_exe().unwrap()).args(["writer", "--exact", "--nocapture"]).env("EM_WRITER", &path).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap(); let out = c.stdout.take().unwrap();
-        let h = std::thread::spawn(move || BufReader::new(out).lines().map_while(Result::ok).collect::<Vec<_>>()); std::thread::sleep(std::time::Duration::from_micros(40_000 + k % 40 * 1_371)); c.kill().unwrap(); c.wait().unwrap();
+        let h = std::thread::spawn(move || BufReader::new(out).lines().map_while(Result::ok).collect::<Vec<_>>()); std::thread::sleep(std::time::Duration::from_micros(40_000 + k % 40 * 1_371 + k / 60 * 60_000)); c.kill().unwrap(); c.wait().unwrap();
         for l in h.join().unwrap() { if let Some(x) = l.strip_prefix("SENT ") { sent.push(x.to_string()); } if let Some(x) = l.strip_prefix("DONE ") { done.push(x.to_string()); } }
     }
     let b = Broker::open(&path).unwrap(); let c = rusqlite::Connection::open(&path).unwrap(); let n = |s: &str| c.query_row(s, [], |r| r.get::<_, i64>(0)).unwrap(); assert!(sent.len() > 100, "{} writes", sent.len());
