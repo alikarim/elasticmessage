@@ -1,10 +1,14 @@
 import {marked} from 'marked';
 import {readFileSync,writeFileSync,copyFileSync,readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import './diagrams.mjs';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+// The build does not draw preview.png. If its source has changed since the picture was made, it has to be made again.
+if(createHash('sha256').update(readFileSync('preview.html')).digest('hex')!==readFileSync('preview.sha256','utf8').trim())
+ throw Error('preview.html has changed: make public/preview.png again and store the new hash, as website/README.md says');
 const docs=[
  ['questions','Common questions','specs/16-questions.md','What Elastic Message is for, when it is too much, how it compares, and what has been measured.'],
  ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
