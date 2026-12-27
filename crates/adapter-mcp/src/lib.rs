@@ -2,7 +2,7 @@
 //! sees when its conversation changes. So it may ask, tell and answer, and is given no tasks.
 use em_client::{Client, adapter::{Adapter, Launch, Start}, private_dir};
 use em_tools::{PAGE, PLAIN, Server, lines, through::socket, you};
-use std::{collections::HashMap, io::{BufRead, BufReader, IsTerminal, Write}, os::unix::{fs::PermissionsExt, net::{UnixListener, UnixStream}}, process::Command, sync::{Arc, Condvar, Mutex, mpsc}, time::{Duration, Instant}};
+use std::{collections::HashMap, io::{BufRead, BufReader, IsTerminal, Write}, os::unix::{fs::PermissionsExt, net::{UnixListener, UnixStream}}, path::PathBuf, process::Command, sync::{Arc, Condvar, Mutex, mpsc}, time::{Duration, Instant}};
 
 pub struct Mcp;
 impl Adapter for Mcp {
@@ -33,6 +33,13 @@ struct Asked { said: HashMap<Process, Said> }
 type Shared = Arc<(Mutex<Asked>, Condvar)>;
 /// Who is at the other end: the application, and what the person is shown.
 struct Caller { process: Process, shown: String }
+/// The program that started ours may be a helper of the application. The person knows the application, and all its helpers are
+/// one program to us. So this goes up as long as the programs belong together: they are in one macOS application, or are the
+/// same file. A shell in between ends it, or allowing one program would allow everything in the same terminal.
+fn application(above: &[Process], program: impl Fn(&Process) -> Option<PathBuf>) -> Option<&Process> {
+    let whole = |p: &Process| program(p).map(|f| f.ancestors().filter(|d| d.extension().is_some_and(|x| x == "app")).last().map(PathBuf::from).unwrap_or(f));
+    let first = above.first()?; let own = whole(first); above.iter().take_while(|p| own.is_some() && whole(p) == own).last().or(Some(first))
+}
 /// The program that connected is ours if the application started `em mcp`; then its parent is the application.
 fn caller(s: &UnixStream) -> Result<Caller, String> {
     let peer = em_peer::of(s).ok_or("the system does not say which program is calling")?; let ours = std::env::current_exe().and_then(|e| e.canonicalize()).ok();
@@ -40,7 +47,7 @@ fn caller(s: &UnixStream) -> Result<Caller, String> {
     let first = peer.chain.first().ok_or("the program is gone")?; let above = if is_ours(first) { &peer.chain[1..] } else { &peer.chain[..] };
     // Below another `em run` it is another participant, which must not speak as this one.
     if above.iter().any(is_ours) { return Err("this program already takes part under another name, and cannot use this one".into()); }
-    let app = *above.first().ok_or("the application that started this program is gone")?;
+    let app = *application(above, |p| em_peer::program(p.0)).ok_or("the application that started this program is gone")?;
     // The path is chosen by whoever installed the program. It must not move the cursor or look like a second line.
     let path = em_peer::program(app.0).map(|p| p.display().to_string()).unwrap_or("a program without a name".into()); let path: String = path.chars().filter(|c| !c.is_control() && !('\u{200e}'..='\u{202e}').contains(c) && !('\u{2066}'..='\u{2069}').contains(c)).take(200).collect();
     Ok(Caller { process: app, shown: format!("{path} (process {})", app.0) })
@@ -90,4 +97,12 @@ fn connection(c: &Client, s: UnixStream, shared: &Shared, tx: &mpsc::Sender<Call
     if let Ok(w) = who { let mut g = shared.0.lock().unwrap(); if !g.said.contains_key(&w.process) { g.said.insert(w.process, Said::Nothing); drop(g); let _ = tx.send(w); } }
     let mut out = s.try_clone()?;
     Server { client: c, page: PAGE, plain: true, from: lines(BufReader::new(s)), shown: true }.run(&mut out, &mut may)
+}
+
+#[cfg(test)]
+#[test] fn helpers_belong_to_their_application_and_a_shell_does_not() {
+    let l = [(9, "/Applications/Editor.app/Contents/Helpers/disclaimer"), (8, "/Applications/Editor.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"), (7, "/Applications/Editor.app/Contents/MacOS/Editor"), (6, "/bin/zsh"), (5, "/Applications/Terminal.app/Contents/MacOS/Terminal"), (4, "/opt/x/editor"), (3, "/opt/x/editor"), (2, "/opt/x/other")];
+    let of = |ids: &[i64]| { let c: Vec<Process> = ids.iter().map(|i| (*i, 1)).collect(); application(&c, |p| l.iter().find(|x| x.0 == p.0).map(|x| x.1.into())).map(|p| p.0) };
+    assert_eq!(of(&[9, 7]), Some(7)); assert_eq!(of(&[9, 8, 7]), Some(7)); assert_eq!(of(&[7]), Some(7)); assert_eq!(of(&[4, 3, 2]), Some(3));
+    assert_eq!(of(&[6, 5]), Some(6), "a shell is not its terminal"); assert_eq!(of(&[9, 6, 7]), Some(9)); assert_eq!(of(&[1, 1]), Some(1), "without a name it is only itself"); assert_eq!(of(&[]), None);
 }

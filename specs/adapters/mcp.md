@@ -29,7 +29,7 @@ The broker lets only [a person at a terminal](../04-security.md#who-is-calling) 
 - The operating system says which program is asking; the program is not asked.
 - What was typed before the question does not count as an answer.
 - A program below another `em run` is refused without a question, so that an agent cannot speak as somebody else this way.
-- One application at a time. Several MCP servers of the same application lead to one question.
+- One application at a time. Its helper programs count as the application, so several MCP servers lead to one question. A shell in between does not: two programs in one terminal are two applications.
 
 What [this does not stop](../04-security.md#what-this-does-not-stop) holds here too.
 
@@ -52,4 +52,6 @@ What [this does not stop](../04-security.md#what-this-does-not-stop) holds here 
 
 ## What was tested
 
-With clients made from the official MCP software kit for TypeScript, 1.32.3, on both sides: a question, waiting, the answer, a wait that the client cancelled, and the message after it. Not yet with a desktop application, and not with a model.
+With clients made from the official MCP software kit for TypeScript, 1.32.3, on both sides: a question, waiting, the answer, a wait that the client cancelled, and the message after it.
+
+One conversation with Claude Desktop 20.3155.1 on macOS, on 2026-12-27, with a small program on the other side: Claude asked, waited for the answer by itself, and looked for news when the person asked about it. Five messages, each arrived once. One conversation does not say how often a model forgets to look.
