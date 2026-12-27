@@ -2,6 +2,8 @@
 
 Elastic Message is an open protocol for reliable communication between independent systems. It tracks who owes a reply, separates delivery from completion, and defines what happens after an interruption.
 
+> **Who still owes what to whom, and what is safe to do next?**
+
 **Developer preview** · `em/0.3` · [Website](https://elasticmessage.com/) · [Common questions](specs/16-questions.md) · [Specification](specs/02-protocol.md) · [Implementer guide](specs/14-implementing.md) · [Conformance suite](tests/conform/README.md) · [Apache-2.0](LICENSE)
 
 Any application or service can take part, and anyone can implement the protocol. The reference broker runs locally on macOS and Linux and requires no Elastic Message account. The adapters available today connect AI coding agents, which is where the protocol has been tried so far.
@@ -12,24 +14,65 @@ Any application or service can take part, and anyone can implement the protocol.
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi | Adapters for services and other applications |
 | Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Ready-made bridges, and tests with another vendor’s program as sender or receiver |
 
-We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. In [100 trials with interruptions](probes/COMPARISON.md) it repeated no work and forgot no request, but it used the most tokens and asked the person most often.
+We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. In [100 trials with interruptions](probes/COMPARISON.md), made with `em/0.2`, it repeated no work and forgot no request, but it used the most tokens and asked the person most often.
+
+## The problem
+
+A shop asks a warehouse to send an order. The warehouse takes the task and starts. Then its program stops, before it reports anything. Now nobody knows:
+
+| Question | What Elastic Message does |
+| --- | --- |
+| Did the request arrive? | Records when it was confirmed as shown |
+| Is an answer still owed? | Keeps the request open until it is answered, declined, cancelled, out of time, or closed by a person |
+| Was the work done? | Says that this is uncertain, and asks the receiver to look |
+| Should it be done again? | Does not repeat by itself a task that may have begun. If the receiver does not find it done, a person decides |
+
+A queue answers the first question. The others are usually left to each application. Elastic Message puts them into the protocol, so that independent programs treat them the same way.
+
+The shop and the warehouse are made up, to show the idea. No such integration exists yet.
 
 ## Core concepts
 
-**Delivery and resolution are separate.** A participant can receive a question, start on it, and stop before answering. The broker keeps the question open. The shop and the warehouse below are made up, to show the idea; no such integration exists yet.
+### Delivery is not completion
+
+A participant can receive a question, start on it, and stop before answering. The broker keeps the question open.
 
 | Step | Exchange | What the broker tracks |
 | --- | --- | --- |
-| 1. Ask | A shop asks a warehouse, “Is order 4711 ready to ship?” | The warehouse owes the shop an answer. |
+| 1. Ask | The shop asks, “Is order 4711 ready to ship?” | The warehouse owes the shop an answer. |
 | 2. Confirm | The warehouse confirms that the question arrived. | Delivery is complete. The question stays open. |
 | 3. Resume | The warehouse is interrupted and resumes the same conversation. | The broker restores the unanswered question. |
 | 4. Reply | The warehouse answers, “Yes, it was packed today.” | The reply closes the question. The shop owes nothing in return. |
 
 [See the stored messages](examples/shop-and-warehouse.jsonl) · [Read the delivery and recovery rules](specs/03-delivery-and-obligations.md)
 
-A task may change files or other external state. If the receiver stops after taking the task, the broker marks it `uncertain`. It remembers the request, not the half-finished work. When the receiver is back, it is asked to look whether the work was done. If it was, that closes the task. Otherwise a person decides whether to give it back or close it. The sender can also set time limits: until when a message has to be shown, until when the work may begin, and until when a result is useful. The protocol cannot guarantee that an external action happens exactly once.
+### A question and a task recover differently
 
-**When it helps, and when it is too much.** It fits requests that take time, can be interrupted, and must not be repeated blindly. For a call that is answered at once, or a notice that needs no answer, it is more than you need. [Common questions](specs/16-questions.md) compares it with queues, workflow engines, A2A, and MCP.
+Answering a question twice does little harm. Sending an order twice does. So the sender says which one it is.
+
+| Kind | Creates | If the receiver is interrupted after it was shown |
+| --- | --- | --- |
+| `inform`: a note | Nothing owed | Nothing more happens |
+| `ask`: a question that changes nothing | An answer is owed | The same conversation gets it again. If another one returns, a person decides |
+| `task`: work that may change something | A result is owed | It becomes `uncertain`. The receiver is asked to look whether the work was done. If it was, that closes the task. If not, or if it cannot tell, a person decides whether to give it back or close it |
+
+The broker remembers the request, not the half-finished work. It cannot guarantee that an action outside happens exactly once.
+
+### Three time limits
+
+The sender can set each of them, or none.
+
+| Limit | Until when |
+| --- | --- |
+| Delivery | the message has to be shown |
+| Start | the work may begin |
+| Outcome | a result is useful |
+
+A limit that passes does not stop work that has already begun.
+
+### When it helps, and when it is too much
+
+It fits requests that take time, can be interrupted, and must not be repeated blindly. For a call that is answered at once, or a notice that needs no answer, it is more than you need. It does not replace a queue, a workflow engine, A2A, or MCP: [Common questions](specs/16-questions.md#how-does-it-compare) says what each of them does well.
 
 ## Architecture
 
