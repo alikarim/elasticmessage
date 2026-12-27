@@ -65,7 +65,7 @@ rows.push(['All',...[1,2,3].map(i=>rows.reduce((n,r)=>n+r[i],0))]);
 const pct=(k,n)=>(100*k/n).toFixed(1).replace('100.0','100')+' %';
 const table='<table class="figures"><thead><tr><th>Area</th><th>Requirements</th><th>Reference</th><th>Portable</th></tr></thead><tbody>'+rows.map(([area,n,ok,any])=>`<tr><td>${area}</td><td>${n}</td><td>${pct(ok,n)}</td><td>${pct(any,n)}</td></tr>`).join('')+'</tbody></table><p class="small">Verified by tests that pass, and fail when the rule is taken out. <strong>Reference:</strong> for our own broker. <strong>Portable:</strong> with tests that any implementation can run. <a href="coverage.html">Every requirement and its tests →</a></p>';
 const homeMetadata=metadata('','Elastic Message — An open messaging protocol','An open protocol for reliable communication between independent systems. It tracks who owes a reply and defines what happens after an interruption.');
-const home=readFileSync('public/index.html','utf8').replace(/<!--metadata-->[^]*<!--\/metadata-->/,'<!--metadata-->'+homeMetadata+'<!--/metadata-->').replace(/<!--coverage-->[^]*<!--\/coverage-->/,()=>'<!--coverage-->'+table+'<!--/coverage-->');
+const home=readFileSync('public/index.html','utf8').replace(/\?v=\w{8}\"/g,'\"').replace(/<!--metadata-->[^]*<!--\/metadata-->/,'<!--metadata-->'+homeMetadata+'<!--/metadata-->').replace(/<!--coverage-->[^]*<!--\/coverage-->/,()=>'<!--coverage-->'+table+'<!--/coverage-->');
 writeFileSync('public/index.html',home);
 const start=home.slice(0,home.indexOf('<main')).replace('<script defer src="site.js"></script>','').replaceAll('href="#','href="index.html#');
 const end=home.slice(home.indexOf('<footer')).replace('href="#top"','href="index.html"');
@@ -98,3 +98,12 @@ const files=readdirSync(folder).filter(f=>f.endsWith('.jsonl')).sort();
 writeFileSync('public/vectors.zip',execFileSync('zip',['-Xq','-',...files],{cwd:folder,maxBuffer:8000000}));
 console.log(files.length,'test vectors');
 checkPublicFiles(true);
+// Browsers and link previews keep pictures, styles and scripts for hours, but ask for each page again. So a page names
+// these files with a part of their hash: a changed file has a new address, and nobody sees the old one on a new page.
+const known={};
+const fresh=file=>known[file]??=file+'?v='+createHash('sha256').update(readFileSync('public/'+file)).digest('hex').slice(0,8);
+for(const page of readdirSync('public').filter(f=>f.endsWith('.html'))){
+ const before=readFileSync('public/'+page,'utf8');
+ const after=before.replace(/((?:src|href|content)=")((?:https:\/\/elasticmessage\.com)?\/)?([\w-]+\.(?:svg|png|css|js))(?:\?v=\w+)?"/g,(_,start,at='',file)=>start+at+fresh(file)+'"');
+ if(after!==before) writeFileSync('public/'+page,after);
+}
