@@ -20,7 +20,9 @@ Tools, not shell commands: the host runs them outside its command sandbox, so no
 
 **A task that was given back comes as a question first:** was it done? Only after the answer `not_done` does the tool take `accepted`. A new conversation does not remember what an earlier one did. The tool cannot check whether the answer is true.
 
-Sending does not wait. The result says that the answer will be brought, so that the agent does not poll.
+Sending does not wait for the recipient to answer. The result says that the answer will be brought, so that the agent does not poll.
+
+For a new standalone `task` without time limits, the MCP server can retry a send that the broker explicitly refused with `rate_limited`. It waits 1, 2, 4, 8, 8 and 8 seconds between attempts, stopping if the host cancels, disconnects or queues another tool call. A pending call can therefore return the rate limit to its caller. The server does not replay answers or sends whose outcome is unknown. An interrupted task still requires the person's decision.
 
 ## For the person
 

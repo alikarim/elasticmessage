@@ -179,22 +179,57 @@ pub struct Server<'a> {
     /// Between us and the host is another process. What it was given counts as shown only when it says so.
     pub shown: bool,
 }
+enum Wait { Retry, Busy, Cancel }
 impl Server<'_> {
+    // Keep the server responsive. A queued call takes priority over another send attempt.
+    fn backoff(&self, id: &Value, wake: Instant, later: &mut VecDeque<Value>, out: &mut dyn Write) -> std::io::Result<Wait> {
+        use std::sync::mpsc::RecvTimeoutError;
+        loop {
+            match self.from.recv_timeout(wake.saturating_duration_since(Instant::now())) {
+                Err(RecvTimeoutError::Timeout) => return Ok(Wait::Retry),
+                Err(RecvTimeoutError::Disconnected) => return Ok(Wait::Busy),
+                Ok(n) if n["method"] == "notifications/cancelled" && n["params"]["requestId"] == *id => return Ok(Wait::Cancel),
+                Ok(n) if n["method"] == "tools/call" => { later.push_back(n); return Ok(Wait::Busy); }
+                Ok(n) => if let Some(a) = simple(&n, self.plain, || None) { writeln!(out, "{a}")?; out.flush()?; },
+            }
+        }
+    }
+
     /// `may`: asked before each call; an error is told to the program, and nothing is done.
     pub fn run(self, out: &mut dyn Write, may: &mut dyn FnMut() -> Result<(), String>) -> anyhow::Result<()> {
         let (mut mine, mut later, mut begun) = (HashMap::new(), VecDeque::new(), !self.plain);
-        while let Some(q) = later.pop_front().or_else(|| self.from.recv().ok()) {
+        'calls: while let Some(q) = later.pop_front().or_else(|| self.from.recv().ok()) {
             let me = || self.plain.then(|| you(self.client)).flatten().and_then(|n| told(self.client, &n.0));
             if let Some(a) = simple(&q, self.plain, me) { writeln!(out, "{a}")?; out.flush()?; continue; }
             if q["id"].is_null() || q["method"] != "tools/call" { continue; }
             let (name, args) = (q["params"]["name"].as_str().unwrap_or(""), &q["params"]["arguments"]); let mut after = None;
-            let may = may();
+            let allowed = may();
             // No hook says so for this program, and before that the broker does not say what waits.
-            if may.is_ok() && !begun { begun = self.client.call("session.state", json!({"state": "working"})).is_ok(); }
-            let r = match may {
+            if allowed.is_ok() && !begun { begun = self.client.call("session.state", json!({"state": "working"})).is_ok(); }
+            let r = match allowed {
                 Err(e) => Err(e),
                 Ok(()) if name == "inbox" => { match self.inbox(&q, &mut later, out)? { None => continue, Some(r) => r.map(|(t, a)| { after = a; t }).map_err(|e| e.to_string()) } }
-                Ok(()) => tool(self.client, name, args, &mut mine).map(|t| self.look(name, t)).map_err(|e| e.to_string()),
+                Ok(()) => {
+                    let mut attempt = || tool(self.client, name, args, &mut mine);
+                    let mut result = attempt();
+                    // Never replay an answer, a timed request, or a send whose outcome is unknown.
+                    if name == "task" && ["about", "deliver_within_s", "start_within_s", "expires_in_s"].iter().all(|k| args[*k].is_null()) {
+                        let until = Instant::now() + Duration::from_secs(35);
+                        for seconds in [1, 2, 4, 8, 8, 8] {
+                            if !matches!(&result, Err(e) if e.is::<em_client::RateLimited>()) || !later.is_empty() { break; }
+                            let wake = Instant::now() + Duration::from_secs(seconds);
+                            if wake > until { break; }
+                            match self.backoff(&q["id"], wake, &mut later, out)? {
+                                Wait::Cancel => continue 'calls,
+                                Wait::Busy => break,
+                                Wait::Retry => {}
+                            }
+                            if let Err(e) = may() { result = Err(anyhow::Error::msg(e)); break; }
+                            result = attempt();
+                        }
+                    }
+                    result.map(|t| self.look(name, t)).map_err(|e| e.to_string())
+                }
             };
             writeln!(out, "{}", result(&q["id"], r))?; out.flush()?;
             if let Some(x) = after && (!self.shown || self.was_shown(&q["id"], &mut later)) { x.run(self.client); }
