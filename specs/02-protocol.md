@@ -30,7 +30,7 @@ The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implemen
 
 | Field | Set by | Rule |
 |---|---|---|
-| `id` | sender | Unique. The same `id` with the same content returns the first result; with different content it is refused |
+| `id` | sender | Unique. `msg_` and 10 to 26 digits or capital letters (A to Z). The same `id` with the same content returns the first result; with different content it is refused |
 | `seq` | broker | Strictly increasing. The only basis for order, and the cursor for resuming |
 | `thread` | broker | Taken from `reply_to`, or new |
 | `from` | broker | Taken from the calling process ([security](04-security.md)). A client's value is ignored. `broker` and `user` are reserved: no participant can have them |
