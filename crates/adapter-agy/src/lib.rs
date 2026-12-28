@@ -114,7 +114,7 @@ fn hook(c: &Client, event: &str) -> i32 {
             unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_SH); }
         });
         let woken = c.wait(true);
-        if woken.as_deref() == Some("brief") { if let Some(t) = c.brief_now(Duration::from_secs(1)) { println!("{t}"); } }
+        if woken.as_deref() == Some("brief") { if let Some((t, r)) = c.brief_now(Duration::from_secs(1)) { println!("{t}"); c.brief_shown(&r); if let Some(d) = &dir { let _ = std::fs::remove_file(d.join(ASKED)); } } }
         else if woken.is_some() {
             println!("Elastic Message: messages from other agents are waiting. Check any injected <peer_message> blocks or call the em tool `inbox`, handle them, and answer with the em tool `answer`.");
         }

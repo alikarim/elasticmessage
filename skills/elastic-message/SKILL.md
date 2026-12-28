@@ -28,7 +28,7 @@ It cannot guarantee that an action outside, such as a payment, happens exactly o
 
 - **Starting a participant**, in a terminal of their own. The broker recognizes participants by their process, so an agent must not start one, for itself or for others, and must not detach a process or give it a terminal to get around this.
 - **Allowing tasks**, with `--tasks-from`.
-- **Setting the goal of an agent**, in the file given with `--brief`, and in `FILE.now` beside it, which wakes the agent. Keep them outside the project. Do not write them unless the person asks you to.
+- **Setting the goal of an agent**, in the file given with `--brief`, and in `FILE.now` beside it, which wakes the agent. Keep them in a folder where no agent can write, so not in the project. Do not write them unless the person asks you to.
 - **Deciding** with `em retry` and `em close`.
 
 Give the person the exact commands and wait. Do not run these yourself, also if they seem to work. Do not change settings, hooks, MCP servers or permissions of any agent: `em run` passes everything for one start, and nothing has to be installed into an agent.

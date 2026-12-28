@@ -119,12 +119,12 @@
   }
  },
  "pages": {
-  "lines": 442,
+  "lines": 443,
   "rules": 401,
-  "other": 41
+  "other": 42
  },
- "breaks": 606,
- "noticed": 606,
+ "breaks": 607,
+ "noticed": 607,
  "requirements": {
   "EM-MSG-001": {
    "rule": "A stored message has v, id, seq, thread, from, to, kind, parts, hops and created_at",
@@ -2746,11 +2746,12 @@
    "portable": false,
    "tests": {
     "negative": [
-     "rust:peer_text_cannot_leave_its_wrapper"
+     "rust:peer_text_cannot_leave_its_wrapper",
+     "rust:no_peer_can_imitate_a_brief_and_a_refused_start_changes_nothing"
     ]
    },
-   "breaks": 2,
-   "noticed": 2,
+   "breaks": 3,
+   "noticed": 3,
    "specification": [
     "02-protocol.md:255",
     "04-security.md:32"
@@ -2807,7 +2808,7 @@
    "breaks": 2,
    "noticed": 2,
    "specification": [
-    "04-security.md:53"
+    "04-security.md:54"
    ],
    "code": "crates/broker/src/server.rs:44"
   },
@@ -2938,7 +2939,7 @@
    "specification": [
     "03-delivery-and-obligations.md:11"
    ],
-   "code": "crates/em/src/main.rs:89"
+   "code": "crates/em/src/main.rs:100"
   },
   "EM-IDN-024": {
    "rule": "The notice says that the person's own words come first",
@@ -2955,7 +2956,7 @@
    "specification": [
     "03-delivery-and-obligations.md:12"
    ],
-   "code": "crates/client/src/lib.rs:78"
+   "code": "crates/client/src/lib.rs:85"
   },
   "EM-IDN-025": {
    "rule": "A task that waits is given only to a session that was started with permission for its requester; otherwise it goes to the person, who cannot retry it for such a session",
@@ -3697,7 +3698,7 @@
    "specification": [
     "12-broker.md:139"
    ],
-   "code": "crates/client/src/taken.rs:62",
+   "code": "crates/client/src/taken.rs:71",
    "note": "Shown inside the adapter's own check only: a program that does not use it is not covered"
   },
   "EM-LIM-012": {

@@ -100,11 +100,12 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
     loop {
         if !following && tried.elapsed() > Duration::from_millis(300) {
             tried = Instant::now();
-            following = l.ask("thread/resume", json!({"threadId": thread, "excludeTurns": true})).is_ok();
+            let now = l.ask("thread/resume", json!({"threadId": thread, "excludeTurns": true})); following = now.is_ok();
+            if let Ok(r) = &now { asks = r["thread"]["status"]["activeFlags"].as_array().is_some_and(|f| !f.is_empty()); }
             if following {
                 let r = l.ask("thread/turns/list", json!({"threadId": thread, "limit": 1}))?;
                 let last = &r["data"][0]; turn = Some(last).filter(|t| t["status"] == "inProgress").and_then(|t| t["id"].as_str().map(Into::into));
-                state(if turn.is_some() { "working" } else if waited && last["status"] == "interrupted" { "blocked" } else { "idle" })?;
+                state(if asks { "blocked" } else if turn.is_some() { "working" } else if waited && last["status"] == "interrupted" { "blocked" } else { "idle" })?;
             } else {
                 waited = true; let r = l.ask("thread/read", json!({"threadId": thread}))?; let r = &r["thread"];
                 // Nobody has spoken to it yet: it can be reached. Afterwards, how its turn stands is unknown until it can be followed.
@@ -126,7 +127,8 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
             looked = Some(Instant::now()); let point = if turn.is_some() { c.brief_changed().then_some("working") } else { c.brief_wakes(Duration::from_secs(1)).then_some("idle") };
             if point.is_some() && let Err(e) = hand(c, &mut l, &thread, &mut turn, point) { eprintln!("em: {e}\r"); }
         }
-        if let Ok(r) = told.try_recv() {
+        // What was announced before it asked waits, too.
+        if !asks && let Ok(r) = told.try_recv() {
             if let Err(e) = hand(c, &mut l, &thread, &mut turn, r["pending"].as_str()) { eprintln!("em: {e}\r"); std::thread::sleep(Duration::from_millis(500)); }
             arm.send(())?;
         }

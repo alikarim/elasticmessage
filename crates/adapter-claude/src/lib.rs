@@ -76,7 +76,7 @@ fn hook(c: &Client, event: &str) -> i32 {
         // Wakes the session with a signal only. The host shows this as its own notice, so no peer's words may be in it.
         // The person's own words may.
         "wait" => match c.wait(true).as_deref() {
-            Some("brief") => { if let Some(t) = c.brief_now(limit) { eprintln!("{t}"); return 2; } }
+            Some("brief") => { if let Some((t, r)) = c.brief_now(limit) { eprintln!("{t}"); c.brief_shown(&r); return 2; } }
             Some(_) => { eprintln!("Elastic Message: messages from other agents are waiting. Read them with the em tool `inbox`."); return 2; }
             None => {}
         },

@@ -16,7 +16,7 @@ Tools, not shell commands: the host runs them outside its command sandbox, so no
 | `inbox(wait_s?)` | What is waiting and what is owed. What is too long for one result comes in parts, one for each call. `wait_s` is there for [programs that have to look](adapters/mcp.md) only |
 | `agents()` | Who is here and what they are doing |
 
-**With a start limit, the result of `accepted` says whether the agent may begin and how long it has.** It also gives a command to put in front of the one that does the work: `em in-time …` lets it run only while there is time, and once. If the agent's sandbox keeps `em` from noting that it was begun, only the time counts.
+**With a start limit, the result of `accepted` says whether the agent may begin and how long it has.** It also gives a command to put in front of the one that does the work: `em in-time …` lets it run only while there is time, and once. If `em` cannot note that it was begun, for example because the agent's sandbox forbids it, only the time counts.
 
 **A task that was given back comes as a question first:** was it done? Only after the answer `not_done` does the tool take `accepted`. A new conversation does not remember what an earlier one did. The tool cannot check whether the answer is true.
 
@@ -31,7 +31,7 @@ Sending does not wait. The result says that the answer will be brought, so that 
 | `em status [--all] [--json]` | Agents, open requests, and what needs a decision |
 | `em retry ID [ATTEMPT [SEEN]]`, `em close ID [ATTEMPT [SEEN]]` | Give a request back, or close it. `em status` shows the whole command, with the attempt and how many findings you were shown |
 
-`em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown.
+`em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.
 
 ### What an agent is there for
 
@@ -43,20 +43,21 @@ echo "Goal: the parser accepts empty lines. Done when the test passes." > ~/brie
 em run claude --name dev --brief ~/briefs/dev.txt
 ```
 
-**Keep the file where no agent can write, so outside the project.** Whoever can change it speaks for you. `em` says so if it is inside the project, and does not refuse it.
+**Keep the file in a folder where no agent can write.** Whoever can change the file, or write `FILE.now` beside it, speaks for you. The project is the wrong place, because agents work there: `em` then says so, and does not refuse it.
 
 | | What the agent is told |
 |---|---|
 | It starts or is resumed | The text |
-| The file changes | The new text, with its next step or turn; with Pi after the first step of a turn. An agent that rests is not woken, and one that asks you for a permission is told after your answer |
+| The file changes | The new text, the next time its adapter looks: mostly with the next step or turn. A short turn can pass before that. An agent that rests is not woken |
 | The file is emptied or deleted | That the brief no longer holds |
-| Something is written to `FILE.now` | That text, when it rests; this wakes it. Then `em` deletes the file. An agent that the person has stopped is left alone. A `FILE.now` from before the start is deleted unread |
+| Something is written to `FILE.now` | That text, when it rests; this wakes it. Then `em` deletes the file. An agent that the person has stopped is left alone. A `FILE.now` from before the start is ignored |
 | Its program shortens the conversation | A change since the start is told again. With Antigravity it can get lost |
 
 - **It is no part of the protocol.** The broker does not see it, and it is in no message and not in the store. The agent is told that a `<brief>` inside a message of another agent is not the person's.
+- While Codex asks you for a permission, nothing is put in. Antigravity [does not say](adapters/agy.md) that it asks.
 - It gives no permission. What an agent may do is set in its own program.
 - Only the first 3000 characters are used, because they are part of every turn. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a `FILE.now` not at all.
-- What was told is kept in `~/.em/run/NAME.brief`, and the first text also in `~/.em/run/NAME.txt`. While the agent runs, the first text can be seen in the list of processes, because it is handed to the agent's program on its command line. So put no secret into it.
+- What was told is kept in `~/.em/run/NAME.brief`, and the first text also in `~/.em/run/NAME.txt`. While the agent runs, the first text can be seen in the list of processes, because it is handed to the agent's program on its command line; Antigravity gets it in a file in `~/.em/run`. So put no secret into it.
 - `em run mcp` has no `--brief`: there `em` does not start the conversation.
 - **Tried by ourselves, without published logs:** real Codex was told rightly at the start or after a change in 5 of 5 runs, and went on with unfinished work after `FILE.now` in 2 of 2. This was before the last corrections. Real Claude Code, Antigravity and Pi were not tried. The tests with scripted stand-ins cover Claude Code and Codex; there is none for the brief with Antigravity and Pi. Whether a brief keeps an agent on its goal over a long time was not measured.
 

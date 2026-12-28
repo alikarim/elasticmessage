@@ -20,8 +20,8 @@ impl Client {
     /// Takes what waits, to be shown at once: messages, and what the person has to say.
     pub fn take(&self, point: &str, limit: Duration) -> anyhow::Result<Option<Taken>> {
         let taken = self.take_messages(point, limit)?; let own = self.brief_waits(point); if own.is_empty() { return Ok(taken); }
-        // Without a message the broker believes that the agent rests now.
-        if taken.is_none() && (point == "idle" || point == "turn_end") { let _ = self.call_in("session.state", json!({"state": "working"}), limit); }
+        // Without a message the broker believes that the agent rests now, or it is blocked, and then gets nothing.
+        if taken.is_none() && (point == "idle" || point == "turn_end") { if !self.rests(limit) { return Ok(None); } let _ = self.call_in("session.state", json!({"state": "working"}), limit); }
         let mut t = taken.unwrap_or(Taken { at: em_clock::elapsed(), items: vec![] }); t.items.splice(0..0, own); Ok(Some(t))
     }
     /// A message whose time is over is given back unshown and left out.

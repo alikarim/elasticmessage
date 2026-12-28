@@ -107,8 +107,8 @@
 </tbody></table>
 <ul>
 <li>Portable tests are <a href="traces.html">traces</a> and <a href="messages.html">messages</a>. <a href="conform.html">One file</a> asks them all.</li>
-<li>Rules were broken in 606 ways. All of them were noticed.</li>
-<li>442 lines of the pages were compared with this list: 401 belong to a requirement, 41 set no rule. None is missing.</li>
+<li>Rules were broken in 607 ways. All of them were noticed.</li>
+<li>443 lines of the pages were compared with this list: 401 belong to a requirement, 42 set no rule. None is missing.</li>
 <li>5 requirements are not in force yet and are not counted.</li>
 </ul>
 <p><strong>What this does not show.</strong> Both implementations and all tests come from the same project. A rule that the pages do not state is not on this list. How agents behave is measured <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">elsewhere</a>.</p>
@@ -1188,7 +1188,7 @@
 <td><strong>EM-IDN-012</strong><br>Verified</td>
 <td>Peer text is escaped, so that it cannot close its wrapper or open another</td>
 <td><a href="protocol.html#text-the-model-sees">Text the model sees</a><br><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L103">broker/broker.rs:escape</a></td>
-<td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">peer_text_cannot_leave_its_wrapper</a></td>
+<td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">peer_text_cannot_leave_its_wrapper</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">no_peer_can_imitate_a_brief_and_a_refused_start_changes_nothing</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-013</strong><br>Verified</td>
@@ -1253,13 +1253,13 @@
 <tr>
 <td><strong>EM-IDN-023</strong><br>Verified</td>
 <td>The person can read every word that an agent is told in their name</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L89">em/main.rs:connected</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L100">em/main.rs:connected</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_person_can_read_all_that_an_agent_is_told</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-024</strong><br>Verified</td>
 <td>The notice says that the person&#39;s own words come first</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/lib.rs#L78">client/lib.rs:notice</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/lib.rs#L85">client/lib.rs:notice</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_notice_puts_the_person_first</a></td>
 </tr>
 <tr>
@@ -1508,7 +1508,7 @@
 <tr>
 <td><strong>EM-LIM-011</strong><br>Verified</td>
 <td>An adapter that starts the work itself starts it once for each attempt</td>
-<td><a href="broker.html#start">Start</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/taken.rs#L62">client/taken.rs:begin</a></td>
+<td><a href="broker.html#start">Start</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/taken.rs#L71">client/taken.rs:begin</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clock.rs">an_agent_sets_the_limits_and_asks_before_it_begins</a></td>
 </tr>
 <tr>

@@ -36,7 +36,7 @@ In Claude Code, try this prompt.
 
 By default, agents can exchange questions and notes. To let one give tasks to another, use [`--tasks-from`](../specs/05-interfaces.md) when starting the receiving agent. Give it each time you start that agent: a task still waiting from an agent you leave out comes to you instead.
 
-To tell an agent what its work is for, write it into a file outside the project and name the file with [`--brief`](../specs/05-interfaces.md#what-an-agent-is-there-for). It goes from you to that agent; no other agent can send it.
+To tell an agent what its work is for, write it into a file in a folder where no agent can write, and name the file with [`--brief`](../specs/05-interfaces.md#what-an-agent-is-there-for). It goes from you to that agent; no other agent can send it.
 
 `em run claude` is a command of the client application, not of the protocol. It starts Claude Code with its adapter; from then on the adapter talks to the broker itself. Another application may start agents in its own way.
 

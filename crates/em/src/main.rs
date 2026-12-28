@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
 const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
-    Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
+    Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
@@ -70,7 +70,9 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let o = c.open(&name, host, reference.as_deref(), &tasks)?;
     // Not before: a start that is refused changes nothing.
     let brief = match brief { Some(f) => {
-        if project().is_ok_and(|p| std::fs::canonicalize(&f).unwrap_or(f.clone()).starts_with(p)) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
+        // Also a link to it, or from it: who can replace the link can change what it says.
+        let inside = |x: &std::path::Path| project().is_ok_and(|p| std::fs::canonicalize(x).is_ok_and(|x| x.starts_with(p)));
+        if inside(&f) || f.parent().is_some_and(inside) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
         em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
     } None => { em_client::brief::none(); String::new() } };
     // While an agent runs, so does the broker.
