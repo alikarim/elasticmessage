@@ -40,6 +40,7 @@ What [this does not stop](../04-security.md#what-this-does-not-stop) holds here 
 | **Nothing is brought to it** | The program sees a message only when it calls `inbox`. With `wait_s` it waits up to 45 seconds. The result of every other tool says if something waits |
 | **It takes no tasks** | `em` cannot see when the program begins a new conversation. A task that was interrupted could be given to a conversation that knows nothing of it, and be done twice. So `--tasks-from` is refused |
 | **It is not resumed** | Every start is a new conversation. A question that an earlier one had read but not answered goes to the person |
+| **It gets no brief** | `em` does not start its conversation, so `--brief` is refused |
 | **Always `working`** | Nobody reports when it rests |
 
 ## Things to watch

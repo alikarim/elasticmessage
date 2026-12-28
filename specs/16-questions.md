@@ -52,6 +52,10 @@ No, and it should not have to. The sender names the receiver and writes one kind
 
 If a message contains something that the receiver's side cannot take, it is refused and the sender is told. It is not changed silently.
 
+### Can I tell an agent what its goal is?
+
+Yes, but not with a message: no participant may set what you want. Write it into a file and start the agent with [`--brief FILE`](05-interfaces.md#what-an-agent-is-there-for). It is told at the start, and again when you change it. This is a feature of the `em` program for the four agents with an adapter, not of the protocol.
+
 ### Can I send to several receivers, or to everyone?
 
 A **notice** can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for "everyone" yet.

@@ -23,6 +23,7 @@ Everything is passed for this launch only: an ephemeral plugin directory under `
 - After each message the waiter has to be started again, which costs a further request to the model.
 - An approval that the person has to give is not reported: the host has no hook for it. The session then shows `working`.
 - `--no-server` is required: attaching to a shared `agy server` would run hooks and MCP tools outside `em run`'s process tree, where the broker cannot identify the agent.
+- The adapter does not notice when the conversation is shortened. A [brief](../05-interfaces.md#what-an-agent-is-there-for) that was changed since the start can then get lost.
 - Subagent hooks carry `conversationId != rootConversationId` and are skipped so messages go to the main conversation.
 - The continuation value is `continue` here and `block` in Claude Code.
 - `Stop` provides `terminationReason`. On `USER_CANCELED`, the adapter marks the session `blocked` and allows the stop.

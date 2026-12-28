@@ -33,6 +33,29 @@ Sending does not wait. The result says that the answer will be brought, so that 
 
 `em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown.
 
+### What an agent is there for
+
+Messages say what *participants* want from each other. What **the person** wants from an agent is something else, and no participant may set it. `--brief FILE` names a text file in which the person, or an application that they use, writes it: a goal, a role, what counts as finished.
+
+```sh
+echo "Goal: the parser accepts empty lines. Done when the test passes." > brief.txt
+em run claude --name dev --brief brief.txt
+```
+
+| | What the agent is told |
+|---|---|
+| It starts or is resumed | The text |
+| The file changes | The new text, once, with its next step or turn. An agent that rests is not woken |
+| The file is emptied or deleted | That the brief no longer holds |
+| Something is written to `FILE.now` | That text, once, when it rests; this wakes it. Then `em` deletes the file. An agent that the person has stopped is left alone |
+| Its program shortens the conversation | A change since the start is told again. With Antigravity it can get lost |
+
+- **It is no part of the protocol.** The broker does not see it, and it is in no message and not in the store. The agent is told that a `<brief>` inside a message of another agent is not the person's.
+- It gives no permission. What an agent may do is set in its own program.
+- Only the first 3000 characters are used, because they are part of every turn. `em` keeps two small files beside it, `FILE.start` and `FILE.told`.
+- `em run mcp` has no `--brief`: there `em` does not start the conversation.
+- **Tried** with real Codex: told at the start or after a change, right in 5 of 5 runs; continued unfinished work after `FILE.now`, 2 of 2. For the other programs only the tests with scripted stand-ins exist, and Antigravity and Pi have none of their own. Whether a brief keeps an agent on its goal over a long time was not measured.
+
 ## Later
 
 A chat screen that shows every conversation. A person's message there needs an identity stronger than "has a terminal", which is why no message can be `from: user` today.

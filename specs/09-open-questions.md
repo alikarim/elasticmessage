@@ -21,6 +21,7 @@
 | Q12 | Does an agent repeat an operation after compaction made it forget? | Conversation identity does not cover it: [gap N2](11-guarantees.md#not-guaranteed). If it is measured, the hosts do report compaction |
 | Q13 | Do ordinary answers disclose private facts, and do refusal codes make agents refuse more or explain elsewhere? | Only refusals are limited |
 | Q9 | Does a Codex conversation changed with `/new` keep receiving? | The adapter follows the first conversation only |
+| Q14 | Does a [brief](05-interfaces.md#what-an-agent-is-there-for) keep an agent on its goal over a long time? Does it arrive with real Claude Code, Antigravity and Pi as it does with Codex? | It costs tokens in every turn |
 | Q4 | Does Kiro's V3 `Stop` hook really continue on `{"decision":"block"}`? | Decides its adapter |
 
 ## Decided

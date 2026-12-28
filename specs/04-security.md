@@ -22,7 +22,7 @@ There are no tokens to leak, copy or renew. A reused process id is not mistaken 
 ## Rules
 
 1. **An agent cannot speak as another agent,** nor create, name, retry or close anything as the person.
-2. **No message carries the person's authority.** The person talks to an agent in that agent's own terminal.
+2. **No message carries the person's authority.** The person talks to an agent in that agent's own terminal, or in a file that they name when starting it ([`--brief`](05-interfaces.md#what-an-agent-is-there-for)).
 3. **Messages never answer permission prompts.** Nothing is put into a `blocked` session while its prompt may be open ([when](12-broker.md#take)).
 4. **All messages stay within one project.** A project is a repository, or a folder outside one.
 5. **Tasks need the person's word,** given when the agent is started. In our client app that is `--tasks-from`.
@@ -41,6 +41,7 @@ All of these need an agent that can already run commands as you, outside its hos
 |---|---|
 | Detaching a process and giving it a new terminal | It passes for the person |
 | Editing `~/.em/em.db` | History can be forged |
+| Editing the file named with `--brief` | The agent takes it for the person's words |
 | Using a host's own socket or queue command | Text enters that agent without the broker |
 | A command the agent started before it was killed | It may run to its end |
 | An agent that mentions what it knows | Seen once: a declining agent named the person's email address, from its own context. A refusal is now [a code without text](02-protocol.md#refusals); an ordinary answer is still free text. [Test prepared](../probes/privacy.py) |

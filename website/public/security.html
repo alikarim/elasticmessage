@@ -59,7 +59,7 @@
 <h2 id="rules">Rules</h2>
 <ol>
 <li><strong>An agent cannot speak as another agent,</strong> nor create, name, retry or close anything as the person.</li>
-<li><strong>No message carries the person&#39;s authority.</strong> The person talks to an agent in that agent&#39;s own terminal.</li>
+<li><strong>No message carries the person&#39;s authority.</strong> The person talks to an agent in that agent&#39;s own terminal, or in a file that they name when starting it (<a href="https://github.com/alikarim/elasticmessage/blob/main/specs/05-interfaces.md#what-an-agent-is-there-for"><code>--brief</code></a>).</li>
 <li><strong>Messages never answer permission prompts.</strong> Nothing is put into a <code>blocked</code> session while its prompt may be open (<a href="broker.html#take">when</a>).</li>
 <li><strong>All messages stay within one project.</strong> A project is a repository, or a folder outside one.</li>
 <li><strong>Tasks need the person&#39;s word,</strong> given when the agent is started. In our client app that is <code>--tasks-from</code>.
@@ -86,6 +86,10 @@ A question may not change anything, so that it cannot be used to get work done w
 <tr>
 <td>Editing <code>~/.em/em.db</code></td>
 <td>History can be forged</td>
+</tr>
+<tr>
+<td>Editing the file named with <code>--brief</code></td>
+<td>The agent takes it for the person&#39;s words</td>
 </tr>
 <tr>
 <td>Using a host&#39;s own socket or queue command</td>

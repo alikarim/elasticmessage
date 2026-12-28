@@ -142,7 +142,7 @@ This repository holds a broker, a command-line client application, and adapters,
 cargo build --locked --release -p em
 ```
 
-[Start two agents and let them talk](crates/README.md#try-it) · [How it is built](crates/README.md)
+[Start two agents and let them talk](crates/README.md#try-it) · [Tell an agent what its goal is](specs/05-interfaces.md#what-an-agent-is-there-for) · [How it is built](crates/README.md)
 
 Your coding agent can help you set it up: copy the folder [`skills/elastic-message`](skills/elastic-message/SKILL.md) into your project, to `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. You start the agents yourself.
 
