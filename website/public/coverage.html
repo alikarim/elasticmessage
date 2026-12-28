@@ -107,8 +107,8 @@
 </tbody></table>
 <ul>
 <li>Portable tests are <a href="traces.html">traces</a> and <a href="messages.html">messages</a>. <a href="conform.html">One file</a> asks them all.</li>
-<li>Rules were broken in 606 ways. All of them were noticed.</li>
-<li>442 lines of the pages were compared with this list: 401 belong to a requirement, 41 set no rule. None is missing.</li>
+<li>Rules were broken in 607 ways. All of them were noticed.</li>
+<li>443 lines of the pages were compared with this list: 401 belong to a requirement, 42 set no rule. None is missing.</li>
 <li>5 requirements are not in force yet and are not counted.</li>
 </ul>
 <p><strong>What this does not show.</strong> Both implementations and all tests come from the same project. A rule that the pages do not state is not on this list. How agents behave is measured <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">elsewhere</a>.</p>
@@ -734,7 +734,7 @@
 <tr>
 <td><strong>EM-DLV-029</strong><br>Verified</td>
 <td>An agent that the person interrupted is left alone: its adapter does not ask for text</td>
-<td><a href="broker.html#left-to-each-broker">Left to each broker</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-codex/src/lib.rs#L84">adapter-codex/lib.rs:attend</a></td>
+<td><a href="broker.html#left-to-each-broker">Left to each broker</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-codex/src/lib.rs#L89">adapter-codex/lib.rs:attend</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_codex_that_is_continued_is_not_taken_for_interrupted</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_interrupted_codex_is_left_alone_until_the_person_goes_on</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_codex_interrupted_in_its_first_turn_is_left_alone_too</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_interrupted_claude_is_left_alone_until_the_person_goes_on</a></td>
 </tr>
 <tr>
@@ -1188,7 +1188,7 @@
 <td><strong>EM-IDN-012</strong><br>Verified</td>
 <td>Peer text is escaped, so that it cannot close its wrapper or open another</td>
 <td><a href="protocol.html#text-the-model-sees">Text the model sees</a><br><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L103">broker/broker.rs:escape</a></td>
-<td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">peer_text_cannot_leave_its_wrapper</a></td>
+<td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">peer_text_cannot_leave_its_wrapper</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">no_peer_can_imitate_a_brief_and_a_refused_start_changes_nothing</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-013</strong><br>Verified</td>
@@ -1223,13 +1223,13 @@
 <tr>
 <td><strong>EM-IDN-018</strong><br>Verified</td>
 <td>Connecting an agent changes no configuration of it</td>
-<td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-claude/src/lib.rs#L22">adapter-claude/lib.rs:command</a></td>
+<td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-claude/src/lib.rs#L28">adapter-claude/lib.rs:command</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_configuration_of_the_agents_stays_as_it_is</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-019</strong><br>Verified</td>
 <td>A server that em started ends with its launcher</td>
-<td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-codex/src/lib.rs#L26">adapter-codex/lib.rs:guard</a></td>
+<td><a href="security.html#rules">Rules</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-codex/src/lib.rs#L27">adapter-codex/lib.rs:guard</a></td>
 <td><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_guard_ends_a_server_that_ignores_being_asked</a></td>
 </tr>
 <tr>
@@ -1253,13 +1253,13 @@
 <tr>
 <td><strong>EM-IDN-023</strong><br>Verified</td>
 <td>The person can read every word that an agent is told in their name</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L89">em/main.rs:connected</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L119">em/main.rs:connected</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_person_can_read_all_that_an_agent_is_told</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-024</strong><br>Verified</td>
 <td>The notice says that the person&#39;s own words come first</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/lib.rs#L78">client/lib.rs:notice</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/lib.rs#L86">client/lib.rs:notice</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_notice_puts_the_person_first</a></td>
 </tr>
 <tr>
@@ -1508,7 +1508,7 @@
 <tr>
 <td><strong>EM-LIM-011</strong><br>Verified</td>
 <td>An adapter that starts the work itself starts it once for each attempt</td>
-<td><a href="broker.html#start">Start</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/taken.rs#L62">client/taken.rs:begin</a></td>
+<td><a href="broker.html#start">Start</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/taken.rs#L74">client/taken.rs:begin</a></td>
 <td><strong>boundary:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clock.rs">an_agent_sets_the_limits_and_asks_before_it_begins</a></td>
 </tr>
 <tr>

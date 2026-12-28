@@ -8,11 +8,13 @@ use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, private_di
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
-    Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
+const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+    Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
+    --brief FILE  what you have written for this agent: it is told at the start, and again if you change it. What you write
+                  to FILE.now it is told once, when it rests, and that file is deleted. Keep them where no agent can write
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests
@@ -49,24 +51,37 @@ fn main() {
 }
 fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let (mine, theirs) = match a.iter().position(|x| x == "--") { Some(i) => (&a[..i], &a[i + 1..]), None => (a, &a[a.len()..]) };
-    let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut resume, mut or_new) = (None, vec![], false, false);
+    let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut brief, mut resume, mut or_new) = (None, vec![], None, false, false);
     let Some(adapter) = adapter(host) else {
         let choices = ADAPTERS.map(|a| format!("em run {}", a.name()));
         anyhow::bail!("which agent? {}, or {}", choices[..choices.len() - 1].join(", "), choices[choices.len() - 1]);
     };
     let mut i = 1; while i < mine.len() { match (mine[i].as_str(), mine.get(i + 1)) {
-        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
+        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--brief", Some(f)) => { brief = Some(f.clone()); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
         (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --") } i += 1; }
     let name: String = name.ok_or_else(|| anyhow::anyhow!("give it a name: --name {host}-1"))?;
     if !tasks.is_empty() && !adapter.takes_tasks() { anyhow::bail!("an {} takes no tasks: em cannot see when its conversation changes, so interrupted work could be done twice", adapter.title()); }
     if resume && !adapter.takes_tasks() { anyhow::bail!("em does not know the conversations of an {}; start it without --resume", adapter.title()); }
+    if brief.is_some() && !adapter.takes_tasks() { anyhow::bail!("an {} cannot be given a brief: em does not start its conversation", adapter.title()); }
+    let brief = brief.map(|f| em_client::brief::check(&f)).transpose()?;
+    // What can be known beforehand is, so that a start that must fail leaves no trace. Without a terminal the broker says why not.
+    adapter.accepts(theirs)?;
+    if adapter.takes_tasks() && std::fs::File::open("/dev/tty").is_ok() && !std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(host).is_file()) { anyhow::bail!("{} was not found: no program `{host}` in PATH", adapter.title()); }
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
     let o = c.open(&name, host, reference.as_deref(), &tasks)?;
+    // Not before: a start that is refused changes nothing.
+    let brief = match brief { Some(f) => {
+        // Also a link to it, or from it: who can replace the link can change what it says.
+        let inside = |x: &std::path::Path| project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p)));
+        let mut now = f.clone().into_os_string(); now.push(".now");
+        if inside(&f) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
+        em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
+    } None => { em_client::brief::none(); String::new() } };
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
-    let n = adapter.notice(&name, &tasks);
+    let n = adapter.notice(&name, &tasks) + &brief;
     connected(c, &name, adapter.title(), &tasks, &n); let back = back(&c.home, host)?;
     // What waits for the person is not the agent's to answer.
     let undecided = o["undecided"].as_u64().unwrap_or(0); let owed = o["owed"].as_u64().unwrap_or(0).saturating_sub(undecided);
@@ -84,6 +99,21 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     }
     let _ = c.call("session.end", json!({}));
     std::process::exit(r?);
+}
+/// Does the way to `x` lead through the folder, at any step and through any link? Who can write there can lead it elsewhere, also
+/// if nothing is at its end yet. With more links than any system follows the answer is yes.
+fn leads_through(x: &std::path::Path, folder: &std::path::Path) -> bool {
+    use std::path::{Component, PathBuf}; let parts = |x: &std::path::Path| x.components().rev().map(|c| c.as_os_str().to_owned()).collect::<Vec<_>>();
+    let (mut to_go, mut at, mut links) = (parts(x), PathBuf::from("/"), 0);
+    while let Some(c) = to_go.pop() {
+        match std::path::Path::new(&c).components().next() {
+            Some(Component::RootDir) => at = "/".into(), Some(Component::ParentDir) => { at.pop(); }
+            Some(Component::Normal(n)) => { let next = at.join(n); if let Ok(to) = std::fs::read_link(&next) { links += 1; if links > 64 { return true; } to_go.extend(parts(&to)); } else { at = std::fs::canonicalize(&next).unwrap_or(next); } }
+            _ => {}
+        }
+        if at.starts_with(folder) { return true; }
+    }
+    false
 }
 /// What the person sees first: who may do what, and where to read all that the agent is told.
 fn connected(c: &Client, name: &str, title: &str, tasks: &[String], notice: &str) {
@@ -120,4 +150,12 @@ fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let (you, rest): (Vec<_>, Vec<_>) = reqs.as_array().into_iter().flatten().partition(|r| matches!(r["state"].as_str(), Some("escalated" | "uncertain")));
     for (title, l) in [("Needs you: em retry ID, or em close ID", you), ("Requests", rest)] { if !l.is_empty() { println!("\n{title}"); for r in l { println!("  {}{} {:<9} {} → {}: {}", s(r, "id"), { let (n, k) = (r["attempt"].as_i64().unwrap_or(1), r["findings_total"].as_i64().unwrap_or(0)); if k > 0 { format!(" {n} {k}") } else if n > 1 { format!(" {n}") } else { String::new() } }, s(r, "state"), s(r, "from"), s(r, "to"), r["parts"][0]["text"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(80).collect::<String>()); for f in r["findings"].as_array().into_iter().flatten() { let note = f["note"].as_str().unwrap_or(""); println!("      {}{} {} {}", s(r, "to"), f["attempt"].as_i64().filter(|n| *n > 1).map(|n| format!(" (attempt {n})")).unwrap_or_default(), if f["found"] == "not_done" { "looked and says that it was not done:" } else { "looked and cannot tell:" }, note.chars().map(|c| if c.is_control() { ' ' } else { c }).take(400).collect::<String>()); } } } }
     Ok(())
+}
+#[cfg(test)]
+#[test] fn the_way_through_a_folder_is_seen_at_every_step() {
+    use std::os::unix::fs::symlink; let d = std::env::temp_dir().join(format!("em-way-{}", std::process::id())); let (p, s) = (d.join("p"), d.join("s")); for x in [&p, &s] { std::fs::create_dir_all(x).unwrap(); } let real = std::fs::canonicalize(&p).unwrap();
+    symlink(p.join("not-yet"), s.join("l0")).unwrap(); for n in 1..40 { symlink(s.join(format!("l{}", n - 1)), s.join(format!("l{n}"))).unwrap(); } symlink(".", s.join("a")).unwrap(); symlink("../s", p.join("out")).unwrap(); symlink("round", s.join("round")).unwrap(); symlink("../p/../s/x", s.join("back")).unwrap();
+    let many = s.join("a/".repeat(32)); let t = std::time::Instant::now();
+    for (x, through) in [(p.join("x"), true), (p.join("no/such"), true), (s.join("l0"), true), (s.join("l39"), true), (p.join("out/x"), true), (s.join("round"), true), (s.join("back"), true), (many.join("x"), false), (s.join("x"), false), (d.join("px"), false)] { assert_eq!(leads_through(&x, &real), through, "{}", x.display()); }
+    assert!(t.elapsed().as_secs() < 5); std::fs::remove_dir_all(d).unwrap();
 }

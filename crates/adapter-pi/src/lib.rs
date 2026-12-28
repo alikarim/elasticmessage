@@ -11,6 +11,7 @@ impl Adapter for Pi {
     fn name(&self) -> &'static str { "pi" }
     fn title(&self) -> &'static str { "Pi" }
     fn new_reference(&self) -> Option<String> { Some(uuid()) }
+    fn accepts(&self, args: &[String]) -> anyhow::Result<()> { accepts(args) }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start> { start(c, l) }
     fn hook(&self, c: &Client, event: &str) -> i32 { hook(c, event) }
 }
@@ -22,11 +23,15 @@ fn extension_source(tools: &[String], hook: &[String]) -> String {
     include_str!("extension.mjs").replacen("__TOOLS__", &json!(tools).to_string(), 1).replacen("__HOOK__", &json!(hook).to_string(), 1)
 }
 
-fn start(c: &Client, l: &Launch) -> anyhow::Result<Start> {
-    let Some(reference) = l.reference else { anyhow::bail!("Pi needs the id of its conversation") };
-    if l.args.iter().any(|a| a.starts_with("--session") || matches!(a.as_str(), "--resume" | "-r" | "--continue" | "-c" | "--fork" | "--no-session" | "--no-mcp")) {
+/// What `em` sets itself cannot come from the person's own options.
+fn accepts(args: &[String]) -> anyhow::Result<()> {
+    if args.iter().any(|a| a.starts_with("--session") || matches!(a.as_str(), "--resume" | "-r" | "--continue" | "-c" | "--fork" | "--no-session" | "--no-mcp")) {
         anyhow::bail!("`em` sets the session and MCP tools itself; use `em run pi --resume` to continue");
     }
+    Ok(())
+}
+fn start(c: &Client, l: &Launch) -> anyhow::Result<Start> {
+    let Some(reference) = l.reference else { anyhow::bail!("Pi needs the id of its conversation") };
     if l.back.tools.is_empty() || l.back.hook.is_empty() { anyhow::bail!("no command for the tools or hooks"); }
     let tools = [l.back.tools.as_slice(), &["--page".into(), PAGE.into()]].concat();
     let run = c.home.join("run"); private_dir(&run)?;
@@ -53,6 +58,7 @@ fn hook(c: &Client, event: &str) -> i32 {
             if i["idle"] == true { let _ = quick("session.state", json!({"state": "idle"})); }
         }
         "compact" => {
+            c.brief_again();
             if let Ok(Some(mut h)) = c.held(limit) { h.read = 0; h.reminded = false; let _ = h.save(); }
         }
         "working" => { let _ = quick("session.state", json!({"state": "working"})); }
@@ -73,7 +79,7 @@ fn hook(c: &Client, event: &str) -> i32 {
             let _ = c.confirm(&i["receipt"], limit);
         }
         "wait" => match c.wait(true) {
-            Some(point) => println!("{point}"),
+            Some(point) => println!("{}", if point == "brief" { "idle" } else { &point }),
             None => return 1,
         },
         _ => {}

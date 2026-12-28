@@ -26,6 +26,7 @@ Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.m
 2. Tell the broker the conversation's own id, so it can be resumed.
 3. Report `working`, `idle` and `blocked`.
 4. At each moment the host allows, take the text and put it in; then confirm.
-5. End everything it started when `em run` ends, also when `em run` is killed.
+5. Bring what the person has written with [`--brief`](../05-interfaces.md#what-an-agent-is-there-for), and never as if it came from a participant.
+6. End everything it started when `em run` ends, also when `em run` is killed.
 
 An adapter never answers a prompt meant for the person, and never types into a terminal.

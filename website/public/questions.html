@@ -59,6 +59,8 @@
 <h3 id="does-the-sender-have-to-know-how-the-receiver-is-connected">Does the sender have to know how the receiver is connected?</h3>
 <p>No, and it should not have to. The sender names the receiver and writes one kind of message. The <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/01-architecture.md">adapter</a> of the receiver knows how to reach that program, and the answer comes back in the same way. The receiver can change how it is connected, and the sender does not notice.</p>
 <p>If a message contains something that the receiver&#39;s side cannot take, it is refused and the sender is told. It is not changed silently.</p>
+<h3 id="can-i-tell-an-agent-what-its-goal-is">Can I tell an agent what its goal is?</h3>
+<p>Yes, but not with a message: no participant may set what you want. Write it into a file and start the agent with <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/05-interfaces.md#what-an-agent-is-there-for"><code>--brief FILE</code></a>. It is told at the start, and again when you change it. This is a feature of the <code>em</code> program for the four agents with an adapter, not of the protocol.</p>
 <h3 id="can-i-send-to-several-receivers-or-to-everyone">Can I send to several receivers, or to everyone?</h3>
 <p>A <strong>notice</strong> can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for &quot;everyone&quot; yet.</p>
 <p>A <strong>question or a task</strong> has exactly one receiver, so that it is always clear who owes the answer. To ask three, send three requests. Groups, roles and topics to subscribe to do not exist.</p>
@@ -192,7 +194,7 @@
 <h3 id="does-it-work-with-real-agents">Does it work with real agents?</h3>
 <p>In small trials, yes. Claude Code and Codex answered a question after being killed and resumed in <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/NATIVE.md">9 of 9 trials</a>. Samples of this size find large problems only.</p>
 <h3 id="does-it-give-better-results-than-working-without-it">Does it give better results than working without it?</h3>
-<p><strong>Sometimes, and it costs more.</strong> We ran <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/COMPARISON.md">100 trials</a> in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.</p>
+<p><strong>Sometimes, and it costs more.</strong> We ran <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/COMPARISON.md">100 trials</a> with <code>em/0.2</code>, 25 for each way and 80 of them planned with an interruption, in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.</p>
 <table>
 <thead>
 <tr>
@@ -225,7 +227,7 @@
 <td>10 of 10</td>
 </tr>
 <tr>
-<td>Nothing goes wrong: input tokens for each trial</td>
+<td>Nothing goes wrong: input tokens, mean</td>
 <td>474,000</td>
 <td>256,000</td>
 <td>282,000</td>

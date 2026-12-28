@@ -15,13 +15,18 @@ impl Adapter for Claude {
     fn name(&self) -> &'static str { "claude" }
     fn title(&self) -> &'static str { "Claude Code" }
     fn new_reference(&self) -> Option<String> { Some(uuid()) }
+    fn accepts(&self, args: &[String]) -> anyhow::Result<()> { accepts(args) }
     fn start(&self, _: &Client, l: &Launch) -> anyhow::Result<Start> { Ok(Start { command: command(l)?, beside: None }) }
     fn hook(&self, c: &Client, event: &str) -> i32 { hook(c, event) }
 }
 
+/// What `em` sets itself cannot come from the person's own options.
+fn accepts(args: &[String]) -> anyhow::Result<()> {
+    if args.iter().any(|a| a.starts_with("--settings") || a == "--session-id" || a == "--resume" || a == "-r" || a == "--continue" || a == "-c") { anyhow::bail!("`em` sets --settings and the session itself; use `em run claude --resume` to continue"); }
+    Ok(())
+}
 fn command(l: &Launch) -> anyhow::Result<Command> {
     let (args, resume, notice) = (l.args, l.resume, l.notice); let Some(reference) = l.reference else { anyhow::bail!("Claude Code needs the id of its conversation") };
-    if args.iter().any(|a| a.starts_with("--settings") || a == "--session-id" || a == "--resume" || a == "-r" || a == "--continue" || a == "-c") { anyhow::bail!("`em` sets --settings and the session itself; use `em run claude --resume` to continue"); }
     let ours = l.back.hook.iter().map(|w| word(w)).collect::<Vec<_>>().join(" "); let Some((tools, with)) = l.back.tools.split_first() else { anyhow::bail!("no command for the tools") }; let with = [with, &["--page".into(), PAGE.into()]].concat();
     let hook = |event: &str, more: Value| { let mut k = json!({"type": "command", "command": format!("{ours} {event}")}); k.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); json!({"hooks": [k]}) };
     let quick = || json!({"timeout": 10});
@@ -63,16 +68,22 @@ fn hook(c: &Client, event: &str) -> i32 {
             if let Some(r) = i["session_id"].as_str() { let _ = quick("session.ref", json!({"ref": r})); }
             // Whoever was in the middle of a long text no longer has its beginning.
             if let Ok(Some(mut h)) = c.held(limit) { h.read = 0; h.reminded = false; let _ = h.save(); }
-            if i["source"] != "compact" { let _ = quick("session.state", json!({"state": "idle"})); }
+            if i["source"] == "compact" { c.brief_again(); } else { let _ = quick("session.state", json!({"state": "idle"})); }
         }
-        "prompt" => { let _ = quick("session.state", json!({"state": "working"})); }
+        "prompt" => {
+            let _ = quick("session.state", json!({"state": "working"}));
+            if c.brief_changed() { hand("working", &|t| json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": t}})); }
+        }
         // Only noted, so that the person can see who waits for them. No output means no decision: the prompt stays theirs.
         "permission" => { let _ = quick("session.state", json!({"state": "blocked"})); }
         "tool" => hand("working", &|t| json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": t}})),
         "stop" => hand("turn_end", &|t| json!({"decision": "block", "reason": t})),
         // Wakes the session with a signal only. The host shows this as its own notice, so no peer's words may be in it.
-        "wait" => if c.wait(true).is_some() {
-            eprintln!("Elastic Message: messages from other agents are waiting. Read them with the em tool `inbox`."); return 2;
+        // The person's own words may.
+        "wait" => match c.wait(true).as_deref() {
+            Some("brief") => { if let Some((t, r)) = c.brief_now(limit) { eprintln!("{t}"); c.brief_shown(&r); return 2; } }
+            Some(_) => { eprintln!("Elastic Message: messages from other agents are waiting. Read them with the em tool `inbox`."); return 2; }
+            None => {}
         },
         _ => {}
     }

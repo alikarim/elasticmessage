@@ -25,4 +25,5 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - `em run mcp --name NAME` connects any other program that uses MCP servers. It has to look for its messages itself and takes no tasks.
 - Only a person at a terminal can start a participant. An agent cannot connect itself.
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
+- `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
 - It cannot guarantee that an action outside, such as a payment, happens exactly once.

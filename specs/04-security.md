@@ -22,25 +22,26 @@ There are no tokens to leak, copy or renew. A reused process id is not mistaken 
 ## Rules
 
 1. **An agent cannot speak as another agent,** nor create, name, retry or close anything as the person.
-2. **No message carries the person's authority.** The person talks to an agent in that agent's own terminal.
-3. **Messages never answer permission prompts.** Nothing is put into a `blocked` session while its prompt may be open ([when](12-broker.md#take)).
+2. **No message carries the person's authority.** The person talks to an agent in that agent's own terminal, or in a file that they name when starting it ([`--brief`](05-interfaces.md#what-an-agent-is-there-for)).
+3. **Messages never answer permission prompts.** Nothing is put into a `blocked` session while its prompt may be open ([when](12-broker.md#take)). With Antigravity this state [cannot be seen](adapters/agy.md).
 4. **All messages stay within one project.** A project is a repository, or a folder outside one.
 5. **Tasks need the person's word,** given when the agent is started. In our client app that is `--tasks-from`.
    It counts for the session that is given the task, not only for the one that ran when it was sent.
    A question may not change anything, so that it cannot be used to get work done without this permission. The receiving agent applies this, not the broker.
-6. **Connecting an agent changes no configuration.** Hooks, tools and the notice are passed for one launch. The only permission added is to use the messaging tools.
-7. **Peer text is escaped** so that it cannot leave its wrapper.
+6. **Connecting an agent changes no configuration.** Hooks, tools and the notice are passed for one launch. The only permissions added are for `em` itself: its messaging tools and, with Claude Code, the command that checks [whether there is still time](05-interfaces.md#for-agents-mcp-tools), with Antigravity the one that waits for messages.
+7. **Peer text is escaped** so that it cannot leave its wrapper. Where a few words of an earlier message are quoted outside of it, no tag can stand in them at all.
 8. **Links are never fetched.**
-9. **A program ends with its launcher.** Whatever an adapter started is ended within 2 seconds. Left alone, one went on working unseen for 19.
+9. **A program ends with its launcher.** An adapter ends what it started. The server of Codex gets two seconds for it. Left alone, one went on working unseen for 19.
 
 ## What this does not stop
 
-All of these need an agent that can already run commands as you, outside its host's sandbox:
+Most of these need an agent that can already run commands as you, outside its host's sandbox. The brief, a mention and persuasion do not:
 
 | Path | Effect |
 |---|---|
 | Detaching a process and giving it a new terminal | It passes for the person |
 | Editing `~/.em/em.db` | History can be forged |
+| Writing the file named with `--brief`, or `FILE.now` beside it | The agent takes it for the person's words. **In the project, or in another folder where an agent may write, this needs no way out of the sandbox** |
 | Using a host's own socket or queue command | Text enters that agent without the broker |
 | A command the agent started before it was killed | It may run to its end |
 | An agent that mentions what it knows | Seen once: a declining agent named the person's email address, from its own context. A refusal is now [a code without text](02-protocol.md#refusals); an ordinary answer is still free text. [Test prepared](../probes/privacy.py) |
@@ -51,3 +52,5 @@ In short: this is **local process attribution, as long as the hosts keep their a
 ## Data
 
 `$EM_HOME` is mode `0700`, its files `0600`. Bodies are stored as plain text; send file references, not secrets. Nothing is deleted yet: retention is *later*. No telemetry.
+
+What an agent is told at its start, the brief included, is in `$EM_HOME/run/NAME.txt` and on the command line of its program, where other programs of this computer can read it while the agent runs; for Antigravity in a file in `$EM_HOME/run` instead. A long text that an agent is still reading in parts is in `$EM_HOME/run/NAME.held`. The latest brief is in `$EM_HOME/run/NAME.brief`.

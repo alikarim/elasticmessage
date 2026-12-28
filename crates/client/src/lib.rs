@@ -1,16 +1,18 @@
 //! The client SDK. It knows the protocol; it does not know the broker's code, any adapter or any app.
 //! One call, one connection. Hooks run on every tool call, so nothing here waits longer than asked.
 pub mod adapter;
+pub mod brief;
 pub mod held;
 pub mod taken;
 use em_protocol::VERSION;
 use serde_json::{Value, json};
 use std::{ffi::OsString, io::{BufRead, BufReader, Write}, os::unix::{fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
 
-/// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others.
+/// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others. A link is not
+/// followed, and nothing waits at a pipe.
 pub fn private_dir(p: &Path) -> std::io::Result<()> { std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)?; std::fs::set_permissions(p, PermissionsExt::from_mode(0o700)) }
 pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
-    let f = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).mode(0o600).open(p)?;
+    let f = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(p)?;
     f.set_permissions(PermissionsExt::from_mode(0o600))?; Ok(f)
 }
 
@@ -31,7 +33,13 @@ impl Client {
         Ok(a["result"].take())
     }
     /// Waits for messages, also across a restart of the broker. None when it is over: replaced, or the session or broker is gone.
+    /// `brief`: the person has something to say, see there.
     pub fn wait(&self, only_idle: bool) -> Option<String> {
+        if std::env::var_os(brief::VARIABLE).is_none() { return self.wait_for_messages(only_idle); }
+        let (tell, told) = std::sync::mpsc::channel(); let c = self.clone(); std::thread::spawn(move || tell.send(c.wait_for_messages(only_idle)));
+        loop { match told.recv_timeout(Duration::from_secs(1)) { Ok(r) => return r, Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None, Err(_) => if self.brief_wakes(Duration::from_secs(1)) { return Some("brief".into()); } } }
+    }
+    fn wait_for_messages(&self, only_idle: bool) -> Option<String> {
         let mut lost = 0;
         while lost < 20 {
             match self.call_in("delivery.wait", json!({"only_idle": only_idle, "seconds": 60}), Duration::from_secs(70)) {

@@ -49,7 +49,7 @@ Today "the person" means "has a terminal" ([04](04-security.md#who-is-calling)).
 
 ## Starting agents
 
-One form asks for the host, a name, and who may give this agent tasks; nobody is chosen beforehand. It suggests a free name and turns what the person types into a valid one: "Code Reviewer" becomes `code-reviewer`, and is shown as Code Reviewer.
+One form asks for the host, a name, and who may give this agent tasks; nobody is chosen beforehand. It may also ask what the agent is there for, and hand that over with [`--brief`](05-interfaces.md#what-an-agent-is-there-for). It suggests a free name and turns what the person types into a valid one: "Code Reviewer" becomes `code-reviewer`, and is shown as Code Reviewer.
 
 The view may start `em run` in a terminal of its own, where the person sees and uses the agent as in any other terminal. It types nothing into it. It uses `--resume-or-new`, so that the same command starts an agent and later continues it, and finds an agent's terminal by the `pid` in `participants.list`. Before a program ends that agents run in, it asks if one of them is `working` or `blocked`.
 

@@ -27,6 +27,8 @@ pub trait Adapter {
     fn notice(&self, name: &str, tasks: &[String]) -> String { crate::notice(name, tasks) }
     /// False if the adapter cannot see when a conversation ends: then work that was interrupted could be done twice.
     fn takes_tasks(&self) -> bool { true }
+    /// Asked before the name is taken: whether the person's own options can be used.
+    fn accepts(&self, _args: &[String]) -> anyhow::Result<()> { Ok(()) }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start>;
     /// One of the host's hooks ran. The result is the exit code.
     fn hook(&self, _: &Client, _event: &str) -> i32 { 0 }

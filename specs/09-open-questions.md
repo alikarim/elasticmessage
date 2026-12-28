@@ -21,6 +21,7 @@
 | Q12 | Does an agent repeat an operation after compaction made it forget? | Conversation identity does not cover it: [gap N2](11-guarantees.md#not-guaranteed). If it is measured, the hosts do report compaction |
 | Q13 | Do ordinary answers disclose private facts, and do refusal codes make agents refuse more or explain elsewhere? | Only refusals are limited |
 | Q9 | Does a Codex conversation changed with `/new` keep receiving? | The adapter follows the first conversation only |
+| Q14 | Does a [brief](05-interfaces.md#what-an-agent-is-there-for) keep an agent on its goal over a long time? Does it arrive with real Claude Code, Antigravity and Pi as it does with Codex? | It costs tokens in every turn |
 | Q4 | Does Kiro's V3 `Stop` hook really continue on `{"decision":"block"}`? | Decides its adapter |
 
 ## Decided
@@ -34,16 +35,16 @@
 | D9 | How does the broker know who is calling? | From the operating system, not from a token |
 | D3 | License | Apache-2.0, for the protocol and everything of ours here: anyone may implement it, and it includes a patent grant |
 | D11 | May an interrupted question be given to another conversation? | Only after the person's `em retry` |
+| D4 | Command name | `em` |
+| D12 | Should a `task` have a time limit? | Only if the sender sets one: [three limits](03-delivery-and-obligations.md#limits-that-the-sender-sets), each optional. None stops running work |
 
 ## To decide
 
 | # | Decision | Proposal |
 |---|---|---|
-| D4 | Command name | `em`; check that it is free |
 | D7 | How are agents on other machines authenticated? | Not designed. Needed before any network use |
 | D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |
 | D10 | How long are messages kept? | Nothing is deleted yet. See [below](#d10-how-long-messages-are-kept) |
-| D12 | Should a `task` have a time limit? | Only if the sender sets one: [three limits](03-delivery-and-obligations.md#limits-that-the-sender-sets), each optional. None stops running work |
 
 ## D10: how long messages are kept
 

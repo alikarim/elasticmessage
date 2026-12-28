@@ -18,6 +18,7 @@ pub struct Agy;
 impl Adapter for Agy {
     fn name(&self) -> &'static str { "agy" }
     fn title(&self) -> &'static str { "Antigravity" }
+    fn accepts(&self, args: &[String]) -> anyhow::Result<()> { accepts(args) }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start> { start(c, l) }
     fn hook(&self, c: &Client, event: &str) -> i32 { hook(c, event) }
 }
@@ -34,11 +35,15 @@ fn word(w: &str) -> String {
     }
 }
 
-fn start(c: &Client, l: &Launch) -> anyhow::Result<Start> {
-    let args = l.args;
+/// What `em` sets itself cannot come from the person's own options.
+fn accepts(args: &[String]) -> anyhow::Result<()> {
     if args.iter().any(|a| a.starts_with("--settings") || matches!(a.as_str(), "--resume" | "-r" | "--conversation" | "--continue" | "-c" | "--server" | "--remote-agent")) {
         anyhow::bail!("`em` sets --settings, --no-server and the conversation itself; use `em run agy --resume` to continue");
     }
+    Ok(())
+}
+fn start(c: &Client, l: &Launch) -> anyhow::Result<Start> {
+    let args = l.args;
     let ours = l.back.hook.iter().map(|w| word(w)).collect::<Vec<_>>().join(" ");
     let Some((tools, with)) = l.back.tools.split_first() else { anyhow::bail!("no command for the tools") };
     let with = [with, &["--page".into(), PAGE.into()]].concat();
@@ -113,7 +118,9 @@ fn hook(c: &Client, event: &str) -> i32 {
         let _lock = dir.as_ref().and_then(|d| private_file(&d.join("wait.lock"), true).ok()).inspect(|f| {
             unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_SH); }
         });
-        if c.wait(true).is_some() {
+        let woken = c.wait(true);
+        if woken.as_deref() == Some("brief") { if let Some((t, r)) = c.brief_now(Duration::from_secs(1)) { println!("{t}"); c.brief_shown(&r); if let Some(d) = &dir { let _ = std::fs::remove_file(d.join(ASKED)); } } }
+        else if woken.is_some() {
             println!("Elastic Message: messages from other agents are waiting. Check any injected <peer_message> blocks or call the em tool `inbox`, handle them, and answer with the em tool `answer`.");
         }
         return 0;

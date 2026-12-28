@@ -14,7 +14,7 @@ Any application or service can take part, and anyone can implement the protocol.
 | [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi. [Other programs that use MCP servers](specs/adapters/mcp.md), with limits | Adapters for services |
 | Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Other ready-made bridges, and tests of these translations with another vendor’s program |
 
-We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. In [100 trials with interruptions](probes/COMPARISON.md), made with `em/0.2`, it repeated no work and forgot no request, but it used the most tokens and asked the person most often.
+We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. We compared four ways in [100 trials](probes/COMPARISON.md), 80 of them planned with an interruption. In its 25, made with `em/0.2`, Elastic Message repeated no work and forgot no request, but it used the most tokens and asked the person most often.
 
 ## The problem
 
@@ -33,9 +33,9 @@ The shop and the warehouse are made up, to show the idea. No such integration ex
 
 ## See it
 
-![Claude Code gives Codex a task, Codex is killed halfway, looks at what was done, and a person decides](probes/demo/demo.gif)
+![Claude Code gives Codex a task, Codex is killed halfway, looks at what was done, and the task is given back](probes/demo/demo.gif)
 
-A real run with Claude Code and Codex, with waiting time shortened. The invoices are made up: a small script only writes them to a list. After an interruption, Elastic Message does not hand the task out again by itself. It asks the agent to look first, and a person decides. [How the film was made, and what it does not show](probes/demo/README.md)
+A real run with Claude Code and Codex, with waiting time shortened. The invoices are made up: a small script only writes them to a list. After an interruption, Elastic Message does not hand the task out again by itself. It asks the agent to look first, and a person decides; in the film, a script does what the person would. [How the film was made, and what it does not show](probes/demo/README.md)
 
 ## Core concepts
 
@@ -142,7 +142,7 @@ This repository holds a broker, a command-line client application, and adapters,
 cargo build --locked --release -p em
 ```
 
-[Start two agents and let them talk](crates/README.md#try-it) · [How it is built](crates/README.md)
+[Start two agents and let them talk](crates/README.md#try-it) · [Tell an agent what its goal is](specs/05-interfaces.md#what-an-agent-is-there-for) · [How it is built](crates/README.md)
 
 Your coding agent can help you set it up: copy the folder [`skills/elastic-message`](skills/elastic-message/SKILL.md) into your project, to `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. You start the agents yourself.
 

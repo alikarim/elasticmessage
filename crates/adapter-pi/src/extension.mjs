@@ -132,6 +132,7 @@ export default function (pi) {
   // Entries returned from here are in the conversation before the next request to the model. A message sent with
   // `sendMessage` during a run would only wait in Pi's memory, and be lost if Pi ended.
   function append(event, point) {
+    if (promptCount > 0) return; // the person is being asked something
     const message = take(point);
     return message && { entries: [...event.entries, { type: "custom_message", ...message }] };
   }

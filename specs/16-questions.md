@@ -52,6 +52,10 @@ No, and it should not have to. The sender names the receiver and writes one kind
 
 If a message contains something that the receiver's side cannot take, it is refused and the sender is told. It is not changed silently.
 
+### Can I tell an agent what its goal is?
+
+Yes, but not with a message: no participant may set what you want. Write it into a file and start the agent with [`--brief FILE`](05-interfaces.md#what-an-agent-is-there-for). It is told at the start, and again when you change it. This is a feature of the `em` program for the four agents with an adapter, not of the protocol.
+
 ### Can I send to several receivers, or to everyone?
 
 A **notice** can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for "everyone" yet.
@@ -148,14 +152,14 @@ In small trials, yes. Claude Code and Codex answered a question after being kill
 
 ### Does it give better results than working without it?
 
-**Sometimes, and it costs more.** We ran [100 trials](../probes/COMPARISON.md) in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.
+**Sometimes, and it costs more.** We ran [100 trials](../probes/COMPARISON.md) with `em/0.2`, 25 for each way and 80 of them planned with an interruption, in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.
 
 | | Elastic Message | Folder | Careful folder | Direct call |
 |---|---|---|---|---|
 | Interrupted, and it forgot everything: work done twice | 0 of 10 | 8 of 10 | 0 of 10 | 9 of 10 |
 | The same case: finished without the person | 0 of 10 | 8 of 10 | 10 of 10 | 10 of 10 |
 | Interrupted, and nobody told it to continue: answered without the person | 10 of 10 | 0 of 10 | 0 of 10 | 10 of 10 |
-| Nothing goes wrong: input tokens for each trial | 474,000 | 256,000 | 282,000 | 146,000 |
+| Nothing goes wrong: input tokens, mean | 474,000 | 256,000 | 282,000 | 146,000 |
 
 Only Elastic Message neither repeated work nor forgot a request. But if you know in advance what to look for, a shared folder with a good instruction avoids repeated work too, and does not have to ask you. If nothing is ever interrupted, the simpler ways do as well and cost less. The jobs were small, and we chose the cases ourselves.
 

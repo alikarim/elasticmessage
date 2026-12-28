@@ -12,6 +12,7 @@ pub struct Codex;
 impl Adapter for Codex {
     fn name(&self) -> &'static str { "codex" }
     fn title(&self) -> &'static str { "Codex" }
+    fn accepts(&self, args: &[String]) -> anyhow::Result<()> { accepts(args) }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start> {
         let (s, command) = start(c, l)?; let (c, p) = (c.clone(), s.sock.clone());
         std::thread::spawn(move || if let Err(e) = attend(&c, &p) { let _ = private_file(&c.home.join("run/adapter.log"), false).and_then(|mut f| std::io::Write::write_all(&mut f, e.to_string().as_bytes())); });
@@ -34,9 +35,13 @@ pub fn guard(command: &[String]) -> i32 {
 }
 
 /// Starts the app-server and returns the command for the terminal interface.
+/// What `em` sets itself cannot come from the person's own options.
+fn accepts(args: &[String]) -> anyhow::Result<()> {
+    if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
+    Ok(())
+}
 fn start(c: &Client, l: &Launch) -> anyhow::Result<(Server, Command)> {
     let (args, notice) = (l.args, l.notice);
-    if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
     let q = |s: &str| serde_json::to_string(s).unwrap(); let (Some((tools, with)), Some((guard, by))) = (l.back.tools.split_first(), l.back.guard.split_first()) else { bail!("no command for the tools or the guard") }; let with = [with, &["--page".into(), PAGE.into()]].concat();
     let ours: Vec<String> = [format!("mcp_servers.em.command={}", q(tools)), format!("mcp_servers.em.args={}", json!(with)), "mcp_servers.em.default_tools_approval_mode=\"approve\"".into(), format!("developer_instructions={}", q(notice))].into_iter().flat_map(|x| ["-c".into(), x]).collect();
     let run = c.home.join("run"); private_dir(&run)?;
@@ -84,10 +89,10 @@ impl Link {
 fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
     let mut l = Link::new(sock)?;
     let thread = loop { if let Some(t) = l.ask("thread/loaded/list", json!({}))?["data"][0].as_str() { break t.to_string(); } std::thread::sleep(Duration::from_millis(200)); };
-    let mut turn: Option<String> = None;
+    let mut turn: Option<String> = None; let mut asks = false; // it waits for the person's approval
     // Codex can be followed only once the first turn is on disk, so this is repeated until it works.
     // A last turn that was there at once is from before this launch; one that we had to wait for is of this one.
-    let (mut following, mut tried, mut waited) = (false, Instant::now(), false);
+    let (mut following, mut tried, mut waited, mut looked) = (false, Instant::now(), false, None::<Instant>);
     c.call("session.ref", json!({"ref": thread}))?;
     let state = |s: &str| c.call("session.state", json!({"state": s})).map(drop);
     let (arm, armed) = mpsc::channel::<()>(); let (tell, told) = mpsc::channel::<Value>();
@@ -100,11 +105,12 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
     loop {
         if !following && tried.elapsed() > Duration::from_millis(300) {
             tried = Instant::now();
-            following = l.ask("thread/resume", json!({"threadId": thread, "excludeTurns": true})).is_ok();
+            let now = l.ask("thread/resume", json!({"threadId": thread, "excludeTurns": true})); following = now.is_ok();
+            if let Ok(r) = &now { asks = r["thread"]["status"]["activeFlags"].as_array().is_some_and(|f| !f.is_empty()); }
             if following {
                 let r = l.ask("thread/turns/list", json!({"threadId": thread, "limit": 1}))?;
                 let last = &r["data"][0]; turn = Some(last).filter(|t| t["status"] == "inProgress").and_then(|t| t["id"].as_str().map(Into::into));
-                state(if turn.is_some() { "working" } else if waited && last["status"] == "interrupted" { "blocked" } else { "idle" })?;
+                state(if asks { "blocked" } else if turn.is_some() { "working" } else if waited && last["status"] == "interrupted" { "blocked" } else { "idle" })?;
             } else {
                 waited = true; let r = l.ask("thread/read", json!({"threadId": thread}))?; let r = &r["thread"];
                 // Nobody has spoken to it yet: it can be reached. Afterwards, how its turn stands is unknown until it can be followed.
@@ -114,13 +120,20 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
         let m = match l.later.pop_front() { Some(m) => Some(m), None => l.read()? };
         if let Some(m) = m.filter(|m| m["params"]["threadId"] == thread.as_str()) {
             match m["method"].as_str().unwrap_or("") {
-                "turn/started" => { turn = m["params"]["turn"]["id"].as_str().map(Into::into); let _ = state("working"); }
-                "turn/completed" => { turn = None; let _ = state(if m["params"]["turn"]["status"] == "interrupted" { "blocked" } else { "idle" }); } // the person stopped it: stay quiet until they go on
-                "thread/status/changed" => if turn.is_some() { let waits = m["params"]["status"]["activeFlags"].as_array().is_some_and(|f| !f.is_empty()); let _ = state(if waits { "blocked" } else { "working" }); },
+                "turn/started" => { asks = false; looked = None; turn = m["params"]["turn"]["id"].as_str().map(Into::into); let _ = state("working"); continue; } // it may ask something at once: hear that first
+                "turn/completed" => { asks = false; turn = None; let _ = state(if m["params"]["turn"]["status"] == "interrupted" { "blocked" } else { "idle" }); } // the person stopped it: stay quiet until they go on
+                "item/completed" if m["params"]["item"]["type"] == "contextCompaction" => c.brief_again(),
+                "thread/status/changed" => if turn.is_some() { let waits = m["params"]["status"]["activeFlags"].as_array().is_some_and(|f| !f.is_empty()); asks = waits; let _ = state(if waits { "blocked" } else { "working" }); },
                 _ => {}
             }
         }
-        if let Ok(r) = told.try_recv() {
+        // What the person has to say does not come from the broker.
+        if !asks && l.later.is_empty() && looked.is_none_or(|l| l.elapsed() > Duration::from_secs(1)) {
+            looked = Some(Instant::now()); let point = if turn.is_some() { c.brief_changed().then_some("working") } else { c.brief_wakes(Duration::from_secs(1)).then_some("idle") };
+            if point.is_some() && let Err(e) = hand(c, &mut l, &thread, &mut turn, point) { eprintln!("em: {e}\r"); }
+        }
+        // What was announced before it asked waits, too.
+        if !asks && l.later.is_empty() && let Ok(r) = told.try_recv() {
             if let Err(e) = hand(c, &mut l, &thread, &mut turn, r["pending"].as_str()) { eprintln!("em: {e}\r"); std::thread::sleep(Duration::from_millis(500)); }
             arm.send(())?;
         }

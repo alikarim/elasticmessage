@@ -28,6 +28,7 @@ It cannot guarantee that an action outside, such as a payment, happens exactly o
 
 - **Starting a participant**, in a terminal of their own. The broker recognizes participants by their process, so an agent must not start one, for itself or for others, and must not detach a process or give it a terminal to get around this.
 - **Allowing tasks**, with `--tasks-from`.
+- **Setting the goal of an agent**, in the file given with `--brief`, and in `FILE.now` beside it, which wakes the agent. Keep them in a folder where no agent can write, so not in the project. Do not write them unless the person asks you to.
 - **Deciding** with `em retry` and `em close`.
 
 Give the person the exact commands and wait. Do not run these yourself, also if they seem to work. Do not change settings, hooks, MCP servers or permissions of any agent: `em run` passes everything for one start, and nothing has to be installed into an agent.
@@ -54,6 +55,7 @@ em run codex --name reviewer --tasks-from dev
 
 - Hosts: `claude`, `codex`, `agy`, `pi`. Each program must be installed and signed in.
 - Everybody may ask and tell. `--tasks-from` stands **at the receiver** and names who may give it tasks. It is needed at every start.
+- `--brief FILE` tells an agent what its work is for, at the start and when the file changes. It is the person's word, and no message.
 - Options of the agent itself come after `--`. `--resume` continues the last conversation.
 - Then the person just talks to an agent: "Ask reviewer to look at the parser."
 

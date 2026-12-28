@@ -825,7 +825,7 @@ impl Broker {
         if m.kind.is_request() { s += &format!("\n`answer` ends the request. If you need something first, from {} or from another agent, use `ask` with about {}{named}; you will get this request back together with what you asked for.", m.from, m.id); }
         else { if let Some(r) = m.reply_to.as_ref().map(|r| self.message(r)).transpose()?.flatten() {
                 let q: String = if !self.may_read(&r, reader)? { "(its text did not reach you for certain)".into() } else { r.parts.iter().find_map(|p| match p { Part::Text { text } => Some(text.chars().take(200).collect()), _ => None }).unwrap_or_default() };
-                s += &format!("\nIt is about {}, from {} to {}: {}", r.id, r.from, r.to.join(", "), escape(&q));
+                s += &format!("\nIt is about {}, from {} to {}: {}", r.id, r.from, r.to.join(", "), q.replace('<', "&lt;")); // outside the wrapper, so no tag at all may stand in it
             }
         }
         Ok(s)
