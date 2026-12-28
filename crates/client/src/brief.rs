@@ -17,14 +17,14 @@ struct Brief { file: PathBuf, kept: PathBuf }
 fn cut(s: &str) -> String { s.trim().chars().take(LONGEST).collect() }
 fn seconds() -> u64 { em_clock::wall().as_secs() }
 impl Brief {
-    fn here() -> Option<Brief> { let kept = PathBuf::from(std::env::var_os(VARIABLE).filter(|f| !f.is_empty())?); let file = std::fs::read(kept.join("file")).ok()?; Some(Brief { file: std::ffi::OsString::from_vec(file).into(), kept }) }
+    fn here() -> Option<Brief> { let kept = PathBuf::from(std::env::var_os(VARIABLE).filter(|f| !f.is_empty())?); let mut file = vec![]; plain(&kept.join("file"), libc::O_NOFOLLOW).ok()?.read_to_end(&mut file).ok()?; Some(Brief { file: std::ffi::OsString::from_vec(file).into(), kept }) }
     fn once(&self) -> PathBuf { let mut f = self.file.clone().into_os_string(); f.push(".now"); f.into() }
     /// Whole or not at all: a hook may be reading it.
     fn keep(&self, what: &str, text: impl AsRef<[u8]>) -> std::io::Result<()> {
         let new = self.kept.join(em_protocol::new_id(what)); let r = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new).and_then(|mut f| f.write_all(text.as_ref())).and_then(|_| std::fs::rename(&new, self.kept.join(what)));
         if r.is_err() { let _ = std::fs::remove_file(new); } r
     }
-    fn read(&self, what: &str) -> Option<String> { std::fs::read_to_string(self.kept.join(what)).ok() }
+    fn read(&self, what: &str) -> Option<String> { let mut t = String::new(); plain(&self.kept.join(what), libc::O_NOFOLLOW).ok()?.read_to_string(&mut t).ok()?; Some(t) }
     /// One hook at a time, until the answer is dropped.
     fn alone(&self) -> std::io::Result<std::fs::File> { let f = private_file(&self.kept.join("lock"), true)?; f.lock()?; Ok(f) }
     /// The agent has it from the start of its program, and after each compaction again. Also: whether it had another brief before that.
@@ -42,11 +42,9 @@ impl Brief {
     fn take_now(&self) -> Option<String> {
         if let Some(t) = self.moved() { return Some(t); } beginning(&self.once()).filter(|t| !t.is_empty())?;
         let mut aside = self.once().into_os_string(); aside.push(em_protocol::new_id(".")); let aside = PathBuf::from(aside); std::fs::rename(self.once(), &aside).ok()?;
-        match beginning(&aside).filter(|t| self.keep("now", t).is_ok()) {
-            Some(t) => { let _ = std::fs::remove_file(aside); Some(t).filter(|t| !t.is_empty()) }
-            // It could not be kept: back, if no other has been written.
-            None => { if !self.once().exists() { let _ = std::fs::rename(aside, self.once()); } None }
-        }
+        let t = beginning(&aside).filter(|t| !t.is_empty() && self.keep("now", t).is_ok());
+        // It could not be kept, or somebody has just begun to write it anew: back, but over no other. If that cannot be, it stays where it is.
+        if t.is_some() || std::fs::hard_link(&aside, self.once()).is_ok() { let _ = std::fs::remove_file(aside); } t
     }
     /// Has another hook taken this text just now, and not yet said that it was shown?
     fn free(&self, what: &str, text: &str) -> bool { self.read(&format!("{what}-taken")).and_then(|l| { let (at, t) = l.split_once(' ')?; Some(t != text || seconds().abs_diff(at.parse().ok()?) >= TAKEN) }).unwrap_or(true) }
@@ -63,16 +61,21 @@ impl Brief {
         if point == "idle" && let Some(t) = self.take_now() && self.mark("now", &t) { l.push(item(format!("<brief>\n{t}\n</brief>"), json!({"now": t}))); }
         l
     }
+    /// It was not given after all.
+    fn back(&self) { if let Ok(_alone) = self.alone() { for w in ["now", "changed"] { let _ = self.keep(&format!("{w}-taken"), ""); } } }
     fn shown(&self, r: &Value) {
         let Ok(_alone) = self.alone() else { return };
         if let Some(t) = r["brief"].as_str() && self.keep("told", t).is_ok() { let _ = self.keep("changed-taken", ""); }
         if let Some(t) = r["now"].as_str() && self.moved().as_deref() == Some(t) && self.keep("now", "").is_ok() { let _ = self.keep("now-taken", ""); }
     }
 }
+/// Opens an ordinary file. A pipe could hold us up.
+fn plain(p: &Path, more: i32) -> std::io::Result<std::fs::File> {
+    let f = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK | more).open(p)?; if f.metadata()?.is_file() { Ok(f) } else { Err(std::io::Error::other("not an ordinary file")) }
+}
 /// The beginning of a file, as text. Empty if there is none. None if it cannot be read: that is not the same as withdrawn.
 fn beginning(p: &Path) -> Option<String> {
-    let f = match std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(p) { Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(String::new()), f => f.ok()? };
-    if !f.metadata().ok()?.is_file() { return None; } // a pipe could hold us up
+    let f = match plain(p, 0) { Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(String::new()), f => f.ok()? };
     let mut b = vec![]; f.take(16 * LONGEST as u64 + 1).read_to_end(&mut b).ok()?;
     match std::str::from_utf8(&b) { Ok(s) => Some(cut(s)), Err(e) if e.error_len().is_none() && b.len() > 16 * LONGEST => Some(cut(std::str::from_utf8(&b[..e.valid_up_to()]).ok()?)), Err(_) => None }
 }
@@ -90,6 +93,7 @@ pub fn begin(file: PathBuf, kept: PathBuf) -> anyhow::Result<String> {
 pub fn none() { unsafe { std::env::remove_var(VARIABLE); } }
 impl Client {
     pub(crate) fn brief_is_there(&self, point: &str) -> bool { Brief::here().is_some_and(|b| b.waiting(point)) }
+    pub(crate) fn brief_back(&self) { if let Some(b) = Brief::here() { b.back(); } }
     pub(crate) fn brief_waits(&self, point: &str) -> Vec<Item> { Brief::here().map(|b| b.waits(point)).unwrap_or_default() }
     /// Splits off what the broker does not know.
     pub fn brief_shown(&self, receipt: &Value) -> Value {
@@ -107,7 +111,7 @@ impl Client {
     pub(crate) fn rests(&self, limit: Duration) -> bool { self.call_in("participants.list", Value::Null, limit).is_ok_and(|l| l.as_array().into_iter().flatten().any(|a| a["you"] == true && a["state"] == "idle")) }
     /// The text that woke it, for a host that shows it at once, and what to say to `brief_shown` afterwards.
     pub fn brief_now(&self, limit: Duration) -> Option<(String, Value)> {
-        let b = Brief::here()?; if !self.rests(limit) { return None; } let t = { let _alone = b.alone().ok()?; b.take_now().filter(|t| b.mark("now", t))? }; let _ = self.call_in("session.state", json!({"state": "working"}), limit); Some((format!("<brief>\n{t}\n</brief>"), json!([{"now": t}])))
+        let b = Brief::here()?; let t = { let _alone = b.alone().ok()?; let t = b.take_now()?; if !self.rests(limit) || !b.mark("now", &t) { return None; } t }; let _ = self.call_in("session.state", json!({"state": "working"}), limit); Some((format!("<brief>\n{t}\n</brief>"), json!([{"now": t}])))
     }
 }
 
@@ -147,6 +151,12 @@ mod tests {
         p.w("b.now", "one"); let first = p.b.waits("idle"); p.w("b.now", "two"); assert_eq!(p.got("idle"), "", "one hook at a time"); p.b.shown(first[0].receipt.as_ref().unwrap()); assert!(p.got("idle").contains("two"));
         // From before a start, and not shown before it: still told.
         p.w("b.now", "three"); assert_eq!(p.b.waits("idle").len(), 1); assert_eq!(p.beside(), 0); p.b.start().unwrap(); assert!(p.got("idle").contains("three")); assert_eq!(p.beside(), 0);
+    }
+    #[test] fn what_somebody_begins_to_write_anew_is_not_lost_and_a_link_among_the_notes_is_not_read() {
+        let p = Place::new(); p.w("b.now", "A"); let mut f = std::fs::OpenOptions::new().write(true).truncate(true).open(p.d.join("b.now")).unwrap(); assert_eq!(p.got("idle"), ""); f.write_all(b"B").unwrap(); drop(f); assert!(p.got("idle").contains('B')); assert_eq!(p.beside(), 0);
+        // It cannot be kept, and stays.
+        p.w("b.now", "C"); std::fs::remove_file(p.b.kept.join("now")).unwrap(); std::fs::create_dir(p.b.kept.join("now")).unwrap(); assert_eq!(p.got("idle"), ""); assert_eq!(std::fs::read(p.d.join("b.now")).unwrap(), b"C"); assert_eq!(p.beside(), 1);
+        std::fs::remove_dir(p.b.kept.join("now")).unwrap(); std::fs::remove_file(p.d.join("b.now")).unwrap(); p.w("theirs", "not mine"); std::os::unix::fs::symlink(p.d.join("theirs"), p.b.kept.join("now")).unwrap(); assert_eq!(p.got("idle"), ""); p.w("b.now", "D"); assert!(p.got("idle").contains('D')); assert_eq!(std::fs::read(p.d.join("theirs")).unwrap(), b"not mine");
     }
     #[test] fn of_many_hooks_at_once_one_is_given_it() {
         let p = Place::new(); for n in 0..20 {

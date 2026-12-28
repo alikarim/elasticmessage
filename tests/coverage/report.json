@@ -2939,7 +2939,7 @@
    "specification": [
     "03-delivery-and-obligations.md:11"
    ],
-   "code": "crates/em/src/main.rs:104"
+   "code": "crates/em/src/main.rs:109"
   },
   "EM-IDN-024": {
    "rule": "The notice says that the person's own words come first",
@@ -3698,7 +3698,7 @@
    "specification": [
     "12-broker.md:139"
    ],
-   "code": "crates/client/src/taken.rs:73",
+   "code": "crates/client/src/taken.rs:74",
    "note": "Shown inside the adapter's own check only: a program that does not use it is not covered"
   },
   "EM-LIM-012": {
