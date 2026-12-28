@@ -144,6 +144,8 @@ cargo build --locked --release -p em
 
 [Start two agents and let them talk](crates/README.md#try-it) · [How it is built](crates/README.md)
 
+Your coding agent can help you set it up: copy the folder [`skills/elastic-message`](skills/elastic-message/SKILL.md) into your project, to `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. You start the agents yourself.
+
 The broker stores messages in a local SQLite database, without encryption. See the [security model](specs/04-security.md) before sharing sensitive information.
 
 ## Conformance
