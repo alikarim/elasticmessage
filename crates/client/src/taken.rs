@@ -23,8 +23,8 @@ impl Client {
         // Without a message the broker believes that the agent rests now, or it is blocked, and then gets nothing.
         let alone = taken.is_none() && point != "working"; if alone && !self.rests(limit) { return Ok(None); }
         let own = self.brief_waits(point); if own.is_empty() { return Ok(taken); }
-        // Once more: another hook may have held us up.
-        if alone { if !self.rests(limit) { self.brief_back(); return Ok(None); } let _ = self.call_in("session.state", json!({"state": "working"}), limit); }
+        // Once more: another hook may have held us up. Then it is given again when the time of this taking is over.
+        if alone { if !self.rests(limit) { return Ok(None); } let _ = self.call_in("session.state", json!({"state": "working"}), limit); }
         let mut t = taken.unwrap_or(Taken { at: em_clock::elapsed(), items: vec![] }); t.items.splice(0..0, own); Ok(Some(t))
     }
     /// A message whose time is over is given back unshown and left out.

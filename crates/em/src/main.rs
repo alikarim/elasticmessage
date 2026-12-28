@@ -74,9 +74,9 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     // Not before: a start that is refused changes nothing.
     let brief = match brief { Some(f) => {
         // Also a link to it, or from it: who can replace the link can change what it says.
-        let inside = |x: &std::path::Path| project().is_ok_and(|p| leads_into(x, std::path::Path::new(&p), 40));
+        let inside = |x: &std::path::Path| project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p), 16));
         let mut now = f.clone().into_os_string(); now.push(".now");
-        if f.ancestors().any(inside) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
+        if inside(&f) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
         em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
     } None => { em_client::brief::none(); String::new() } };
     // While an agent runs, so does the broker.
@@ -100,10 +100,10 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let _ = c.call("session.end", json!({}));
     std::process::exit(r?);
 }
-/// Also if nothing is there yet: whoever writes there later is read.
-fn leads_into(x: &std::path::Path, folder: &std::path::Path, links: u32) -> bool {
-    if let Ok(x) = std::fs::canonicalize(x) { return x.starts_with(folder); } let (Some(d), true) = (x.parent(), links > 0) else { return false };
-    leads_into(&std::fs::read_link(x).map(|to| d.join(to)).unwrap_or(d.into()), folder, links - 1)
+/// Does the way to `x` lead through the folder, at any step and through any link? Who can write there can lead it elsewhere, also
+/// if nothing is at its end yet.
+fn leads_through(x: &std::path::Path, folder: &std::path::Path, links: u32) -> bool {
+    x.ancestors().any(|a| std::fs::canonicalize(a).is_ok_and(|a| a.starts_with(folder)) || links > 0 && std::fs::read_link(a).is_ok_and(|to| leads_through(&a.parent().unwrap_or(a).join(to), folder, links - 1)))
 }
 /// What the person sees first: who may do what, and where to read all that the agent is told.
 fn connected(c: &Client, name: &str, title: &str, tasks: &[String], notice: &str) {

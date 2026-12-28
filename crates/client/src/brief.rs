@@ -38,9 +38,11 @@ impl Brief {
     /// What was moved here from `FILE.now` and is not known to be shown.
     fn moved(&self) -> Option<String> { self.read("now").filter(|t| !t.is_empty()) }
     fn now(&self) -> Option<String> { self.moved().or_else(|| beginning(&self.once()).filter(|t| !t.is_empty())) }
+    /// Something stands there that cannot be read, so it must not be written over. A link is none of ours.
+    fn unreadable(&self, what: &str) -> bool { let p = self.kept.join(what); p.symlink_metadata().is_ok_and(|m| !m.is_symlink()) && self.read(what).is_none() }
     /// Moves `FILE.now` here, so that nobody reads it twice, and what is written after that is another one.
     fn take_now(&self) -> Option<String> {
-        if let Some(t) = self.moved() { return Some(t); } beginning(&self.once()).filter(|t| !t.is_empty())?;
+        if let Some(t) = self.moved() { return Some(t); } if self.unreadable("now") { return None; } beginning(&self.once()).filter(|t| !t.is_empty())?;
         let mut aside = self.once().into_os_string(); aside.push(em_protocol::new_id(".")); let aside = PathBuf::from(aside); std::fs::rename(self.once(), &aside).ok()?;
         let t = beginning(&aside).filter(|t| !t.is_empty() && self.keep("now", t).is_ok());
         // It could not be kept, or somebody has just begun to write it anew: back, but over no other. If that cannot be, it stays where it is.
@@ -61,8 +63,6 @@ impl Brief {
         if point == "idle" && let Some(t) = self.take_now() && self.mark("now", &t) { l.push(item(format!("<brief>\n{t}\n</brief>"), json!({"now": t}))); }
         l
     }
-    /// It was not given after all.
-    fn back(&self) { if let Ok(_alone) = self.alone() { for w in ["now", "changed"] { let _ = self.keep(&format!("{w}-taken"), ""); } } }
     fn shown(&self, r: &Value) {
         let Ok(_alone) = self.alone() else { return };
         if let Some(t) = r["brief"].as_str() && self.keep("told", t).is_ok() { let _ = self.keep("changed-taken", ""); }
@@ -93,7 +93,6 @@ pub fn begin(file: PathBuf, kept: PathBuf) -> anyhow::Result<String> {
 pub fn none() { unsafe { std::env::remove_var(VARIABLE); } }
 impl Client {
     pub(crate) fn brief_is_there(&self, point: &str) -> bool { Brief::here().is_some_and(|b| b.waiting(point)) }
-    pub(crate) fn brief_back(&self) { if let Some(b) = Brief::here() { b.back(); } }
     pub(crate) fn brief_waits(&self, point: &str) -> Vec<Item> { Brief::here().map(|b| b.waits(point)).unwrap_or_default() }
     /// Splits off what the broker does not know.
     pub fn brief_shown(&self, receipt: &Value) -> Value {
@@ -156,7 +155,8 @@ mod tests {
         let p = Place::new(); p.w("b.now", "A"); let mut f = std::fs::OpenOptions::new().write(true).truncate(true).open(p.d.join("b.now")).unwrap(); assert_eq!(p.got("idle"), ""); f.write_all(b"B").unwrap(); drop(f); assert!(p.got("idle").contains('B')); assert_eq!(p.beside(), 0);
         // It cannot be kept, and stays.
         p.w("b.now", "C"); std::fs::remove_file(p.b.kept.join("now")).unwrap(); std::fs::create_dir(p.b.kept.join("now")).unwrap(); assert_eq!(p.got("idle"), ""); assert_eq!(std::fs::read(p.d.join("b.now")).unwrap(), b"C"); assert_eq!(p.beside(), 1);
-        std::fs::remove_dir(p.b.kept.join("now")).unwrap(); std::fs::remove_file(p.d.join("b.now")).unwrap(); p.w("theirs", "not mine"); std::os::unix::fs::symlink(p.d.join("theirs"), p.b.kept.join("now")).unwrap(); assert_eq!(p.got("idle"), ""); p.w("b.now", "D"); assert!(p.got("idle").contains('D')); assert_eq!(std::fs::read(p.d.join("theirs")).unwrap(), b"not mine");
+        std::fs::remove_dir(p.b.kept.join("now")).unwrap(); p.b.keep("now", "first").unwrap(); let mode = |m| std::fs::set_permissions(p.b.kept.join("now"), std::os::unix::fs::PermissionsExt::from_mode(m)).unwrap();
+        if unsafe { libc::geteuid() } != 0 { mode(0o0); assert_eq!(p.got("idle"), ""); mode(0o600); } assert!(p.got("idle").contains("first")); assert!(p.got("idle").contains('C')); p.w("b.now", "C"); p.b.keep("now-taken", "").unwrap(); std::fs::remove_file(p.b.kept.join("now")).unwrap(); std::fs::remove_file(p.d.join("b.now")).unwrap(); p.w("theirs", "not mine"); std::os::unix::fs::symlink(p.d.join("theirs"), p.b.kept.join("now")).unwrap(); assert_eq!(p.got("idle"), ""); p.w("b.now", "D"); assert!(p.got("idle").contains('D')); assert_eq!(std::fs::read(p.d.join("theirs")).unwrap(), b"not mine");
     }
     #[test] fn of_many_hooks_at_once_one_is_given_it() {
         let p = Place::new(); for n in 0..20 {

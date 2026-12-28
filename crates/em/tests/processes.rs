@@ -500,11 +500,13 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
     assert!(!w.file("again.em").exists(), "it started: {}", String::from_utf8_lossy(&o.stdout)); let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(); assert!(said.contains("already"), "{said}"); assert_eq!(beside(), 2);
 }
 #[test] fn a_brief_that_agents_of_the_project_could_change_is_pointed_out() {
-    use std::os::unix::fs::symlink; let w = World::new(); let (proj, safe) = (w.file("proj"), w.file("safe")); std::fs::create_dir(&safe).unwrap(); for n in ["plain", "linked"] { std::fs::write(safe.join(n), "Goal").unwrap(); } std::fs::write(proj.join("goal"), "Goal").unwrap();
+    use std::os::unix::fs::symlink; let w = World::new(); let (proj, safe) = (w.file("proj"), w.file("safe")); std::fs::create_dir(&safe).unwrap(); for n in ["plain", "linked", "twice", "away"] { std::fs::write(safe.join(n), "Goal").unwrap(); } std::fs::write(proj.join("goal"), "Goal").unwrap();
     symlink(&safe, proj.join("elsewhere")).unwrap(); symlink(proj.join("later"), safe.join("linked.now")).unwrap(); // which is not there yet
+    // Through a link in the project to something outside that is not there either; and one that has nothing to do with it.
+    symlink(w.file("nothing"), proj.join("onward")).unwrap(); symlink(proj.join("onward"), safe.join("twice.now")).unwrap(); symlink(w.file("nothing"), safe.join("away.now")).unwrap();
     // An agent's program that ends at once, so nothing stays running.
     let stub = w.file("stub"); std::fs::create_dir(&stub).unwrap(); std::fs::write(stub.join("claude"), "#!/bin/sh\nexit 0\n").unwrap(); std::fs::set_permissions(stub.join("claude"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    for (n, (f, noted)) in [(proj.join("goal"), true), (proj.join("elsewhere/plain"), true), (safe.join("linked"), true), (safe.join("plain"), false)].into_iter().enumerate() {
+    for (n, (f, noted)) in [(proj.join("goal"), true), (proj.join("elsewhere/plain"), true), (safe.join("linked"), true), (safe.join("twice"), true), (safe.join("away"), false), (safe.join("plain"), false)].into_iter().enumerate() {
         let o = in_terminal(&["--home", &w.home(), "run", "claude", "--name", &format!("n{n}"), "--brief", f.to_str().unwrap()]).env("PATH", format!("{}:/usr/bin:/bin", stub.display())).current_dir(&proj).stdin(Stdio::null()).output().unwrap();
         let said = String::from_utf8_lossy(&o.stdout).into_owned(); assert!(said.contains("Connected"), "{said}"); assert_eq!(said.contains("the brief is inside the project"), noted, "{}: {said}", f.display());
     }
