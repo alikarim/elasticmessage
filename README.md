@@ -31,6 +31,12 @@ A queue answers the first question. The others are usually left to each applicat
 
 The shop and the warehouse are made up, to show the idea. No such integration exists yet.
 
+## See it
+
+![Claude Code gives Codex a task, Codex is killed halfway, looks at what was done, and a person decides](probes/demo/demo.gif)
+
+A real run with Claude Code and Codex, with waiting time shortened. The invoices are made up: a small script only writes them to a list. After an interruption, Elastic Message does not hand the task out again by itself. It asks the agent to look first, and a person decides. [How the film was made, and what it does not show](probes/demo/README.md)
+
 ## Core concepts
 
 ### Delivery is not completion

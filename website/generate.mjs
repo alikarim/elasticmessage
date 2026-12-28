@@ -44,7 +44,7 @@ function metadata(page,title,description){
 }
 // Only the reviewed static files belong in the upload directory.
 const assets=['404.html','Inter-LICENSE.txt','LICENSE.txt','_headers','coverage.json','em-conform',
- 'architecture.svg','inter.woff2','llms.txt','mark.svg','message.schema.json','messages.jsonl','preview.png','protocols.svg','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
+ 'architecture.svg','demo.mp4','demo.png','inter.woff2','llms.txt','mark.svg','message.schema.json','messages.jsonl','preview.png','protocols.svg','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
 function checkPublicFiles(complete){
 const expected=new Set([...assets,...pages.map(page=>(page||'index')+'.html')]);
 for(const entry of readdirSync('public',{withFileTypes:true})){
@@ -122,6 +122,6 @@ const known={};
 const fresh=file=>known[file]??=file+'?v='+createHash('sha256').update(readFileSync('public/'+file)).digest('hex').slice(0,8);
 for(const page of readdirSync('public').filter(f=>f.endsWith('.html'))){
  const before=readFileSync('public/'+page,'utf8');
- const after=before.replace(/((?:src|href|content)=")((?:https:\/\/elasticmessage\.com)?\/)?([\w-]+\.(?:svg|png|css|js))(?:\?v=\w+)?"/g,(_,start,at='',file)=>start+at+fresh(file)+'"');
+ const after=before.replace(/((?:src|href|content|poster)=")((?:https:\/\/elasticmessage\.com)?\/)?([\w-]+\.(?:svg|png|css|js|mp4))(?:\?v=\w+)?"/g,(_,start,at='',file)=>start+at+fresh(file)+'"');
  if(after!==before) writeFileSync('public/'+page,after);
 }
