@@ -115,7 +115,7 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
         let m = match l.later.pop_front() { Some(m) => Some(m), None => l.read()? };
         if let Some(m) = m.filter(|m| m["params"]["threadId"] == thread.as_str()) {
             match m["method"].as_str().unwrap_or("") {
-                "turn/started" => { asks = false; looked = None; turn = m["params"]["turn"]["id"].as_str().map(Into::into); let _ = state("working"); }
+                "turn/started" => { asks = false; looked = None; turn = m["params"]["turn"]["id"].as_str().map(Into::into); let _ = state("working"); continue; } // it may ask something at once: hear that first
                 "turn/completed" => { asks = false; turn = None; let _ = state(if m["params"]["turn"]["status"] == "interrupted" { "blocked" } else { "idle" }); } // the person stopped it: stay quiet until they go on
                 "item/completed" if m["params"]["item"]["type"] == "contextCompaction" => c.brief_again(),
                 "thread/status/changed" => if turn.is_some() { let waits = m["params"]["status"]["activeFlags"].as_array().is_some_and(|f| !f.is_empty()); asks = waits; let _ = state(if waits { "blocked" } else { "working" }); },
@@ -123,12 +123,12 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
             }
         }
         // What the person has to say does not come from the broker.
-        if !asks && looked.is_none_or(|l| l.elapsed() > Duration::from_secs(1)) {
+        if !asks && l.later.is_empty() && looked.is_none_or(|l| l.elapsed() > Duration::from_secs(1)) {
             looked = Some(Instant::now()); let point = if turn.is_some() { c.brief_changed().then_some("working") } else { c.brief_wakes(Duration::from_secs(1)).then_some("idle") };
             if point.is_some() && let Err(e) = hand(c, &mut l, &thread, &mut turn, point) { eprintln!("em: {e}\r"); }
         }
         // What was announced before it asked waits, too.
-        if !asks && let Ok(r) = told.try_recv() {
+        if !asks && l.later.is_empty() && let Ok(r) = told.try_recv() {
             if let Err(e) = hand(c, &mut l, &thread, &mut turn, r["pending"].as_str()) { eprintln!("em: {e}\r"); std::thread::sleep(Duration::from_millis(500)); }
             arm.send(())?;
         }

@@ -509,6 +509,11 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
     let asks = |w: &World, flags: Value| writeln!(std::fs::OpenOptions::new().append(true).open(w.file("b.says")).unwrap(), "{}", json!({"method": "thread/status/changed", "params": {"threadId": "t", "status": {"type": "active", "activeFlags": flags}}})).unwrap();
     asks(&w, json!(["waitingOnApproval"])); assert!(until(5, || w.agent("b") == "blocked")); std::fs::write(&f, "ASKED-GOAL").unwrap(); std::thread::sleep(Duration::from_millis(2500)); assert!(!w.given("b", "ASKED-GOAL")); assert_eq!(w.agent("b"), "blocked");
     asks(&w, json!([])); assert!(until(5, || w.given("b", "ASKED-GOAL")));
+    // A turn that begins and asks at once: the question is heard before anything is put in.
+    w.turn("b", "completed"); assert!(until(5, || w.agent("b") == "idle")); std::fs::write(&f, "LATER-GOAL").unwrap();
+    let began = json!({"method": "turn/started", "params": {"threadId": "t", "turn": {"id": "u7"}}}); let waits = json!({"method": "thread/status/changed", "params": {"threadId": "t", "status": {"type": "active", "activeFlags": ["waitingOnApproval"]}}});
+    write!(std::fs::OpenOptions::new().append(true).open(w.file("b.says")).unwrap(), "{began}\n{waits}\n").unwrap(); std::thread::sleep(Duration::from_millis(2500)); assert!(!w.given("b", "LATER-GOAL")); assert_eq!(w.agent("b"), "blocked");
+    asks(&w, json!([])); assert!(until(5, || w.given("b", "LATER-GOAL")));
     w.turn("b", "interrupted"); assert!(until(5, || w.agent("b") == "blocked")); std::fs::write(&now, "GO-ON").unwrap(); std::thread::sleep(Duration::from_millis(2000)); assert!(!w.given("b", "GO-ON"), "the person had stopped it");
     w.turn("b", "inProgress"); w.turn("b", "completed"); assert!(until(5, || w.given("b", "GO-ON"))); assert!(until(2, || !now.exists())); assert!(until(3, || w.agent("b") == "working"));
 }

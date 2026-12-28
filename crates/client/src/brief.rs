@@ -22,19 +22,25 @@ impl Brief {
     fn keep(&self, what: &str, text: &str) -> std::io::Result<()> {
         let new = self.kept.join(em_protocol::new_id(what)); std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new)?.write_all(text.as_bytes())?; std::fs::rename(new, self.kept.join(what))
     }
-    /// Which writing of `FILE.now` this is.
-    fn stamp(&self) -> Option<String> { std::fs::metadata(self.once()).ok().map(|m| format!("{} {} {} {}", m.ino(), m.mtime(), m.mtime_nsec(), m.size())) }
     fn read(&self, what: &str) -> Option<String> { std::fs::read_to_string(self.kept.join(what)).ok() }
     /// The agent has it from the start of its program, and after each compaction again.
     /// What was written to `FILE.now` before is not for this start. Also: whether it had another brief before that.
     fn start(&self) -> std::io::Result<(String, bool)> {
-        private_dir(&self.kept)?; let t = beginning(&self.file).ok_or_else(|| std::io::Error::other("the brief cannot be read as text"))?; let before = self.read("told").is_some_and(|b| !b.is_empty() && b != t);
-        self.keep("start", &t)?; self.keep("told", &t)?; self.keep("now", &self.stamp().unwrap_or_default())?; Ok((t, before))
+        private_dir(&self.kept)?; let t = beginning(&self.file).ok_or_else(|| std::io::Error::other("the brief cannot be read as text"))?; let before = t.is_empty() && ["had", "told"].iter().any(|w| self.read(w).is_some_and(|b| !b.is_empty()));
+        if before || !t.is_empty() { self.keep("had", "yes")?; } // stays: this start may still fail, and the next one has to say it too
+        self.keep("start", &t)?; self.keep("told", &t)?; self.keep("now", &stamp(&self.once()).unwrap_or_default())?; Ok((t, before))
     }
     fn changed(&self) -> Option<String> { let t = beginning(&self.file)?; (self.read("told")? != t).then_some(t) }
-    fn now(&self) -> Option<(String, String)> { let s = self.stamp()?; if self.read("now")? == s { return None; } beginning(&self.once()).filter(|t| !t.is_empty()).map(|t| (t, s)) }
-    /// Remembered before it is taken away, or it would wake the agent again and again if it cannot be. What has been written since then stays.
-    fn done(&self, s: &str) { let _ = self.keep("now", s); if self.stamp().as_deref() == Some(s) { let _ = std::fs::remove_file(self.once()); } }
+    fn now(&self) -> Option<(String, String)> { let s = stamp(&self.once())?; if self.read("now")? == s { return None; } beginning(&self.once()).filter(|t| !t.is_empty()).map(|t| (t, s)) }
+    /// Remembered before it is taken away, or it would wake the agent again and again if it cannot be. It is first moved aside and
+    /// looked at there, so that what has been written since then is not lost.
+    fn done(&self, s: &str) {
+        let _ = self.keep("now", s); let once = self.once(); let mut aside = once.clone().into_os_string(); aside.push(em_protocol::new_id(".")); let aside = PathBuf::from(aside);
+        if stamp(&once).as_deref() != Some(s) || std::fs::rename(&once, &aside).is_err() { return; }
+        // Not over a still newer one: then that one holds.
+        if stamp(&aside).as_deref() != Some(s) { let _ = std::fs::hard_link(&aside, &once); } else { let _ = self.keep("now", ""); }
+        let _ = std::fs::remove_file(aside);
+    }
     fn waits(&self, point: &str) -> Vec<Item> {
         // `inbox` hands over the words of others, and says so.
         if point == "inbox" { return vec![]; }
@@ -49,12 +55,14 @@ impl Brief {
         if let Some(s) = r["now"].as_str() { self.done(s); }
     }
 }
+/// Which writing of a file this is.
+fn stamp(p: &Path) -> Option<String> { std::fs::metadata(p).ok().map(|m| format!("{} {} {} {}", m.ino(), m.mtime(), m.mtime_nsec(), m.size())) }
 /// The beginning of a file, as text. Empty if there is none. None if it cannot be read: that is not the same as withdrawn.
 fn beginning(p: &Path) -> Option<String> {
     let f = match std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(p) { Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(String::new()), f => f.ok()? };
     if !f.metadata().ok()?.is_file() { return None; } // a pipe could hold us up
-    let mut b = vec![]; f.take(16 * LONGEST as u64).read_to_end(&mut b).ok()?;
-    match std::str::from_utf8(&b) { Ok(s) => Some(cut(s)), Err(e) if e.error_len().is_none() && b.len() == 16 * LONGEST => Some(cut(std::str::from_utf8(&b[..e.valid_up_to()]).ok()?)), Err(_) => None }
+    let mut b = vec![]; f.take(16 * LONGEST as u64 + 1).read_to_end(&mut b).ok()?;
+    match std::str::from_utf8(&b) { Ok(s) => Some(cut(s)), Err(e) if e.error_len().is_none() && b.len() > 16 * LONGEST => Some(cut(std::str::from_utf8(&b[..e.valid_up_to()]).ok()?)), Err(_) => None }
 }
 /// Before anything is started: whether it can be used.
 pub fn check(file: &str) -> anyhow::Result<PathBuf> {
@@ -100,8 +108,8 @@ impl Client {
     w("b.now", "Go on"); assert_eq!(got("working"), ""); assert_eq!(got("turn_end"), ""); assert!(got("idle").contains("Go on")); assert_eq!(got("idle"), "");
     std::fs::remove_file(d.join("b")).unwrap(); assert!(got("idle").contains("withdrawn")); w("b", &"x".repeat(9000)); assert_eq!(b.start().unwrap().0.len(), LONGEST); w("b.now", "old"); b.start().unwrap(); assert_eq!(got("idle"), ""); assert!(d.join("b.now").exists());
     // The same words again are another writing. What was written after it was read stays.
-    w("b.now", "old"); let first = b.waits("idle"); assert_eq!(first.len(), 1); w("b.now", "newer"); b.shown(first[0].receipt.as_ref().unwrap()); assert!(got("idle").contains("newer")); assert!(!d.join("b.now").exists());
-    w("b", "other"); assert_eq!(got("inbox"), ""); w("b", ""); assert_eq!(b.start().unwrap(), (String::new(), true)); w("b", "x"); assert!(got("working").contains("x"));
+    std::thread::sleep(Duration::from_millis(20)); w("b.now", "old"); let first = b.waits("idle"); assert_eq!(first.len(), 1); w("b.now", "newer"); b.shown(first[0].receipt.as_ref().unwrap()); assert!(got("idle").contains("newer")); assert!(!d.join("b.now").exists());
+    w("b", "other"); assert_eq!(got("inbox"), ""); w("b", ""); for _ in 0..2 { assert_eq!(b.start().unwrap(), (String::new(), true)); } w("b", "x"); assert!(got("working").contains("x"));
     // Cannot be read: neither withdrawn nor waited for. And a letter cut in two at the end of what is read.
     for x in [&b"\xff\xfe"[..], b"\xc5"] { std::fs::write(d.join("b"), x).unwrap(); assert_eq!(got("working"), ""); } std::fs::write(d.join("b"), "a".to_string() + &"ş".repeat(16 * LONGEST)).unwrap(); assert!(got("working").contains("aşş"));
     std::fs::remove_file(d.join("b")).unwrap(); assert!(std::process::Command::new("mkfifo").arg(d.join("b")).status().unwrap().success()); assert_eq!(got("working"), ""); assert!(check(d.join("b").to_str().unwrap()).is_err());

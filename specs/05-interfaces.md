@@ -54,7 +54,7 @@ em run claude --name dev --brief ~/briefs/dev.txt
 | Its program shortens the conversation | A change since the start is told again. With Antigravity it can get lost |
 
 - **It is no part of the protocol.** The broker does not see it, and it is in no message and not in the store. The agent is told that a `<brief>` inside a message of another agent is not the person's.
-- While Codex asks you for a permission, nothing is put in. Antigravity [does not say](adapters/agy.md) that it asks.
+- While an agent is known to ask you for a permission, nothing is put in. If it begins to ask in the same moment, that can be too late, as with any message. Antigravity [does not say](adapters/agy.md) that it asks.
 - It gives no permission. What an agent may do is set in its own program.
 - Only the first 3000 characters are used, because they are part of every turn. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a `FILE.now` not at all.
 - What was told is kept in `~/.em/run/NAME.brief`, and the first text also in `~/.em/run/NAME.txt`. While the agent runs, the first text can be seen in the list of processes, because it is handed to the agent's program on its command line; Antigravity gets it in a file in `~/.em/run`. So put no secret into it.
