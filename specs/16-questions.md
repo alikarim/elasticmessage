@@ -152,7 +152,7 @@ In small trials, yes. Claude Code and Codex answered a question after being kill
 
 ### Does it give better results than working without it?
 
-**Sometimes, and it costs more.** We ran [100 trials](../probes/COMPARISON.md) in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.
+**Sometimes, and it costs more.** We ran [100 trials](../probes/COMPARISON.md) with `em/0.2`, 25 for each way and 80 of them with an interruption, in which Claude Code asked and Codex worked: with Elastic Message, with a shared folder, with a shared folder and a more careful instruction, and with a direct call.
 
 | | Elastic Message | Folder | Careful folder | Direct call |
 |---|---|---|---|---|

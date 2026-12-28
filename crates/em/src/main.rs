@@ -8,13 +8,13 @@ use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, private_di
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --brief FILE  what you have written for this agent: it is told at the start, and again if you change it. What you write
-                  to FILE.now it is told once, also if it rests
+                  to FILE.now it is told once, when it rests, and that file is deleted. Keep them where no agent can write
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests
@@ -63,11 +63,16 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     if !tasks.is_empty() && !adapter.takes_tasks() { anyhow::bail!("an {} takes no tasks: em cannot see when its conversation changes, so interrupted work could be done twice", adapter.title()); }
     if resume && !adapter.takes_tasks() { anyhow::bail!("em does not know the conversations of an {}; start it without --resume", adapter.title()); }
     if brief.is_some() && !adapter.takes_tasks() { anyhow::bail!("an {} cannot be given a brief: em does not start its conversation", adapter.title()); }
-    let brief = match &brief { Some(f) => em_client::brief::begin(f)?, None => { em_client::brief::none(); String::new() } };
+    let brief = brief.map(|f| em_client::brief::check(&f)).transpose()?;
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
     let o = c.open(&name, host, reference.as_deref(), &tasks)?;
+    // Not before: a start that is refused changes nothing.
+    let brief = match brief { Some(f) => {
+        if project().is_ok_and(|p| std::fs::canonicalize(&f).unwrap_or(f.clone()).starts_with(p)) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
+        em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
+    } None => { em_client::brief::none(); String::new() } };
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
     let n = adapter.notice(&name, &tasks) + &brief;

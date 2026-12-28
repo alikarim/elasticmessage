@@ -35,16 +35,16 @@
 | D9 | How does the broker know who is calling? | From the operating system, not from a token |
 | D3 | License | Apache-2.0, for the protocol and everything of ours here: anyone may implement it, and it includes a patent grant |
 | D11 | May an interrupted question be given to another conversation? | Only after the person's `em retry` |
+| D4 | Command name | `em` |
+| D12 | Should a `task` have a time limit? | Only if the sender sets one: [three limits](03-delivery-and-obligations.md#limits-that-the-sender-sets), each optional. None stops running work |
 
 ## To decide
 
 | # | Decision | Proposal |
 |---|---|---|
-| D4 | Command name | `em`; check that it is free |
 | D7 | How are agents on other machines authenticated? | Not designed. Needed before any network use |
 | D8 | May an agent pay for a remote service (x402)? | Not now. See [translation](protocols/translation.md#payments-x402) |
 | D10 | How long are messages kept? | Nothing is deleted yet. See [below](#d10-how-long-messages-are-kept) |
-| D12 | Should a `task` have a time limit? | Only if the sender sets one: [three limits](03-delivery-and-obligations.md#limits-that-the-sender-sets), each optional. None stops running work |
 
 ## D10: how long messages are kept
 

@@ -1,11 +1,11 @@
 $ em help
-em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. Nothing outside EM_HOME (~/.em) is changed.
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --brief FILE  what you have written for this agent: it is told at the start, and again if you change it. What you write
-                  to FILE.now it is told once, also if it rests
+                  to FILE.now it is told once, when it rests, and that file is deleted. Keep them where no agent can write
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests
