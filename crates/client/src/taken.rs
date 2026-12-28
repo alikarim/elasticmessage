@@ -17,8 +17,15 @@ impl Taken {
     pub fn receipt(&self) -> Value { self.items.iter().filter_map(|i| i.receipt.clone()).collect() }
 }
 impl Client {
-    /// Takes what waits, to be shown at once. A message whose time is over is given back unshown and left out.
+    /// Takes what waits, to be shown at once: messages, and what the person has to say.
     pub fn take(&self, point: &str, limit: Duration) -> anyhow::Result<Option<Taken>> {
+        let taken = self.take_messages(point, limit)?; let own = self.brief_waits(point); if own.is_empty() { return Ok(taken); }
+        // Without a message the broker believes that the agent rests now.
+        if taken.is_none() && (point == "idle" || point == "turn_end") { let _ = self.call_in("session.state", json!({"state": "working"}), limit); }
+        let mut t = taken.unwrap_or(Taken { at: em_clock::elapsed(), items: vec![] }); t.items.splice(0..0, own); Ok(Some(t))
+    }
+    /// A message whose time is over is given back unshown and left out.
+    fn take_messages(&self, point: &str, limit: Duration) -> anyhow::Result<Option<Taken>> {
         loop {
             // Counted from before the question, so the broker's own time is never shorter.
             let at = em_clock::elapsed(); let r = self.call_in("delivery.take", json!({"point": point}), limit)?;
@@ -32,11 +39,13 @@ impl Client {
     }
     /// These were shown whole.
     pub fn confirm(&self, receipt: &Value, limit: Duration) -> anyhow::Result<()> {
+        let receipt = &self.brief_shown(receipt);
         if receipt.as_array().is_some_and(|r| r.is_empty()) { return Ok(()); }
         self.call_in("delivery.confirm", json!({"receipt": receipt}), limit).map(drop)
     }
     /// These were not shown at all. If this gets lost, the claim runs out.
     pub(crate) fn release(&self, receipt: &Value, limit: Duration) {
+        let receipt: Value = receipt.as_array().into_iter().flatten().filter(|r| !r.is_object()).cloned().collect();
         if receipt.as_array().is_some_and(|r| !r.is_empty()) { let _ = self.call_in("delivery.release", json!({"receipt": receipt}), limit); }
     }
 }

@@ -53,6 +53,7 @@ fn hook(c: &Client, event: &str) -> i32 {
             if i["idle"] == true { let _ = quick("session.state", json!({"state": "idle"})); }
         }
         "compact" => {
+            c.brief_again();
             if let Ok(Some(mut h)) = c.held(limit) { h.read = 0; h.reminded = false; let _ = h.save(); }
         }
         "working" => { let _ = quick("session.state", json!({"state": "working"})); }
@@ -73,7 +74,7 @@ fn hook(c: &Client, event: &str) -> i32 {
             let _ = c.confirm(&i["receipt"], limit);
         }
         "wait" => match c.wait(true) {
-            Some(point) => println!("{point}"),
+            Some(point) => println!("{}", if point == "brief" { "idle" } else { &point }),
             None => return 1,
         },
         _ => {}

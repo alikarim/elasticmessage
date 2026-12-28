@@ -463,6 +463,37 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
     let r = play(&w, "wake"); assert!(["first", "again"].iter().all(|k| r[k].as_str().is_some_and(|t| t.contains("WAKING-WORDS") && !t.contains("KEPT-WORDS"))) && r["different"] == true, "{r}");
 }
 
+// ---- What the person has written for one agent
+#[test] fn a_brief_is_told_at_the_start_and_when_it_changes_and_never_goes_through_the_broker() {
+    let mut w = World::new(); let f = w.file("brief"); std::fs::write(&f, "Goal: FIRST-GOAL").unwrap(); let brief = ["--brief", f.to_str().unwrap()]; w.start("a", &[]); w.start("b", &brief);
+    let told = std::fs::read_to_string(w.file("h/run/b.txt")).unwrap(); assert!(told.contains("FIRST-GOAL") && w.run("b", "ps -ww -o args= -p $$").contains("FIRST-GOAL"), "{told}");
+    assert_eq!(w.hook("b", "tool"), "", "it knows that already"); std::fs::write(&f, "Goal: SECOND-GOAL").unwrap();
+    let h = w.hook("b", "tool"); assert!(h.contains("SECOND-GOAL") && h.contains("additionalContext"), "{h}"); assert_eq!(w.hook("b", "tool"), ""); assert_eq!(w.hook("b", "stop"), "");
+    // Compaction keeps what it was told at the start, which is the old one.
+    let start = |s: &str| w.hook_on("b", "claude", "start", json!({"session_id": "c", "source": s})); start("compact"); assert!(w.hook("b", "tool").contains("SECOND-GOAL"));
+    // The person writes something themselves: with it, and not later.
+    std::fs::write(&f, "Goal: THIRD-GOAL").unwrap(); let h = w.hook("b", "prompt"); assert!(h.contains("THIRD-GOAL") && h.contains("UserPromptSubmit"), "{h}"); assert_eq!(w.agent("b"), "working");
+    // Changed at the last moment: it does not rest on the old one, and the broker knows that it goes on.
+    std::fs::write(&f, "Goal: FOURTH-GOAL").unwrap(); assert!(w.hook("b", "stop").contains("FOURTH-GOAL")); assert_eq!(w.agent("b"), "working"); assert_eq!(w.hook("b", "stop"), ""); assert_eq!(w.agent("b"), "idle");
+    // Beside a message, and another agent has nothing of it.
+    std::fs::write(&f, "Goal: FIFTH-GOAL").unwrap(); w.tool("a", "tell", json!({"to": "b", "text": "peer-words"})); let h = w.hook("b", "tool"); assert!(h.contains("FIFTH-GOAL") && h.contains("peer-words"), "{h}"); assert_eq!(w.hook("b", "tool"), "");
+    assert_eq!(w.hook("a", "tool"), ""); for x in ["em.db", "em.db-wal", "broker.log"] { let b = std::fs::read(w.file("h").join(x)).unwrap_or_default(); assert!(!b.windows(5).any(|x| x == b"-GOAL"), "{x}"); }
+}
+#[test] fn what_is_for_now_wakes_an_agent_that_rests_and_only_that() {
+    let mut w = World::new(); let f = w.file("brief"); let now = w.file("brief.now"); w.start("b", &["--brief", f.to_str().unwrap()]);
+    let wait = |w: &World, n: &str| { let out = w.file(n); std::fs::write(w.file("b.do"), format!("(echo '{{}}' | {EM} --home {} hook claude wait 2> {1}.t; echo $? >> {1}.t; mv {1}.t {1}) &\n", w.home(), out.display())).unwrap(); std::thread::sleep(Duration::from_millis(300)); out };
+    // It works, or the person has stopped it: Claude Code reports nothing then, so it looks as if it worked.
+    w.hook("b", "prompt"); let out = wait(&w, "one"); std::fs::write(&now, "Go on, or say what is missing.").unwrap(); std::thread::sleep(Duration::from_millis(2500)); assert!(!out.exists() && now.exists());
+    assert_eq!(w.hook("b", "tool"), ""); assert_eq!(w.hook("b", "stop"), ""); assert!(until(5, || out.exists()), "it rests now");
+    let t = std::fs::read_to_string(&out).unwrap(); assert!(t.contains("say what is missing") && t.ends_with("2\n"), "{t}"); assert!(!now.exists(), "once"); assert_eq!(w.agent("b"), "working");
+    w.hook("b", "stop"); let out = wait(&w, "two"); std::thread::sleep(Duration::from_millis(2500)); assert!(!out.exists(), "nothing is there any more");
+}
+#[test] fn codex_gets_its_brief_too() {
+    let mut w = World::new(); let f = w.file("brief"); let now = w.file("brief.now"); w.is("b", "last", "completed"); w.launch("codex", "b", &["--brief", f.to_str().unwrap()]); assert!(until(10, || w.agent("b") == "idle"));
+    std::fs::write(&f, "NEW-GOAL").unwrap(); std::thread::sleep(Duration::from_millis(1500)); assert!(!w.given("b", "NEW-GOAL"), "a change wakes nobody"); w.turn("b", "inProgress"); assert!(until(5, || w.given("b", "NEW-GOAL")));
+    w.turn("b", "interrupted"); assert!(until(5, || w.agent("b") == "blocked")); std::fs::write(&now, "GO-ON").unwrap(); std::thread::sleep(Duration::from_millis(2000)); assert!(!w.given("b", "GO-ON"), "the person had stopped it");
+    w.turn("b", "inProgress"); w.turn("b", "completed"); assert!(until(5, || w.given("b", "GO-ON"))); assert!(until(2, || !now.exists())); assert!(until(3, || w.agent("b") == "working"));
+}
 // ---- What other programs rely on
 /// Commands, their output, and what the hosts are started with. If this fails, a program that starts `em` may break: change the file only on purpose, with EM_RECORD=1.
 #[test] fn what_other_programs_rely_on_stays() {

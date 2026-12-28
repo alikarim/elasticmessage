@@ -13,6 +13,8 @@ const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [-
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
+    --brief FILE  what you have written for this agent: it is told at the start, and again if you change it. What you write
+                  to FILE.now it is told once, also if it rests
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests
@@ -49,24 +51,26 @@ fn main() {
 }
 fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let (mine, theirs) = match a.iter().position(|x| x == "--") { Some(i) => (&a[..i], &a[i + 1..]), None => (a, &a[a.len()..]) };
-    let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut resume, mut or_new) = (None, vec![], false, false);
+    let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut brief, mut resume, mut or_new) = (None, vec![], None, false, false);
     let Some(adapter) = adapter(host) else {
         let choices = ADAPTERS.map(|a| format!("em run {}", a.name()));
         anyhow::bail!("which agent? {}, or {}", choices[..choices.len() - 1].join(", "), choices[choices.len() - 1]);
     };
     let mut i = 1; while i < mine.len() { match (mine[i].as_str(), mine.get(i + 1)) {
-        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
+        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--brief", Some(f)) => { brief = Some(f.clone()); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
         (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --") } i += 1; }
     let name: String = name.ok_or_else(|| anyhow::anyhow!("give it a name: --name {host}-1"))?;
     if !tasks.is_empty() && !adapter.takes_tasks() { anyhow::bail!("an {} takes no tasks: em cannot see when its conversation changes, so interrupted work could be done twice", adapter.title()); }
     if resume && !adapter.takes_tasks() { anyhow::bail!("em does not know the conversations of an {}; start it without --resume", adapter.title()); }
+    if brief.is_some() && !adapter.takes_tasks() { anyhow::bail!("an {} cannot be given a brief: em does not start its conversation", adapter.title()); }
+    let brief = match &brief { Some(f) => em_client::brief::begin(f)?, None => { em_client::brief::none(); String::new() } };
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
     let o = c.open(&name, host, reference.as_deref(), &tasks)?;
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
-    let n = adapter.notice(&name, &tasks);
+    let n = adapter.notice(&name, &tasks) + &brief;
     connected(c, &name, adapter.title(), &tasks, &n); let back = back(&c.home, host)?;
     // What waits for the person is not the agent's to answer.
     let undecided = o["undecided"].as_u64().unwrap_or(0); let owed = o["owed"].as_u64().unwrap_or(0).saturating_sub(undecided);

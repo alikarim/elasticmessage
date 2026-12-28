@@ -113,7 +113,9 @@ fn hook(c: &Client, event: &str) -> i32 {
         let _lock = dir.as_ref().and_then(|d| private_file(&d.join("wait.lock"), true).ok()).inspect(|f| {
             unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_SH); }
         });
-        if c.wait(true).is_some() {
+        let woken = c.wait(true);
+        if woken.as_deref() == Some("brief") { if let Some(t) = c.brief_now(Duration::from_secs(1)) { println!("{t}"); } }
+        else if woken.is_some() {
             println!("Elastic Message: messages from other agents are waiting. Check any injected <peer_message> blocks or call the em tool `inbox`, handle them, and answer with the em tool `answer`.");
         }
         return 0;

@@ -87,7 +87,7 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
     let mut turn: Option<String> = None;
     // Codex can be followed only once the first turn is on disk, so this is repeated until it works.
     // A last turn that was there at once is from before this launch; one that we had to wait for is of this one.
-    let (mut following, mut tried, mut waited) = (false, Instant::now(), false);
+    let (mut following, mut tried, mut waited, mut looked) = (false, Instant::now(), false, Instant::now());
     c.call("session.ref", json!({"ref": thread}))?;
     let state = |s: &str| c.call("session.state", json!({"state": s})).map(drop);
     let (arm, armed) = mpsc::channel::<()>(); let (tell, told) = mpsc::channel::<Value>();
@@ -116,9 +116,15 @@ fn attend(c: &Client, sock: &Path) -> anyhow::Result<()> {
             match m["method"].as_str().unwrap_or("") {
                 "turn/started" => { turn = m["params"]["turn"]["id"].as_str().map(Into::into); let _ = state("working"); }
                 "turn/completed" => { turn = None; let _ = state(if m["params"]["turn"]["status"] == "interrupted" { "blocked" } else { "idle" }); } // the person stopped it: stay quiet until they go on
+                "item/completed" if m["params"]["item"]["type"] == "contextCompaction" => c.brief_again(),
                 "thread/status/changed" => if turn.is_some() { let waits = m["params"]["status"]["activeFlags"].as_array().is_some_and(|f| !f.is_empty()); let _ = state(if waits { "blocked" } else { "working" }); },
                 _ => {}
             }
+        }
+        // What the person has to say does not come from the broker.
+        if looked.elapsed() > Duration::from_secs(1) {
+            looked = Instant::now(); let point = if turn.is_some() { c.brief_changed().then_some("working") } else { c.brief_wakes(Duration::from_secs(1)).then_some("idle") };
+            if point.is_some() && let Err(e) = hand(c, &mut l, &thread, &mut turn, point) { eprintln!("em: {e}\r"); }
         }
         if let Ok(r) = told.try_recv() {
             if let Err(e) = hand(c, &mut l, &thread, &mut turn, r["pending"].as_str()) { eprintln!("em: {e}\r"); std::thread::sleep(Duration::from_millis(500)); }
