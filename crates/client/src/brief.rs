@@ -35,14 +35,18 @@ impl Brief {
         self.keep("file", self.file.as_os_str().as_bytes())?; self.keep("start", &t)?; self.keep("told", &t)?; for w in ["now", "changed"] { self.keep(&format!("{w}-taken"), "")?; } Ok((t, before))
     }
     fn changed(&self) -> Option<String> { let t = beginning(&self.file)?; let told = self.read("told").or_else(|| self.read("start")).unwrap_or_default(); (told != t).then_some(t) }
-    /// What was moved here from `FILE.now` and is not known to be shown.
-    fn moved(&self) -> Option<String> { self.read("now").filter(|t| !t.is_empty()) }
-    fn now(&self) -> Option<String> { self.moved().or_else(|| beginning(&self.once()).filter(|t| !t.is_empty())) }
-    /// Something stands there that cannot be read, so it must not be written over. A link is none of ours.
-    fn unreadable(&self, what: &str) -> bool { let p = self.kept.join(what); p.symlink_metadata().is_ok_and(|m| !m.is_symlink()) && self.read(what).is_none() }
+    /// What was moved here from `FILE.now` and is not known to be shown. None: nothing. An error: something is there that cannot be read.
+    fn moved(&self) -> std::io::Result<Option<String>> {
+        let mut t = String::new();
+        match plain(&self.kept.join("now"), libc::O_NOFOLLOW).and_then(|mut f| f.read_to_string(&mut t)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ELOOP) => Ok(None), // a link is none of ours
+            Err(e) => Err(e), Ok(_) => Ok(Some(t).filter(|t| !t.is_empty())),
+        }
+    }
+    fn now(&self) -> Option<String> { self.moved().ok()?.or_else(|| beginning(&self.once()).filter(|t| !t.is_empty())) }
     /// Moves `FILE.now` here, so that nobody reads it twice, and what is written after that is another one.
     fn take_now(&self) -> Option<String> {
-        if let Some(t) = self.moved() { return Some(t); } if self.unreadable("now") { return None; } beginning(&self.once()).filter(|t| !t.is_empty())?;
+        if let Some(t) = self.moved().ok()? { return Some(t); } beginning(&self.once()).filter(|t| !t.is_empty())?;
         let mut aside = self.once().into_os_string(); aside.push(em_protocol::new_id(".")); let aside = PathBuf::from(aside); std::fs::rename(self.once(), &aside).ok()?;
         let t = beginning(&aside).filter(|t| !t.is_empty() && self.keep("now", t).is_ok());
         // It could not be kept, or somebody has just begun to write it anew: back, but over no other. If that cannot be, it stays where it is.
@@ -66,7 +70,7 @@ impl Brief {
     fn shown(&self, r: &Value) {
         let Ok(_alone) = self.alone() else { return };
         if let Some(t) = r["brief"].as_str() && self.keep("told", t).is_ok() { let _ = self.keep("changed-taken", ""); }
-        if let Some(t) = r["now"].as_str() && self.moved().as_deref() == Some(t) && self.keep("now", "").is_ok() { let _ = self.keep("now-taken", ""); }
+        if let Some(t) = r["now"].as_str() && self.moved().is_ok_and(|m| m.as_deref() == Some(t)) && self.keep("now", "").is_ok() { let _ = self.keep("now-taken", ""); }
     }
 }
 /// Opens an ordinary file. A pipe could hold us up.

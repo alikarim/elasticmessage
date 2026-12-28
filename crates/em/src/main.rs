@@ -74,7 +74,7 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     // Not before: a start that is refused changes nothing.
     let brief = match brief { Some(f) => {
         // Also a link to it, or from it: who can replace the link can change what it says.
-        let inside = |x: &std::path::Path| project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p), 16));
+        let inside = |x: &std::path::Path| project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p)));
         let mut now = f.clone().into_os_string(); now.push(".now");
         if inside(&f) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
         em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
@@ -101,9 +101,19 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     std::process::exit(r?);
 }
 /// Does the way to `x` lead through the folder, at any step and through any link? Who can write there can lead it elsewhere, also
-/// if nothing is at its end yet.
-fn leads_through(x: &std::path::Path, folder: &std::path::Path, links: u32) -> bool {
-    x.ancestors().any(|a| std::fs::canonicalize(a).is_ok_and(|a| a.starts_with(folder)) || links > 0 && std::fs::read_link(a).is_ok_and(|to| leads_through(&a.parent().unwrap_or(a).join(to), folder, links - 1)))
+/// if nothing is at its end yet. With more links than any system follows the answer is yes.
+fn leads_through(x: &std::path::Path, folder: &std::path::Path) -> bool {
+    use std::path::{Component, PathBuf}; let parts = |x: &std::path::Path| x.components().rev().map(|c| c.as_os_str().to_owned()).collect::<Vec<_>>();
+    let (mut to_go, mut at, mut links) = (parts(x), PathBuf::from("/"), 0);
+    while let Some(c) = to_go.pop() {
+        match std::path::Path::new(&c).components().next() {
+            Some(Component::RootDir) => at = "/".into(), Some(Component::ParentDir) => { at.pop(); }
+            Some(Component::Normal(n)) => { let next = at.join(n); if let Ok(to) = std::fs::read_link(&next) { links += 1; if links > 64 { return true; } to_go.extend(parts(&to)); } else { at = std::fs::canonicalize(&next).unwrap_or(next); } }
+            _ => {}
+        }
+        if at.starts_with(folder) { return true; }
+    }
+    false
 }
 /// What the person sees first: who may do what, and where to read all that the agent is told.
 fn connected(c: &Client, name: &str, title: &str, tasks: &[String], notice: &str) {
@@ -140,4 +150,12 @@ fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let (you, rest): (Vec<_>, Vec<_>) = reqs.as_array().into_iter().flatten().partition(|r| matches!(r["state"].as_str(), Some("escalated" | "uncertain")));
     for (title, l) in [("Needs you: em retry ID, or em close ID", you), ("Requests", rest)] { if !l.is_empty() { println!("\n{title}"); for r in l { println!("  {}{} {:<9} {} → {}: {}", s(r, "id"), { let (n, k) = (r["attempt"].as_i64().unwrap_or(1), r["findings_total"].as_i64().unwrap_or(0)); if k > 0 { format!(" {n} {k}") } else if n > 1 { format!(" {n}") } else { String::new() } }, s(r, "state"), s(r, "from"), s(r, "to"), r["parts"][0]["text"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(80).collect::<String>()); for f in r["findings"].as_array().into_iter().flatten() { let note = f["note"].as_str().unwrap_or(""); println!("      {}{} {} {}", s(r, "to"), f["attempt"].as_i64().filter(|n| *n > 1).map(|n| format!(" (attempt {n})")).unwrap_or_default(), if f["found"] == "not_done" { "looked and says that it was not done:" } else { "looked and cannot tell:" }, note.chars().map(|c| if c.is_control() { ' ' } else { c }).take(400).collect::<String>()); } } } }
     Ok(())
+}
+#[cfg(test)]
+#[test] fn the_way_through_a_folder_is_seen_at_every_step() {
+    use std::os::unix::fs::symlink; let d = std::env::temp_dir().join(format!("em-way-{}", std::process::id())); let (p, s) = (d.join("p"), d.join("s")); for x in [&p, &s] { std::fs::create_dir_all(x).unwrap(); } let real = std::fs::canonicalize(&p).unwrap();
+    symlink(p.join("not-yet"), s.join("l0")).unwrap(); for n in 1..40 { symlink(s.join(format!("l{}", n - 1)), s.join(format!("l{n}"))).unwrap(); } symlink(".", s.join("a")).unwrap(); symlink("../s", p.join("out")).unwrap(); symlink("round", s.join("round")).unwrap(); symlink("../p/../s/x", s.join("back")).unwrap();
+    let many = s.join("a/".repeat(32)); let t = std::time::Instant::now();
+    for (x, through) in [(p.join("x"), true), (p.join("no/such"), true), (s.join("l0"), true), (s.join("l39"), true), (p.join("out/x"), true), (s.join("round"), true), (s.join("back"), true), (many.join("x"), false), (s.join("x"), false), (d.join("px"), false)] { assert_eq!(leads_through(&x, &real), through, "{}", x.display()); }
+    assert!(t.elapsed().as_secs() < 5); std::fs::remove_dir_all(d).unwrap();
 }
