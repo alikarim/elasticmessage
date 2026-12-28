@@ -26,7 +26,7 @@ Sending does not wait. The result says that the answer will be brought, so that 
 
 | Command | Purpose |
 |---|---|
-| `em run claude\|codex\|agy\|pi\|mcp --name NAME [--tasks-from A,B] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
+| `em run claude\|codex\|agy\|pi\|mcp --name NAME [--tasks-from A,B] [--brief FILE] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
 | `em run mcp --name NAME [-- PROGRAM ARGUMENTS]` | [Any other program](adapters/mcp.md) that uses MCP servers. Without a program, an application connects, and the person is asked |
 | `em status [--all] [--json]` | Agents, open requests, and what needs a decision |
 | `em retry ID [ATTEMPT [SEEN]]`, `em close ID [ATTEMPT [SEEN]]` | Give a request back, or close it. `em status` shows the whole command, with the attempt and how many findings you were shown |

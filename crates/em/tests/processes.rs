@@ -491,6 +491,9 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
 #[test] fn codex_gets_its_brief_too() {
     let mut w = World::new(); let f = w.file("brief"); let now = w.file("brief.now"); w.is("b", "last", "completed"); w.launch("codex", "b", &["--brief", f.to_str().unwrap()]); assert!(until(10, || w.agent("b") == "idle"));
     std::fs::write(&f, "NEW-GOAL").unwrap(); std::thread::sleep(Duration::from_millis(1500)); assert!(!w.given("b", "NEW-GOAL"), "a change wakes nobody"); w.turn("b", "inProgress"); assert!(until(5, || w.given("b", "NEW-GOAL")));
+    // Codex keeps what it was told at the start when it makes the conversation shorter, so a later change is told again.
+    let times = |w: &World| std::fs::read_to_string(w.file("b.asked")).unwrap().matches("NEW-GOAL").count(); std::thread::sleep(Duration::from_millis(1500)); assert_eq!(times(&w), 1);
+    writeln!(std::fs::OpenOptions::new().append(true).open(w.file("b.says")).unwrap(), "{}", json!({"method": "item/completed", "params": {"threadId": "t", "turnId": "p", "item": {"type": "contextCompaction", "id": "i"}}})).unwrap(); assert!(until(5, || times(&w) == 2));
     w.turn("b", "interrupted"); assert!(until(5, || w.agent("b") == "blocked")); std::fs::write(&now, "GO-ON").unwrap(); std::thread::sleep(Duration::from_millis(2000)); assert!(!w.given("b", "GO-ON"), "the person had stopped it");
     w.turn("b", "inProgress"); w.turn("b", "completed"); assert!(until(5, || w.given("b", "GO-ON"))); assert!(until(2, || !now.exists())); assert!(until(3, || w.agent("b") == "working"));
 }
