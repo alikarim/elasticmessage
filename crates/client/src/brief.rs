@@ -37,11 +37,8 @@ impl Brief {
     fn changed(&self) -> Option<String> { let t = beginning(&self.file)?; let told = self.read("told").or_else(|| self.read("start")).unwrap_or_default(); (told != t).then_some(t) }
     /// What was moved here from `FILE.now` and is not known to be shown. None: nothing. An error: something is there that cannot be read.
     fn moved(&self) -> std::io::Result<Option<String>> {
-        let mut t = String::new();
-        match plain(&self.kept.join("now"), libc::O_NOFOLLOW).and_then(|mut f| f.read_to_string(&mut t)) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ELOOP) => Ok(None), // a link is none of ours
-            Err(e) => Err(e), Ok(_) => Ok(Some(t).filter(|t| !t.is_empty())),
-        }
+        let mut f = match plain(&self.kept.join("now"), libc::O_NOFOLLOW) { Err(e) if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ELOOP) => return Ok(None), f => f? }; // a link is none of ours
+        let mut t = String::new(); f.read_to_string(&mut t)?; Ok(Some(t).filter(|t| !t.is_empty()))
     }
     fn now(&self) -> Option<String> { self.moved().ok()?.or_else(|| beginning(&self.once()).filter(|t| !t.is_empty())) }
     /// Moves `FILE.now` here, so that nobody reads it twice, and what is written after that is another one.
