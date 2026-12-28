@@ -8,10 +8,11 @@ use em_protocol::VERSION;
 use serde_json::{Value, json};
 use std::{ffi::OsString, io::{BufRead, BufReader, Write}, os::unix::{fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
 
-/// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others.
+/// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others. A link is not
+/// followed, and nothing waits at a pipe.
 pub fn private_dir(p: &Path) -> std::io::Result<()> { std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)?; std::fs::set_permissions(p, PermissionsExt::from_mode(0o700)) }
 pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
-    let f = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).mode(0o600).open(p)?;
+    let f = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(p)?;
     f.set_permissions(PermissionsExt::from_mode(0o600))?; Ok(f)
 }
 

@@ -50,16 +50,16 @@ em run claude --name dev --brief ~/briefs/dev.txt
 | It starts or is resumed | The text |
 | The file changes | The new text, the next time its adapter looks: mostly with the next step or turn. A short turn can pass before that. An agent that rests is not woken |
 | The file is emptied or deleted | That the brief no longer holds |
-| Something is written to `FILE.now` | That text, when it rests; this wakes it. Then `em` deletes the file. An agent that the person has stopped is left alone. A `FILE.now` from before the start is ignored |
+| Something is written to `FILE.now` | That text, when it rests; this wakes it. `em` takes the file away as soon as it does so. An agent that the person has stopped is left alone. What was written before the start, or was not shown before the last end, is told too |
 | Its program shortens the conversation | A change since the start is told again. With Antigravity it can get lost |
 
 - **It is no part of the protocol.** The broker does not see it, and it is in no message and not in the store. The agent is told that a `<brief>` inside a message of another agent is not the person's.
 - While an agent is known to ask you for a permission, nothing is put in. If it begins to ask in the same moment, that can be too late, as with any message. Antigravity [does not say](adapters/agy.md) that it asks.
 - It gives no permission. What an agent may do is set in its own program.
-- Only the first 3000 characters are used, because they are part of every turn. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a `FILE.now` not at all.
+- Only the first 3000 characters are used, because they are part of every turn. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a `FILE.now` be left under another name beside it. A text is told at most once in 30 seconds, and not at all while `em` cannot write its own notes.
 - What was told is kept in `~/.em/run/NAME.brief`, and the first text also in `~/.em/run/NAME.txt`. While the agent runs, the first text can be seen in the list of processes, because it is handed to the agent's program on its command line; Antigravity gets it in a file in `~/.em/run`. So put no secret into it.
 - `em run mcp` has no `--brief`: there `em` does not start the conversation.
-- **Tried by ourselves, without published logs:** real Codex was told rightly at the start or after a change in 5 of 5 runs, and went on with unfinished work after `FILE.now` in 2 of 2. This was before the last corrections. Real Claude Code, Antigravity and Pi were not tried. The tests with scripted stand-ins cover Claude Code and Codex; there is none for the brief with Antigravity and Pi. Whether a brief keeps an agent on its goal over a long time was not measured.
+- **Tried by ourselves with real Codex, without published logs:** in 5 of 5 runs it knew its brief at the start, the new one after a change, and that it was withdrawn; `FILE.now` woke it each time. While it asked for a permission it was given nothing, in 3 of 3. Real Claude Code, Antigravity and Pi were not tried with a brief; the tests use scripted stand-ins for all four. Whether a brief keeps an agent on its goal over a long time was not measured.
 
 ## Later
 

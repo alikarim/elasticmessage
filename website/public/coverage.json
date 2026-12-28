@@ -1316,7 +1316,7 @@
    "specification": [
     "12-broker.md:279"
    ],
-   "code": "crates/adapter-codex/src/lib.rs:84",
+   "code": "crates/adapter-codex/src/lib.rs:89",
    "note": "Tested with stand-ins for Claude Code and Codex that behave as their documentation and protocol schema say. Whether the real programs do is seen with them, not here"
   },
   "EM-DLV-030": {
@@ -2862,7 +2862,7 @@
    "specification": [
     "04-security.md:31"
    ],
-   "code": "crates/adapter-claude/src/lib.rs:22",
+   "code": "crates/adapter-claude/src/lib.rs:28",
    "note": "What the agents write themselves is not covered: the settings are compared before and after each experiment with the real programs"
   },
   "EM-IDN-019": {
@@ -2880,7 +2880,7 @@
    "specification": [
     "04-security.md:34"
    ],
-   "code": "crates/adapter-codex/src/lib.rs:26"
+   "code": "crates/adapter-codex/src/lib.rs:27"
   },
   "EM-IDN-020": {
    "rule": "A message does not vouch for itself, and a refusal stands",
@@ -2939,7 +2939,7 @@
    "specification": [
     "03-delivery-and-obligations.md:11"
    ],
-   "code": "crates/em/src/main.rs:101"
+   "code": "crates/em/src/main.rs:104"
   },
   "EM-IDN-024": {
    "rule": "The notice says that the person's own words come first",
@@ -2956,7 +2956,7 @@
    "specification": [
     "03-delivery-and-obligations.md:12"
    ],
-   "code": "crates/client/src/lib.rs:85"
+   "code": "crates/client/src/lib.rs:86"
   },
   "EM-IDN-025": {
    "rule": "A task that waits is given only to a session that was started with permission for its requester; otherwise it goes to the person, who cannot retry it for such a session",
@@ -3698,7 +3698,7 @@
    "specification": [
     "12-broker.md:139"
    ],
-   "code": "crates/client/src/taken.rs:71",
+   "code": "crates/client/src/taken.rs:73",
    "note": "Shown inside the adapter's own check only: a program that does not use it is not covered"
   },
   "EM-LIM-012": {

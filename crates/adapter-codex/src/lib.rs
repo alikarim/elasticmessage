@@ -12,6 +12,7 @@ pub struct Codex;
 impl Adapter for Codex {
     fn name(&self) -> &'static str { "codex" }
     fn title(&self) -> &'static str { "Codex" }
+    fn accepts(&self, args: &[String]) -> anyhow::Result<()> { accepts(args) }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start> {
         let (s, command) = start(c, l)?; let (c, p) = (c.clone(), s.sock.clone());
         std::thread::spawn(move || if let Err(e) = attend(&c, &p) { let _ = private_file(&c.home.join("run/adapter.log"), false).and_then(|mut f| std::io::Write::write_all(&mut f, e.to_string().as_bytes())); });
@@ -34,9 +35,13 @@ pub fn guard(command: &[String]) -> i32 {
 }
 
 /// Starts the app-server and returns the command for the terminal interface.
+/// What `em` sets itself cannot come from the person's own options.
+fn accepts(args: &[String]) -> anyhow::Result<()> {
+    if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
+    Ok(())
+}
 fn start(c: &Client, l: &Launch) -> anyhow::Result<(Server, Command)> {
     let (args, notice) = (l.args, l.notice);
-    if args.iter().any(|a| a.starts_with("--remote") || a.contains("developer_instructions") || a == "resume" || a == "fork") { bail!("`em` sets --remote, developer_instructions and the session itself; use `em run codex --resume` to continue"); }
     let q = |s: &str| serde_json::to_string(s).unwrap(); let (Some((tools, with)), Some((guard, by))) = (l.back.tools.split_first(), l.back.guard.split_first()) else { bail!("no command for the tools or the guard") }; let with = [with, &["--page".into(), PAGE.into()]].concat();
     let ours: Vec<String> = [format!("mcp_servers.em.command={}", q(tools)), format!("mcp_servers.em.args={}", json!(with)), "mcp_servers.em.default_tools_approval_mode=\"approve\"".into(), format!("developer_instructions={}", q(notice))].into_iter().flat_map(|x| ["-c".into(), x]).collect();
     let run = c.home.join("run"); private_dir(&run)?;

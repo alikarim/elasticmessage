@@ -502,10 +502,38 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
 #[test] fn a_brief_that_agents_of_the_project_could_change_is_pointed_out() {
     use std::os::unix::fs::symlink; let w = World::new(); let (proj, safe) = (w.file("proj"), w.file("safe")); std::fs::create_dir(&safe).unwrap(); for n in ["plain", "linked"] { std::fs::write(safe.join(n), "Goal").unwrap(); } std::fs::write(proj.join("goal"), "Goal").unwrap();
     symlink(&safe, proj.join("elsewhere")).unwrap(); symlink(proj.join("later"), safe.join("linked.now")).unwrap(); std::fs::write(proj.join("later"), "x").unwrap();
+    // An agent's program that ends at once, so nothing stays running.
+    let stub = w.file("stub"); std::fs::create_dir(&stub).unwrap(); std::fs::write(stub.join("claude"), "#!/bin/sh\nexit 0\n").unwrap(); std::fs::set_permissions(stub.join("claude"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     for (n, (f, noted)) in [(proj.join("goal"), true), (proj.join("elsewhere/plain"), true), (safe.join("linked"), true), (safe.join("plain"), false)].into_iter().enumerate() {
-        // The agent's program is not found, so nothing stays running.
-        let o = in_terminal(&["--home", &w.home(), "run", "claude", "--name", &format!("n{n}"), "--brief", f.to_str().unwrap()]).env("PATH", "/usr/bin:/bin").current_dir(&proj).stdin(Stdio::null()).output().unwrap();
+        let o = in_terminal(&["--home", &w.home(), "run", "claude", "--name", &format!("n{n}"), "--brief", f.to_str().unwrap()]).env("PATH", format!("{}:/usr/bin:/bin", stub.display())).current_dir(&proj).stdin(Stdio::null()).output().unwrap();
         let said = String::from_utf8_lossy(&o.stdout).into_owned(); assert!(said.contains("Connected"), "{said}"); assert_eq!(said.contains("the brief is inside the project"), noted, "{}: {said}", f.display());
+    }
+}
+#[test] fn a_start_that_cannot_succeed_leaves_no_trace() {
+    let mut w = World::new(); w.start("a", &[]); let f = w.file("brief"); std::fs::write(&f, "Goal").unwrap(); std::fs::write(w.file("brief.now"), "Go on").unwrap(); let path = format!("{}:/usr/bin:/bin", w.dir.join("bin").display());
+    for (host, options, path, why) in [("claude", &["--settings", "x"][..], path.as_str(), "sets --settings"), ("codex", &["--remote", "x"], &path, "sets --remote"), ("agy", &["--no-server", "--continue"], &path, "--no-server and the conversation"), ("pi", &["--session", "x"], &path, "sets the session"), ("claude", &[], "/usr/bin:/bin", "was not found")] {
+        let o = in_terminal(&[&["--home", &w.home(), "run", host, "--name", "x", "--brief", f.to_str().unwrap(), "--"], options].concat()).env("PATH", path).env("AGENT", w.file("x")).current_dir(w.file("proj")).stdin(Stdio::null()).output().unwrap();
+        let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(); assert!(said.contains(why), "{host}: {said}"); assert!(!w.file("x.em").exists());
+    }
+    assert!(!w.status()["agents"].as_array().unwrap().iter().any(|a| a["name"] == "x")); assert!(w.file("brief.now").exists()); assert!(!w.file("h/run/x.brief").exists());
+}
+#[test] fn pi_and_antigravity_get_their_briefs_too() {
+    let mut w = World::new(); let (f, g) = (w.file("brief-p"), w.file("brief-g")); std::fs::write(&f, "Goal: PI-FIRST").unwrap(); std::fs::write(&g, "Goal: AGY-FIRST").unwrap();
+    // Pi: its extension asks `take` at each point, and says `confirm` when the model has it.
+    w.launch("pi", "p", &["--brief", f.to_str().unwrap()]); w.hook_on("p", "pi", "start", json!({"sessionId": "pi-1", "reason": "startup", "idle": true})); assert!(std::fs::read_to_string(w.file("p.args")).unwrap().contains("PI-FIRST"));
+    let take = |w: &World, p: &str| serde_json::from_str::<Value>(&w.hook_on("p", "pi", "take", json!({"point": p}))).unwrap_or_default(); w.hook_on("p", "pi", "working", json!({}));
+    assert_eq!(take(&w, "working"), Value::Null); std::fs::write(&f, "Goal: PI-SECOND").unwrap(); let t = take(&w, "working"); assert!(t["text"].as_str().unwrap().contains("PI-SECOND")); assert_eq!(take(&w, "working"), Value::Null, "one hook at a time");
+    w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]})); w.hook_on("p", "pi", "compact", json!({})); let t = take(&w, "working"); assert!(t["text"].as_str().unwrap().contains("PI-SECOND"), "again after a compaction"); w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
+    w.hook_on("p", "pi", "idle", json!({})); std::fs::write(w.file("brief-p.now"), "PI-NOW").unwrap(); assert_eq!(w.hook_on("p", "pi", "wait", json!({})).trim(), "idle"); let t = take(&w, "idle"); assert!(t["text"].as_str().unwrap().contains("PI-NOW")); assert_eq!(w.agent("p"), "working"); w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
+    // The person is asked for something: nothing, and it stays blocked.
+    w.hook_on("p", "pi", "blocked", json!({})); std::fs::write(w.file("brief-p.now"), "PI-LATER").unwrap(); assert_eq!(take(&w, "idle"), Value::Null); assert_eq!(w.agent("p"), "blocked"); assert!(w.file("brief-p.now").exists());
+    // Antigravity: a hook before each request to the model, one at the end of the turn, and a waiter that brings the words itself. Twice in a row.
+    w.launch("agy", "g", &["--brief", g.to_str().unwrap()]); let l = w.launcher("g"); let rules = w.file(&format!("h/run/agy-{l}/.agents/plugins/em/rules/AGENTS.md")); assert!(std::fs::read_to_string(rules).unwrap().contains("AGY-FIRST"));
+    let hook = |w: &World, e: &str, more: Value| { let mut v = json!({"conversationId": "c1", "rootConversationId": "c1", "invocationNum": 0, "terminationReason": "NO_TOOL_CALL"}); v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); w.hook_on("g", "agy", &format!("{e}:{l}"), v) };
+    hook(&w, "start", json!({})); hook(&w, "stop", json!({})); std::fs::write(&g, "Goal: AGY-SECOND").unwrap(); let h = hook(&w, "pre-invocation", json!({})); assert!(h.contains("AGY-SECOND"), "{h}"); assert!(!hook(&w, "pre-invocation", json!({})).contains("AGY-SECOND"));
+    for n in ["AGY-NOW-1", "AGY-NOW-2"] {
+        let armed = hook(&w, "stop", json!({})); assert!(armed.contains("background waiter"), "{n}: {armed}"); hook(&w, "stop", json!({})); assert_eq!(w.agent("g"), "idle");
+        std::fs::write(w.file("brief-g.now"), n).unwrap(); let out = w.run("g", &format!("{EM} --home {} hook agy wait:{l}", w.home())); assert!(out.contains(n), "{out}"); assert_eq!(w.agent("g"), "working");
     }
 }
 #[test] fn codex_gets_its_brief_too() {

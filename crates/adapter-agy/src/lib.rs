@@ -18,6 +18,7 @@ pub struct Agy;
 impl Adapter for Agy {
     fn name(&self) -> &'static str { "agy" }
     fn title(&self) -> &'static str { "Antigravity" }
+    fn accepts(&self, args: &[String]) -> anyhow::Result<()> { accepts(args) }
     fn start(&self, c: &Client, l: &Launch) -> anyhow::Result<Start> { start(c, l) }
     fn hook(&self, c: &Client, event: &str) -> i32 { hook(c, event) }
 }
@@ -34,11 +35,15 @@ fn word(w: &str) -> String {
     }
 }
 
-fn start(c: &Client, l: &Launch) -> anyhow::Result<Start> {
-    let args = l.args;
+/// What `em` sets itself cannot come from the person's own options.
+fn accepts(args: &[String]) -> anyhow::Result<()> {
     if args.iter().any(|a| a.starts_with("--settings") || matches!(a.as_str(), "--resume" | "-r" | "--conversation" | "--continue" | "-c" | "--server" | "--remote-agent")) {
         anyhow::bail!("`em` sets --settings, --no-server and the conversation itself; use `em run agy --resume` to continue");
     }
+    Ok(())
+}
+fn start(c: &Client, l: &Launch) -> anyhow::Result<Start> {
+    let args = l.args;
     let ours = l.back.hook.iter().map(|w| word(w)).collect::<Vec<_>>().join(" ");
     let Some((tools, with)) = l.back.tools.split_first() else { anyhow::bail!("no command for the tools") };
     let with = [with, &["--page".into(), PAGE.into()]].concat();

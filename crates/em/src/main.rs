@@ -64,6 +64,9 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     if resume && !adapter.takes_tasks() { anyhow::bail!("em does not know the conversations of an {}; start it without --resume", adapter.title()); }
     if brief.is_some() && !adapter.takes_tasks() { anyhow::bail!("an {} cannot be given a brief: em does not start its conversation", adapter.title()); }
     let brief = brief.map(|f| em_client::brief::check(&f)).transpose()?;
+    // What can be known beforehand is, so that a start that must fail leaves no trace. Without a terminal the broker says why not.
+    adapter.accepts(theirs)?;
+    if adapter.takes_tasks() && std::fs::File::open("/dev/tty").is_ok() && !std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(host).is_file()) { anyhow::bail!("{} was not found: no program `{host}` in PATH", adapter.title()); }
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
