@@ -72,7 +72,8 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let brief = match brief { Some(f) => {
         // Also a link to it, or from it: who can replace the link can change what it says.
         let inside = |x: &std::path::Path| project().is_ok_and(|p| std::fs::canonicalize(x).is_ok_and(|x| x.starts_with(p)));
-        if f.ancestors().any(inside) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
+        let mut now = f.clone().into_os_string(); now.push(".now");
+        if f.ancestors().any(inside) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
         em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
     } None => { em_client::brief::none(); String::new() } };
     // While an agent runs, so does the broker.

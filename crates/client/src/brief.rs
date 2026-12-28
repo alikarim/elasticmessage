@@ -37,9 +37,9 @@ impl Brief {
     fn done(&self, s: &str) {
         let _ = self.keep("now", s); let once = self.once(); let mut aside = once.clone().into_os_string(); aside.push(em_protocol::new_id(".")); let aside = PathBuf::from(aside);
         if stamp(&once).as_deref() != Some(s) || std::fs::rename(&once, &aside).is_err() { return; }
-        // Not over a still newer one: then that one holds.
-        if stamp(&aside).as_deref() != Some(s) { let _ = std::fs::hard_link(&aside, &once); } else { let _ = self.keep("now", ""); }
-        let _ = std::fs::remove_file(aside);
+        if stamp(&aside).as_deref() == Some(s) { let _ = self.keep("now", ""); let _ = std::fs::remove_file(aside); return; }
+        // Not over a still newer one: then that one holds. Some disks know no second name for a file.
+        match std::fs::hard_link(&aside, &once) { Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => { let _ = std::fs::rename(aside, once); } _ => { let _ = std::fs::remove_file(aside); } }
     }
     fn waits(&self, point: &str) -> Vec<Item> {
         // `inbox` hands over the words of others, and says so.

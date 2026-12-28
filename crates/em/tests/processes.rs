@@ -499,6 +499,15 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
     let o = in_terminal(&["--home", &w.home(), "run", "claude", "--name", "a", "--brief", f.to_str().unwrap()]).env("PATH", path).env("AGENT", w.file("again")).current_dir(w.dir.join("proj")).stdin(Stdio::null()).output().unwrap();
     assert!(!w.file("again.em").exists(), "it started: {}", String::from_utf8_lossy(&o.stdout)); let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(); assert!(said.contains("already"), "{said}"); assert_eq!(beside(), 2);
 }
+#[test] fn a_brief_that_agents_of_the_project_could_change_is_pointed_out() {
+    use std::os::unix::fs::symlink; let w = World::new(); let (proj, safe) = (w.file("proj"), w.file("safe")); std::fs::create_dir(&safe).unwrap(); for n in ["plain", "linked"] { std::fs::write(safe.join(n), "Goal").unwrap(); } std::fs::write(proj.join("goal"), "Goal").unwrap();
+    symlink(&safe, proj.join("elsewhere")).unwrap(); symlink(proj.join("later"), safe.join("linked.now")).unwrap(); std::fs::write(proj.join("later"), "x").unwrap();
+    for (n, (f, noted)) in [(proj.join("goal"), true), (proj.join("elsewhere/plain"), true), (safe.join("linked"), true), (safe.join("plain"), false)].into_iter().enumerate() {
+        // The agent's program is not found, so nothing stays running.
+        let o = in_terminal(&["--home", &w.home(), "run", "claude", "--name", &format!("n{n}"), "--brief", f.to_str().unwrap()]).env("PATH", "/usr/bin:/bin").current_dir(&proj).stdin(Stdio::null()).output().unwrap();
+        let said = String::from_utf8_lossy(&o.stdout).into_owned(); assert!(said.contains("Connected"), "{said}"); assert_eq!(said.contains("the brief is inside the project"), noted, "{}: {said}", f.display());
+    }
+}
 #[test] fn codex_gets_its_brief_too() {
     let mut w = World::new(); let f = w.file("brief"); let now = w.file("brief.now"); w.is("b", "last", "completed"); w.launch("codex", "b", &["--brief", f.to_str().unwrap()]); assert!(until(10, || w.agent("b") == "idle"));
     std::fs::write(&f, "NEW-GOAL").unwrap(); std::thread::sleep(Duration::from_millis(1500)); assert!(!w.given("b", "NEW-GOAL"), "a change wakes nobody"); w.turn("b", "inProgress"); assert!(until(5, || w.given("b", "NEW-GOAL")));
