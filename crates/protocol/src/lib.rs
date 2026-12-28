@@ -154,14 +154,14 @@ impl Message {
         let bad = |w: &str| refuse("invalid", w);
         if self.v != VERSION { return bad("unknown version"); }
         if self.seq == 0 { return bad("seq starts at 1"); }
-        if !id_ok(&self.id, "msg_") { return bad("id"); }
+        if !id_ok(&self.id, "msg_") { return bad("`id` is msg_ and 10 to 26 digits or capital letters; send the message again with such an id"); }
         if !id_ok(&self.thread, "thr_") { return bad("thread"); }
         if !name_ok(&self.from) { return bad("from"); }
         if self.to.is_empty() || !self.to.iter().all(|t| name_ok(t.strip_prefix(['@', '#']).unwrap_or(t))) { return bad("to"); }
         if self.to.iter().enumerate().any(|(i, t)| self.to[..i].contains(t)) { return bad("the same receiver twice"); }
         if self.kind.is_request() && self.to.len() != 1 { return refuse("ambiguous_recipient", "a request goes to exactly one agent"); }
         match &self.reply_to {
-            Some(r) if !id_ok(r, "msg_") => return bad("reply_to"),
+            Some(r) if !id_ok(r, "msg_") => return bad("`reply_to` is the id of a message: msg_ and 10 to 26 digits or capital letters"),
             None if self.kind.needs_target() => return bad("this kind needs reply_to"),
             _ => {}
         }
