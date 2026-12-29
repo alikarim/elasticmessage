@@ -1,0 +1,24 @@
+name: Interoperability
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  interoperability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r tests/sdk/requirements.txt
+      - run: cargo test --locked -p em-interop --bin em-interop official_sdk_roundtrips -- --ignored --nocapture
+      - run: cargo build --locked -p em-interop
+      - run: sudo mkdir -p /run/sshd
+      - run: tests/brokers.sh up
+      - run: EM_BROKERS=1 target/debug/em-interop 40 3
+      - if: always()
+        run: tests/brokers.sh down

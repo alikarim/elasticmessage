@@ -339,3 +339,6 @@ fn sabotage() -> Vec<(&'static str, Break)> {
         ("loses timing", Box::new(|m| m.timing = Timing::Soon)), ("loses expiry", Box::new(|m| m.expires_in_s = None)), ("keeps one receiver", Box::new(|m| m.to.truncate(1))), ("time to UTC", Box::new(|m| if m.created_at.ends_with("+04:00") { m.created_at = "2026-12-21T06:15:00.123456Z".into() })),
     ]
 }
+
+#[cfg(test)]
+mod sdk;

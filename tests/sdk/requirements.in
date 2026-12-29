@@ -1,0 +1,4 @@
+a2a-sdk==1.4.1
+httpx==0.29.0
+mcp==2.4.1
+starlette==1.11.2

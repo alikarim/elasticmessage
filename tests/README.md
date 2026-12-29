@@ -61,3 +61,16 @@ tests/brokers.sh up
 EM_BROKERS=1 cargo run --locked -p em-interop
 tests/brokers.sh down
 ```
+
+## Official SDK round trips
+
+Use Python 3.12 in a fresh virtual environment. From the repository root run
+
+```sh
+python3 -m pip install -r tests/sdk/requirements.txt
+cargo test --locked -p em-interop --bin em-interop official_sdk_roundtrips -- --ignored --nocapture
+```
+
+The Rust codecs supply the frames and check the returned message hashes. The A2A Python SDK dispatches SendMessage through an in-process HTTP application. The MCP Python SDK runs its client and server over memory streams. The echo handlers are test code. No model, API key or hosted agent is involved. Text samples include control characters, Unicode and both size boundaries. One file sample includes a line range.
+
+The interoperability workflow runs these checks and then exercises all 18 transports and formats with NATS, RabbitMQ and Kafka on loopback. Regenerate the SDK pins with `uv pip compile --python 3.12 --universal --no-header --no-annotate tests/sdk/requirements.in -o tests/sdk/requirements.txt`.
