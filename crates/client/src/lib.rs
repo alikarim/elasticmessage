@@ -16,6 +16,14 @@ pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
     f.set_permissions(PermissionsExt::from_mode(0o600))?; Ok(f)
 }
 
+/// The broker explicitly refused the send before recording a message.
+#[derive(Debug)]
+pub struct RateLimited(String);
+impl std::fmt::Display for RateLimited {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(&self.0) }
+}
+impl std::error::Error for RateLimited {}
+
 #[derive(Clone)]
 pub struct Client {
     pub home: PathBuf,
@@ -29,7 +37,12 @@ impl Client {
         s.write_all((json!({"v": VERSION, "id": 1, "method": method, "params": params}).to_string() + "\n").as_bytes())?;
         let mut l = String::new(); BufReader::new(s).read_line(&mut l)?;
         let mut a: Value = serde_json::from_str(&l)?;
-        if let Some(m) = a["error"]["message"].as_str() { anyhow::bail!("{m}"); }
+        if let Some(m) = a["error"]["message"].as_str() {
+            if a["error"]["code"] == em_protocol::number("rate_limited") && a["error"]["data"]["name"] == "rate_limited" {
+                return Err(RateLimited(m.to_owned()).into());
+            }
+            anyhow::bail!("{m}");
+        }
         Ok(a["result"].take())
     }
     /// Waits for messages, also across a restart of the broker. None when it is over: replaced, or the session or broker is gone.

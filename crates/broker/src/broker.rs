@@ -699,6 +699,9 @@ impl Broker {
                     self.event(d.seq, if interrupted { "restored" } else { "reminded" }, sid, now)?;
                 }
             }
+            // Leave the last continuation for new work. An unanswered recovery
+            // question stays pending for idle delivery or an explicit inbox read.
+            if out.is_empty() && point == Point::TurnEnd && cont + 1 == CONTINUATIONS { return rest(self); }
             // A question about work that may be done is forgotten as easily as any other, so it is reminded of as often.
             if (out.is_empty() && point != Point::Working) || point == Point::Inbox {
                 for d in self.debts(&if point == Point::Inbox { Self::UNCHECKED.to_string() } else { format!("{} AND {}", Self::UNCHECKED, Self::NO_QUESTION) }, [&agent, sid])? {

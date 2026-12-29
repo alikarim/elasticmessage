@@ -193,3 +193,63 @@ impl Timed {
     let other = t.w.tool("b", "answer", json!({"id": three, "outcome": "accepted"})); assert!(other.contains("already accepted") && !other.contains(" in-time "), "{other}");
     t.w.tool("a", "tell", json!({"to": "b", "text": "note-7", "deliver_within_s": 30})); t.pass(30); assert!(!t.w.tool("b", "inbox", json!({})).contains("note-7")); assert!(t.w.tool("a", "inbox", json!({})).contains("not delivered"));
 }
+
+#[test]
+fn a_throttled_task_retries_only_while_the_host_still_wants_it() {
+    let mut t = Timed::new();
+    for i in 0..20 { t.send("inform", &format!("note {i}"), None); }
+    let task = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"task","arguments":{"to":"b","text":"inspect"}}});
+    let ping = json!({"jsonrpc":"2.0","id":2,"method":"ping"});
+    let cancel = json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}});
+    let mcp = format!("{EM} --home {} mcp --page 24000", t.w.home());
+    let cancelled = t.w.run("a", &format!("printf '%s\\n' '{task}' '{cancel}' '{ping}' | {mcp}"));
+    assert_eq!(serde_json::from_str::<Value>(&cancelled).unwrap()["id"], 2);
+    assert!(t.w.tool("a", "task", json!({"to":"b","text":"timed","expires_in_s":30})).contains("20 messages"));
+    // EOF is a disconnect, even if the host can still read the refusal.
+    let closed = t.w.run("a", &format!("echo '{task}' | {mcp}"));
+    assert_eq!(serde_json::from_str::<Value>(&closed).unwrap()["result"]["isError"], true);
+    // A ping answered before the task shows that the first send was refused.
+    let out = t.w.file("responses");
+    std::fs::write(t.w.file("a.do"), format!("(echo '{task}'; echo '{ping}'; sleep 6) | {mcp} > {}\n", out.display())).unwrap();
+    let responses = || std::fs::read_to_string(&out).unwrap_or_default().lines()
+        .filter_map(|s| serde_json::from_str::<Value>(s).ok()).collect::<Vec<_>>();
+    assert!(until(5, || !responses().is_empty()));
+    assert_eq!(responses()[0]["id"], 2);
+    t.pass(60);
+    assert!(until(5, || responses().len() == 2));
+    let answer = &responses()[1];
+    assert_eq!(answer["id"], 1);
+    assert_ne!(answer["result"]["isError"], true, "{answer}");
+    let status = t.w.status();
+    let tasks = status["requests"].as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert!(answer["result"]["content"][0]["text"].as_str().unwrap().starts_with(tasks[0]["id"].as_str().unwrap()));
+}
+
+#[test]
+fn queued_tasks_survive_throttling_and_cancel_individually() {
+    let mut t = Timed::new();
+    for i in 0..20 { t.send("inform", &format!("note {i}"), None); }
+    let task = |id| json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":"task","arguments":{"to":"b","text":format!("inspect {id}")}}});
+    let cancel = json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}});
+    let agents = json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"agents","arguments":{}}});
+    let out = t.w.file("responses");
+    let input = [task(1),task(2),task(3),cancel,agents].map(|r| format!("echo '{r}'")).join("; ");
+    std::fs::write(t.w.file("a.do"), format!("({input}; sleep 6) | {EM} --home {} mcp --page 24000 > {}\n", t.w.home(), out.display())).unwrap();
+    let responses = || std::fs::read_to_string(&out).unwrap_or_default().lines()
+        .filter_map(|s| serde_json::from_str::<Value>(s).ok()).collect::<Vec<_>>();
+    assert!(until(5, || responses().iter().any(|r| r["id"] == 4)));
+    assert_eq!(responses().len(), 1, "only the unrelated call should finish");
+    t.pass(60);
+    assert!(until(5, || responses().len() == 3));
+    let replies = responses();
+    assert!(replies.iter().all(|r| r["result"]["isError"] != true));
+    let status = t.w.status();
+    let tasks = status["requests"].as_array().unwrap();
+    assert_eq!(tasks.len(), 2);
+    for id in [1,3] {
+        let reply = replies.iter().find(|r| r["id"] == id).unwrap();
+        assert!(tasks.iter().any(|r| r["parts"][0]["text"] == format!("inspect {id}") &&
+            reply["result"]["content"][0]["text"].as_str().unwrap().starts_with(r["id"].as_str().unwrap())));
+    }
+}

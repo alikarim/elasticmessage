@@ -823,7 +823,7 @@
     "11-guarantees.md:51",
     "12-broker.md:99"
    ],
-   "code": "crates/broker/src/broker.rs:848"
+   "code": "crates/broker/src/broker.rs:851"
   },
   "EM-DLV-004": {
    "rule": "What was not confirmed within 5 seconds is given out again, marked as a repeat",
@@ -951,7 +951,7 @@
    "specification": [
     "12-broker.md:110"
    ],
-   "code": "crates/broker/src/broker.rs:848"
+   "code": "crates/broker/src/broker.rs:851"
   },
   "EM-DLV-010": {
    "rule": "What an ended session had not confirmed may be claimed at once by the next",
@@ -987,7 +987,7 @@
    "specification": [
     "12-broker.md:27"
    ],
-   "code": "crates/broker/src/broker.rs:744"
+   "code": "crates/broker/src/broker.rs:747"
   },
   "EM-DLV-012": {
    "rule": "Deliveries come in the order of seq, notices among them; owed requests follow, oldest first",
@@ -1372,7 +1372,7 @@
     "12-broker.md:120",
     "02-protocol.md:159"
    ],
-   "code": "crates/broker/src/broker.rs:744"
+   "code": "crates/broker/src/broker.rs:747"
   },
   "EM-DLV-032": {
    "rule": "What was not shown is released: the claim is over, the attempt to deliver is not counted, and for 5 seconds it is not handed over again. Each message is confirmed or released by itself",
@@ -1409,7 +1409,7 @@
     "02-protocol.md:160",
     "02-protocol.md:214"
    ],
-   "code": "crates/broker/src/broker.rs:767"
+   "code": "crates/broker/src/broker.rs:770"
   },
   "EM-DLV-033": {
    "rule": "The receiver sees the text of a message only once a delivery of it was confirmed, and from then on always",
@@ -1999,7 +1999,7 @@
    "specification": [
     "12-broker.md:20"
    ],
-   "code": "crates/broker/src/broker.rs:837"
+   "code": "crates/broker/src/broker.rs:840"
   },
   "EM-OBL-032": {
    "rule": "When nobody answers any more, the chain of waiting ends with the person or the clock: one decision for a circle",
@@ -2019,7 +2019,7 @@
     "11-guarantees.md:102",
     "11-guarantees.md:106"
    ],
-   "code": "crates/broker/src/broker.rs:776"
+   "code": "crates/broker/src/broker.rs:779"
   },
   "EM-OBL-033": {
    "rule": "The inbox shows everything owed beside new messages, also what is not due",
@@ -2099,7 +2099,7 @@
    "specification": [
     "12-broker.md:236"
    ],
-   "code": "crates/broker/src/broker.rs:867"
+   "code": "crates/broker/src/broker.rs:870"
   },
   "EM-OBL-037": {
    "rule": "The person retries only what is with the person; it is open again, delivered again, reminders from zero",
@@ -2122,7 +2122,7 @@
     "12-broker.md:269",
     "02-protocol.md:145"
    ],
-   "code": "crates/broker/src/broker.rs:848"
+   "code": "crates/broker/src/broker.rs:851"
   },
   "EM-OBL-038": {
    "rule": "An answer to what is not a request, or is closed, and a decision about it, is not_open",
@@ -2377,7 +2377,7 @@
     "11-guarantees.md:122",
     "14-implementing.md:59"
    ],
-   "code": "crates/broker/src/broker.rs:796"
+   "code": "crates/broker/src/broker.rs:799"
   },
   "EM-REC-009": {
    "rule": "A confirmed ask is given back to the same conversation, marked as interrupted the first time it is shown to a new session",
@@ -2510,7 +2510,7 @@
     "12-broker.md:20",
     "03-delivery-and-obligations.md:93"
    ],
-   "code": "crates/broker/src/broker.rs:837"
+   "code": "crates/broker/src/broker.rs:840"
   },
   "EM-REC-017": {
    "rule": "What is live or with the person is not deleted, and deleting never looks like an outcome",
@@ -2737,7 +2737,7 @@
     "04-security.md:24",
     "02-protocol.md:134"
    ],
-   "code": "crates/broker/src/broker.rs:867"
+   "code": "crates/broker/src/broker.rs:870"
   },
   "EM-IDN-012": {
    "rule": "Peer text is escaped, so that it cannot close its wrapper or open another",
@@ -2775,7 +2775,7 @@
     "04-security.md:25",
     "14-implementing.md:57"
    ],
-   "code": "crates/broker/src/broker.rs:796"
+   "code": "crates/broker/src/broker.rs:799"
   },
   "EM-IDN-014": {
    "rule": "The broker never fetches a link",
@@ -2793,7 +2793,7 @@
     "04-security.md:33",
     "02-protocol.md:58"
    ],
-   "code": "crates/broker/src/broker.rs:796"
+   "code": "crates/broker/src/broker.rs:799"
   },
   "EM-IDN-015": {
    "rule": "The store's folder is open to its owner only (0700), its files too (0600)",
@@ -2827,7 +2827,7 @@
    "specification": [
     "02-protocol.md:142"
    ],
-   "code": "crates/broker/src/broker.rs:897"
+   "code": "crates/broker/src/broker.rs:900"
   },
   "EM-IDN-017": {
    "rule": "delivery.wait is a signal only: it carries no peer text and changes nothing",
@@ -2956,7 +2956,7 @@
    "specification": [
     "03-delivery-and-obligations.md:12"
    ],
-   "code": "crates/client/src/lib.rs:86"
+   "code": "crates/client/src/lib.rs:99"
   },
   "EM-IDN-025": {
    "rule": "A task that waits is given only to a session that was started with permission for its requester; otherwise it goes to the person, who cannot retry it for such a session",
@@ -3256,7 +3256,7 @@
     "12-broker.md:243",
     "02-protocol.md:143"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-002": {
    "rule": "Messages come whole and in the order of seq, notices and answers included, also those never delivered",
@@ -3274,7 +3274,7 @@
    "specification": [
     "12-broker.md:244"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-003": {
    "rule": "after gives the oldest after it, before the newest before it, neither the newest",
@@ -3295,7 +3295,7 @@
     "12-broker.md:245",
     "12-broker.md:241"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-004": {
    "rule": "more says whether there are others further on in that direction",
@@ -3315,7 +3315,7 @@
    "specification": [
     "12-broker.md:246"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-005": {
    "rule": "limit is 1 to 200, 100 if missing; another value, or after together with before, is invalid",
@@ -3336,7 +3336,7 @@
    "specification": [
     "12-broker.md:248"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-006": {
    "rule": "A seq that no message has is a position like any other",
@@ -3353,7 +3353,7 @@
    "specification": [
     "12-broker.md:247"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-007": {
    "rule": "Reading changes nothing: no delivery, no reminder, no state",
@@ -3371,7 +3371,7 @@
    "specification": [
     "12-broker.md:249"
    ],
-   "code": "crates/broker/src/broker.rs:888"
+   "code": "crates/broker/src/broker.rs:891"
   },
   "EM-RDG-008": {
    "rule": "requests.list names the open question that a paused request waits for, also while that question is with the person",
@@ -3389,7 +3389,7 @@
     "12-broker.md:251",
     "02-protocol.md:177"
    ],
-   "code": "crates/broker/src/broker.rs:897"
+   "code": "crates/broker/src/broker.rs:900"
   },
   "EM-RDG-009": {
    "rule": "Each item of a take says by fields what it is: only a request and a reminder can be work, a check never is. A notice names the state that its request has at the handing over",
@@ -3446,7 +3446,7 @@
     "02-protocol.md:174",
     "02-protocol.md:175"
    ],
-   "code": "crates/broker/src/broker.rs:897"
+   "code": "crates/broker/src/broker.rs:900"
   },
   "EM-LIM-001": {
    "rule": "Every limit that is over acts first, in the order of the moments at which each acts, before sessions end and before the call, also if the call only reads or is refused",
@@ -4033,7 +4033,7 @@
    "specification": [
     "12-broker.md:166"
    ],
-   "code": "crates/broker/src/broker.rs:848"
+   "code": "crates/broker/src/broker.rs:851"
   },
   "EM-ATT-008": {
    "rule": "Giving back starts all three limits, the permission and the count of deliveries anew",
@@ -4055,7 +4055,7 @@
     "12-broker.md:110",
     "12-broker.md:167"
    ],
-   "code": "crates/broker/src/broker.rs:848"
+   "code": "crates/broker/src/broker.rs:851"
   },
   "EM-ATT-009": {
    "rule": "The sender is told of the giving back. Notices about the attempt before that the receiver has not confirmed are withdrawn",
@@ -4140,7 +4140,7 @@
    "specification": [
     "12-broker.md:174"
    ],
-   "code": "crates/broker/src/broker.rs:867"
+   "code": "crates/broker/src/broker.rs:870"
   },
   "EM-CHK-003": {
    "rule": "After an interruption the receiver of a task is asked whether it was done; not after a limit, not for a question, and not a session that may not have the task",

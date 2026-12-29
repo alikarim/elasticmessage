@@ -2,7 +2,7 @@
 use em_client::{Client, held::Held, taken::{Taken, check, passed}};
 use serde_json::{Value, json};
 pub mod through;
-use std::{collections::{HashMap, VecDeque}, io::{BufRead, Write}, sync::mpsc::{Receiver, TryRecvError, channel}, time::{Duration, Instant}};
+use std::{collections::{HashMap, VecDeque}, io::{BufRead, Write}, sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel}, time::{Duration, Instant}};
 
 /// The host name of a session whose program is reached by its tool calls only. Nothing can be put in front of it.
 pub const PLAIN: &str = "mcp";
@@ -179,26 +179,86 @@ pub struct Server<'a> {
     /// Between us and the host is another process. What it was given counts as shown only when it says so.
     pub shown: bool,
 }
+const MAX_PENDING_TASKS: usize = 64;
+const RETRY_WINDOW: Duration = Duration::from_secs(35);
+const RETRY_DELAYS: [u64; 6] = [1, 2, 4, 8, 8, 8];
+
+// Only explicit broker refusals can enter this queue. Each request keeps its
+// own budget, cancellation id and original error for disconnect or expiry.
+struct Retry {
+    call: Value,
+    wake: Instant,
+    deadline: Instant,
+    step: usize,
+    error: String,
+}
+
 impl Server<'_> {
     /// `may`: asked before each call; an error is told to the program, and nothing is done.
     pub fn run(self, out: &mut dyn Write, may: &mut dyn FnMut() -> Result<(), String>) -> anyhow::Result<()> {
         let (mut mine, mut later, mut begun) = (HashMap::new(), VecDeque::new(), !self.plain);
-        while let Some(q) = later.pop_front().or_else(|| self.from.recv().ok()) {
+        let fresh = |q| (q, 0, Instant::now() + RETRY_WINDOW);
+        let mut pending: Vec<Retry> = Vec::new();
+        loop {
+            // Bound the wait even when a steady stream of input prevents a timeout.
+            if let Some(i) = pending.iter().position(|r| Instant::now() >= r.deadline) {
+                let expired = pending.remove(i);
+                writeln!(out, "{}", result(&expired.call["id"], Err(expired.error)))?;
+                out.flush()?;
+                continue;
+            }
+            let (q, step, deadline) = if let Some(q) = later.pop_front() {
+                fresh(q)
+            } else if let Some((i, next)) = pending.iter().enumerate().min_by_key(|(_, r)| r.wake) {
+                match self.from.recv_timeout(next.wake.saturating_duration_since(Instant::now())) {
+                    Ok(q) => fresh(q),
+                    Err(RecvTimeoutError::Disconnected) => break,
+                    Err(RecvTimeoutError::Timeout) => {
+                        if Instant::now() >= next.deadline { continue; }
+                        let r = pending.remove(i);
+                        (r.call, r.step, r.deadline)
+                    }
+                }
+            } else {
+                let Ok(q) = self.from.recv() else { break };
+                fresh(q)
+            };
+            if q["method"] == "notifications/cancelled" {
+                pending.retain(|r| r.call["id"] != q["params"]["requestId"]);
+                continue;
+            }
             let me = || self.plain.then(|| you(self.client)).flatten().and_then(|n| told(self.client, &n.0));
             if let Some(a) = simple(&q, self.plain, me) { writeln!(out, "{a}")?; out.flush()?; continue; }
             if q["id"].is_null() || q["method"] != "tools/call" { continue; }
             let (name, args) = (q["params"]["name"].as_str().unwrap_or(""), &q["params"]["arguments"]); let mut after = None;
-            let may = may();
+            let allowed = may();
             // No hook says so for this program, and before that the broker does not say what waits.
-            if may.is_ok() && !begun { begun = self.client.call("session.state", json!({"state": "working"})).is_ok(); }
-            let r = match may {
+            if allowed.is_ok() && !begun { begun = self.client.call("session.state", json!({"state": "working"})).is_ok(); }
+            let r = match allowed {
                 Err(e) => Err(e),
-                Ok(()) if name == "inbox" => { match self.inbox(&q, &mut later, out)? { None => continue, Some(r) => r.map(|(t, a)| { after = a; t }).map_err(|e| e.to_string()) } }
-                Ok(()) => tool(self.client, name, args, &mut mine).map(|t| self.look(name, t)).map_err(|e| e.to_string()),
+                Ok(()) if name == "inbox" => { match self.inbox(&q, &mut later, out, pending.is_empty())? { None => continue, Some(r) => r.map(|(t, a)| { after = a; t }).map_err(|e| e.to_string()) } }
+                Ok(()) => {
+                    let result = tool(self.client, name, args, &mut mine);
+                    if name == "task" && pending.len() < MAX_PENDING_TASKS
+                        && ["about", "deliver_within_s", "start_within_s", "expires_in_s"].iter().all(|k| args[*k].is_null())
+                        && let Err(e) = &result && e.is::<em_client::RateLimited>()
+                        && let Some(&seconds) = RETRY_DELAYS.get(step)
+                    {
+                        let wake = Instant::now() + Duration::from_secs(seconds);
+                        if wake <= deadline {
+                            pending.push(Retry { call: q, wake, deadline, step: step + 1, error: e.to_string() });
+                            continue;
+                        }
+                    }
+                    result.map(|t| self.look(name, t)).map_err(|e| e.to_string())
+                }
             };
             writeln!(out, "{}", result(&q["id"], r))?; out.flush()?;
             if let Some(x) = after && (!self.shown || self.was_shown(&q["id"], &mut later)) { x.run(self.client); }
         }
+        // A closed input ends permission to retry. A pipe may still read the refusals.
+        for r in pending { writeln!(out, "{}", result(&r.call["id"], Err(r.error)))?; }
+        out.flush()?;
         Ok(())
     }
     /// The answer to this went out to the host. Without that word the message is not confirmed, and the broker gives it again.
@@ -215,8 +275,8 @@ impl Server<'_> {
     /// Is there something? None if the broker does not say.
     fn waits(&self, seconds: u64) -> Option<bool> { self.client.call_in("delivery.wait", json!({"only_idle": false, "seconds": seconds}), Duration::from_secs(seconds + 5)).ok().map(|r| r["pending"].is_string()) }
     /// None: the host has given up on this call or is gone, so nothing may be taken for it.
-    fn inbox(&self, q: &Value, later: &mut VecDeque<Value>, out: &mut dyn Write) -> anyhow::Result<Option<anyhow::Result<(String, Option<After>)>>> {
-        let wait = q["params"]["arguments"]["wait_s"].as_u64().filter(|_| self.plain).unwrap_or(0).min(LONGEST);
+    fn inbox(&self, q: &Value, later: &mut VecDeque<Value>, out: &mut dyn Write, can_wait: bool) -> anyhow::Result<Option<anyhow::Result<(String, Option<After>)>>> {
+        let wait = q["params"]["arguments"]["wait_s"].as_u64().filter(|_| self.plain && can_wait).unwrap_or(0).min(LONGEST);
         let r = inbox(self.client, self.page); if wait == 0 || !matches!(r, Ok((_, None))) { return Ok(Some(r)); }
         let until = Instant::now() + Duration::from_secs(wait);
         while Instant::now() < until {
