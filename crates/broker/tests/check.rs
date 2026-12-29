@@ -157,3 +157,23 @@ fn interrupted() -> (World, S, String) {
         }
     }
 }
+
+#[test] fn recovery_reminders_leave_room_for_fresh_deliveries() {
+    let (w, a, old) = interrupted();
+    let b = w.start("b", 3, "another", &["a"], 3);
+    let stop = |now| {
+        let t = w.b.take(&b.0, Point::TurnEnd, now).unwrap()?;
+        w.b.confirm(&b.0, &t.receipt, now).unwrap();
+        Some(t.text)
+    };
+    for now in 4..=6 {
+        let id = w.b.send(&a.1, draft(Kind::Task, "b", "new work", None, None), now).unwrap().id;
+        assert_eq!(code(w.b.send(&b.1, draft(Kind::Accept, "", "ok", Some(&id), None), now)), "denied");
+        assert!(stop(now).is_some_and(|t| t.contains(&id)), "missing delivery at {now}");
+        w.b.send(&b.1, draft(Kind::Accept, "", "ok", Some(&id), None), now).unwrap();
+        w.b.send(&b.1, draft(Kind::Done, "", "finished", Some(&id), None), now).unwrap();
+        stop(now);
+        assert_eq!(w.state(&old), "uncertain");
+    }
+    assert!(w.b.take(&b.0, Point::Inbox, 7).unwrap().unwrap().text.contains("Make the build"));
+}

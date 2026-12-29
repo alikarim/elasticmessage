@@ -22,7 +22,7 @@ Tools, not shell commands: the host runs them outside its command sandbox, so no
 
 Sending does not wait for the recipient to answer. The result says that the answer will be brought, so that the agent does not poll.
 
-For a new standalone `task` without time limits, the MCP server can retry a send that the broker explicitly refused with `rate_limited`. It waits 1, 2, 4, 8, 8 and 8 seconds between attempts, stopping if the host cancels, disconnects or queues another tool call. A pending call can therefore return the rate limit to its caller. The server does not replay answers or sends whose outcome is unknown. An interrupted task still requires the person's decision.
+For a new standalone `task` without time limits, the MCP server can retry a send that the broker explicitly refused with `rate_limited`. Each connection can hold up to 64 such calls for retry. Each waits 1, 2, 4, 8, 8 and 8 seconds between attempts within a 35-second window. Other tools remain available and an inbox check returns immediately while a retry is pending. Cancellation removes only the named request. Keep input open until the replies arrive. Closing input stops retries and returns outstanding rate-limit errors if output is still connected. A full queue or exhausted retry budget also returns the refusal. The server does not replay answers or sends whose outcome is unknown. An interrupted task still requires the person's decision.
 
 ## For the person
 
