@@ -37,12 +37,29 @@ fn tools() -> Value {
     ])
 }
 /// What remains to be done once the host has the result: only then was it handed over.
-enum After { Confirm(Taken), Part(Held, usize) }
+enum After {
+    Confirm(Taken),
+    Part(Held, usize),
+}
 impl After {
     fn run(self, c: &Client) {
         match self {
-            After::Confirm(t) => { let _ = c.confirm(&t.receipt(), Duration::from_secs(5)); }
-            After::Part(mut h, end) => { h.read = end; h.reminded = false; if h.save().is_ok() && h.confirm(c).is_ok() && end == h.text.len() { h.drop(); } }
+            After::Confirm(t) => {
+                if c.confirm(&t.receipt(), Duration::from_secs(5)).is_err() {
+                    eprintln!("em: delivery confirmation failed; the message may be shown again");
+                }
+            }
+            After::Part(mut h, end) => {
+                h.read = end;
+                h.reminded = false;
+                if h.save().is_err() || h.confirm(c).is_err() {
+                    eprintln!(
+                        "em: could not record delivery progress; this page may be shown again"
+                    );
+                } else if end == h.text.len() {
+                    h.drop();
+                }
+            }
         }
     }
 }

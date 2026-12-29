@@ -6,16 +6,82 @@ pub mod held;
 pub mod taken;
 use em_protocol::VERSION;
 use serde_json::{Value, json};
-use std::{ffi::OsString, io::{BufRead, BufReader, Write}, os::unix::{fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, net::UnixStream, process::CommandExt}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
+use std::{
+    ffi::OsString,
+    io::{BufRead, BufReader, Write},
+    os::unix::{
+        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+        net::UnixStream,
+        process::CommandExt,
+    },
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::Duration,
+};
 
 /// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others. A link is not
 /// followed, and nothing waits at a pipe.
-pub fn private_dir(p: &Path) -> std::io::Result<()> { std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)?; std::fs::set_permissions(p, PermissionsExt::from_mode(0o700)) }
-pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
-    let f = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(p)?;
-    f.set_permissions(PermissionsExt::from_mode(0o600))?; Ok(f)
+pub fn private_dir(p: &Path) -> std::io::Result<()> {
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(p)?;
+    let dir = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(p)?;
+    check_owner(&dir.metadata()?)?;
+    dir.set_permissions(PermissionsExt::from_mode(0o700))
 }
 
+fn check_owner(meta: &std::fs::Metadata) -> std::io::Result<()> {
+    if meta.uid() != unsafe { libc::geteuid() } {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "unexpected owner of private path",
+        ));
+    }
+    Ok(())
+}
+
+pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(append)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(p)?;
+    let meta = f.metadata()?;
+    check_owner(&meta)?;
+    if !meta.is_file() || meta.nlink() != 1 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "expected an unshared regular file",
+        ));
+    }
+    f.set_permissions(PermissionsExt::from_mode(0o600))?;
+    if !append {
+        f.set_len(0)?;
+    }
+    Ok(f)
+}
+
+fn validate_reply(a: &Value) -> anyhow::Result<()> {
+    // em/0.3 requires the request id. Its replies normally omit the version.
+    anyhow::ensure!(
+        a["id"] == 1 && a.get("v").is_none_or(|v| v == VERSION),
+        "mismatched broker reply"
+    );
+    anyhow::ensure!(
+        matches!(
+            (a.get("result"), a.get("error")),
+            (Some(_), None) | (None, Some(_))
+        ) && (a.get("error").is_none() || a["error"]["message"].is_string()),
+        "invalid broker reply"
+    );
+    Ok(())
+}
 /// The broker explicitly refused the send before recording a message.
 #[derive(Debug)]
 pub struct RateLimited(String);
@@ -43,6 +109,7 @@ impl Client {
             .next()
             .ok_or_else(|| anyhow::anyhow!("broker disconnected before replying"))??;
         let mut a: Value = serde_json::from_str(&l)?;
+        validate_reply(&a)?;
         if let Some(m) = a["error"]["message"].as_str() {
             if a["error"]["code"] == em_protocol::number("rate_limited") && a["error"]["data"]["name"] == "rate_limited" {
                 return Err(RateLimited(m.to_owned()).into());
@@ -173,4 +240,50 @@ fn stops_at_bad_frame() {
 /// Check an operator decision before opening a connection.
 pub fn decision_id(id: &str) -> bool {
     em_protocol::id_ok(id, "msg_")
+}
+
+#[test]
+fn reply_contract() {
+    for a in [
+        json!({"id":1,"result":null}),
+        json!({"id":1,"v":VERSION,"error":{"message":"busy"}}),
+    ] {
+        validate_reply(&a).unwrap();
+    }
+    for a in [
+        json!({"result":1}),
+        json!({"id":2,"result":0}),
+        json!({"v":"other","id":1,"result":0}),
+        json!({"id":1}),
+        json!({"id":1,"error":{}}),
+        json!({"id":1,"result":0,"error":{"message":"bad"}}),
+    ] {
+        assert!(validate_reply(&a).is_err());
+    }
+}
+
+#[test]
+fn check_before_changing_private_paths() {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+    let home = std::env::temp_dir().join(format!("em-private-{}", std::process::id()));
+    fs::create_dir(&home).unwrap();
+    let path = home.join("data");
+    let link = home.join("link");
+    fs::write(&path, b"keep").unwrap();
+    symlink(&home, &link).unwrap();
+    assert!(private_dir(&link).is_err());
+    fs::remove_file(&link).unwrap();
+    symlink(&path, &link).unwrap();
+    assert!(private_file(&link, false).is_err());
+    fs::remove_file(&link).unwrap();
+    fs::hard_link(&path, &link).unwrap();
+    assert!(private_file(&link, false).is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"keep");
+    fs::remove_file(&link).unwrap();
+    private_file(&path, true).unwrap().write_all(b"!").unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"keep!");
+    private_file(&path, false).unwrap();
+    assert_eq!(fs::metadata(&path).unwrap().len(), 0);
+    fs::remove_dir_all(home).unwrap();
 }

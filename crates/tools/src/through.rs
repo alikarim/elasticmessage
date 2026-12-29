@@ -20,9 +20,18 @@ struct Line {
     to: Option<UnixStream>,
     open: Vec<Value>,
 }
-fn say(v: &Value) {
+fn say(v: &Value) -> std::io::Result<()> {
     let mut o = std::io::stdout().lock();
-    let _ = writeln!(o, "{v}").and_then(|_| o.flush());
+    writeln!(o, "{v}")?;
+    o.flush()
+}
+
+fn forward(s: &mut UnixStream, value: &Value) {
+    if writeln!(s, "{value}").is_err() {
+        eprintln!("em: lost connection while forwarding MCP traffic");
+        // Wake the reader to resolve pending calls as uncertain.
+        let _ = s.shutdown(std::net::Shutdown::Both);
+    }
 }
 /// Whether the call was carried out, nobody knows here. That must not become a failure.
 const LOST: &str = "The connection to Elastic Message ended before there was an answer, so nobody knows whether this was carried out. Do not simply repeat it: something may have been sent. Tell the person.";
@@ -35,14 +44,14 @@ pub fn serve(c: &Client, name: &str) -> anyhow::Result<()> {
     let line: Arc<Mutex<Line>> = Default::default();
     for q in lines(BufReader::new(std::io::stdin())) {
         if let Some(a) = simple(&q, true, || told(c, name)) {
-            say(&a);
+            say(&a)?;
             continue;
         }
         if q["method"] == "notifications/cancelled" {
             let mut l = line.lock().unwrap_or_else(|e| e.into_inner());
             l.open.retain(|i| *i != q["params"]["requestId"]);
             if let Some(s) = &mut l.to {
-                let _ = writeln!(s, "{q}");
+                forward(s, &q);
             }
             continue;
         }
@@ -57,7 +66,7 @@ pub fn serve(c: &Client, name: &str) -> anyhow::Result<()> {
                     Err(format!(
                         "Not connected to Elastic Message; nothing was done. The person has to run this in a terminal, in the folder of the project, and leave it open: em run mcp --name {name}"
                     )),
-                ));
+                ))?;
                 continue;
             };
             let from = s.try_clone()?;
@@ -73,26 +82,45 @@ pub fn serve(c: &Client, name: &str) -> anyhow::Result<()> {
                         continue;
                     };
                     l.open.remove(n);
-                    say(&a);
+                    if say(&a).is_err() {
+                        eprintln!("em: MCP output closed before delivery");
+                        break;
+                    }
                     if let Some(s) = &mut l.to {
-                        let _ = writeln!(s, "{}", json!({"shown": a["id"]}));
+                        forward(s, &json!({"shown": a["id"]}));
                     }
                 }
                 let mut l = line.lock().unwrap_or_else(|e| e.into_inner());
                 l.to = None;
                 for id in std::mem::take(&mut l.open) {
-                    say(&result(&id, Err(LOST.into())));
+                    if say(&result(&id, Err(LOST.into()))).is_err() {
+                        break;
+                    }
                 }
             });
         }
         if l.open.len() >= 32 {
-            say(&result(&q["id"], Err("Too many pending requests".into())));
+            say(&result(&q["id"], Err("Too many pending requests".into())))?;
             continue;
         }
         l.open.push(q["id"].clone());
         if let Some(s) = &mut l.to {
-            let _ = writeln!(s, "{q}");
+            forward(s, &q);
         } // if it is closed, the thread above answers
     }
     Ok(())
+}
+
+#[test]
+fn failed_forward_wakes_the_reader() {
+    use std::io::Read;
+    use std::net::Shutdown;
+    let (mut writer, _peer) = UnixStream::pair().unwrap();
+    let mut reader = writer.try_clone().unwrap();
+    reader
+        .set_read_timeout(Some(std::time::Duration::from_secs(1)))
+        .unwrap();
+    writer.shutdown(Shutdown::Write).unwrap();
+    forward(&mut writer, &json!({"id": 1}));
+    assert_eq!(reader.read(&mut [0; 1]).unwrap(), 0);
 }
