@@ -46,7 +46,7 @@ Links use real sockets. stdio and ACP run the other end as a separate process. N
 ## What this does not show
 
 1. **Agents.** Nothing here wakes Codex or Claude, or makes one reply. See [07](07-evaluation.md).
-2. **Agreement with other implementations.** Both ends of each translation are ours. The official schemas catch a wrong shape, not a wrong meaning. The next step is to use the official A2A, MCP and ACP libraries as the other end.
+2. **Agreement with other implementations.** Both ends of the 18-protocol comparison are ours. A [separate test](../tests/README.md#official-sdk-round-trips) passes text and a file with a line range through the official A2A and MCP Python SDKs. It compares the returned message hashes. The handlers echo data locally. This leaves other message shapes, independent ACP implementations and deployed agents untested.
 3. **Files over carriers.** A2A, MCP and ACP transfer the bytes. The others, FTP too, transfer only the reference, which is enough on one machine but not between two.
 4. **JSON formatting.** JSON is compared by meaning. Spacing, key order and repeated keys are not kept. A sender that signs exact bytes has to send a file.
 5. **Failures in the middle.** Killing a broker or a process during a transfer is not tested.

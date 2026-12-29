@@ -98,7 +98,7 @@
 <h2 id="what-this-does-not-show">What this does not show</h2>
 <ol>
 <li><strong>Agents.</strong> Nothing here wakes Codex or Claude, or makes one reply. See <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/07-evaluation.md">Evaluation</a>.</li>
-<li><strong>Agreement with other implementations.</strong> Both ends of each translation are ours. The official schemas catch a wrong shape, not a wrong meaning. The next step is to use the official A2A, MCP and ACP libraries as the other end.</li>
+<li><strong>Agreement with other implementations.</strong> Both ends of the 18-protocol comparison are ours. A <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/README.md#official-sdk-round-trips">separate test</a> passes text and a file with a line range through the official A2A and MCP Python SDKs. It compares the returned message hashes. The handlers echo data locally. This leaves other message shapes, independent ACP implementations and deployed agents untested.</li>
 <li><strong>Files over carriers.</strong> A2A, MCP and ACP transfer the bytes. The others, FTP too, transfer only the reference, which is enough on one machine but not between two.</li>
 <li><strong>JSON formatting.</strong> JSON is compared by meaning. Spacing, key order and repeated keys are not kept. A sender that signs exact bytes has to send a file.</li>
 <li><strong>Failures in the middle.</strong> Killing a broker or a process during a transfer is not tested.</li>

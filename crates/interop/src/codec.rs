@@ -157,6 +157,33 @@ impl Codec for Acp {
 // ---------------------------------------------------------------- A2A 1.0: SendMessage over JSON-RPC
 pub struct A2a;
 impl Codec for A2a {
+    fn read(&self, wire: &[u8], blobs: &mut Blobs) -> Result<Message> {
+        let mut fields = self.decode(wire, blobs, true)?;
+        // A2A protobuf Struct represents JSON numbers as doubles. Restore only
+        // known integer fields where the value is exact, leaving user data alone.
+        for key in [
+            "seq",
+            "hops",
+            "attempt",
+            "deliver_within_s",
+            "start_within_s",
+            "expires_in_s",
+        ] {
+            if let Some(value) = fields.get_mut(key)
+                && value.is_f64()
+            {
+                let n = value.as_f64().context("numeric A2A field")?;
+                if n.fract() != 0.0 || !(0.0..9_007_199_254_740_992.0).contains(&n) {
+                    bail!("invalid or imprecise A2A integer: {key}");
+                }
+                *value = json!(n as u64);
+            }
+        }
+        let message: Message = serde_json::from_value(Value::Object(fields))?;
+        message.validate()?;
+        Ok(message)
+    }
+
     fn official(&self) -> Option<Official> { Some(("a2a.json", "SendMessageRequest", "/params")) }
     fn native(&self) -> Option<&'static [&'static str]> { Some(&["id", "thread", "parts"]) }
     fn encode(&self, m: &Message, b: &Blobs) -> Result<Vec<u8>> {
