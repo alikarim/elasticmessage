@@ -2544,7 +2544,7 @@
     "02-protocol.md:36",
     "04-security.md:9"
    ],
-   "code": "crates/peer/src/lib.rs:50"
+   "code": "crates/peer/src/lib.rs:94"
   },
   "EM-IDN-002": {
    "rule": "A program below a launcher whose session has ended is refused everything",
@@ -2621,7 +2621,7 @@
    "specification": [
     "04-security.md:20"
    ],
-   "code": "crates/peer/src/lib.rs:44"
+   "code": "crates/peer/src/lib.rs:88"
   },
   "EM-IDN-006": {
    "rule": "No agent can be named broker or user, or have a malformed name",
@@ -2956,7 +2956,7 @@
    "specification": [
     "03-delivery-and-obligations.md:12"
    ],
-   "code": "crates/client/src/lib.rs:119"
+   "code": "crates/client/src/lib.rs:186"
   },
   "EM-IDN-025": {
    "rule": "A task that waits is given only to a session that was started with permission for its requester; otherwise it goes to the person, who cannot retry it for such a session",
