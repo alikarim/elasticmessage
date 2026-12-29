@@ -90,6 +90,18 @@ fn hook(c: &Client, event: &str) -> anyhow::Result<()> {
         "working" | "idle" | "blocked" => {
             c.call_in("session.state", json!({"state":event}), limit)?;
         }
+        "context" => {
+            let input: Value = serde_json::from_reader(std::io::stdin())?;
+            let mut context = json!({"brief": c.current_brief()});
+            if input["restore"] == true {
+                // Only metadata about already visible work. Do not promote peer text.
+                let requests = c.call_in("requests.list", json!({}), limit)?;
+                context["pending"] = Value::Array(requests.as_array().into_iter().flatten().rev()
+                    .filter(|r| r["shown"] == true && matches!(r["state"].as_str(), Some("open" | "accepted")))
+                    .take(8).map(|r| json!({"id": r["id"], "from": r["from"], "to": r["to"], "kind": r["kind"], "state": r["state"], "attempt": r["attempt"]})).collect());
+            }
+            println!("{context}");
+        }
         "wait" => {
             let point = c.wait(true).ok_or_else(|| anyhow::anyhow!("Wait ended"))?;
             println!("{}", if point == "brief" { "idle" } else { &point });

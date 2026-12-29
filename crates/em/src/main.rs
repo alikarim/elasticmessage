@@ -1,4 +1,5 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
+mod composer;
 use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
 use em_adapter_codex::{Codex, guard};
@@ -24,8 +25,18 @@ em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the num
                              the attempt, and how many findings there were";
 
 /// The agents that this app can start.
-const ADAPTERS: [&dyn Adapter; 7] = [&Claude, &Codex, &Agy, &Pi, &Model::Local, &Model::Server, &Mcp];
-fn adapter(name: &str) -> Option<&'static dyn Adapter> { ADAPTERS.into_iter().find(|a| a.name() == name) }
+const ADAPTERS: [&dyn Adapter; 7] = [
+    &Claude,
+    &Codex,
+    &Agy,
+    &Pi,
+    &Model::Local,
+    &Model::Server,
+    &Mcp,
+];
+fn adapter(name: &str) -> Option<&'static dyn Adapter> {
+    ADAPTERS.into_iter().find(|a| a.name() == name)
+}
 /// This one executable is also the broker, the hooks, the tools and the guard.
 fn back(home: &Path, host: &str) -> anyhow::Result<Back> {
     let e = std::env::current_exe()?;
@@ -34,23 +45,46 @@ fn back(home: &Path, host: &str) -> anyhow::Result<Back> {
     Ok(Back { tools: to(&[e, "--home", h, "mcp"]), hook: to(&[e, "--home", h, "hook", host]), guard: to(&[e, "guard"]) })
 }
 fn main() {
+    // SAFETY: startup is single threaded. Keep the one-use link out of the broker, hosts and hooks.
+    let composer = std::env::var("EM_COMPOSER").ok();
+    unsafe { std::env::remove_var("EM_COMPOSER") };
     let mut a: Vec<String> = std::env::args().skip(1).collect();
-    let home = if a.first().is_some_and(|x| x == "--home") && a.len() > 1 { a.remove(0); PathBuf::from(a.remove(0)) } else { std::env::var_os("EM_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".em")) };
-    let broker = std::env::current_exe().map(|e| vec![e.into(), "--home".into(), home.clone().into(), "broker".into()]).unwrap_or_default(); let c = Client { home, broker };
+    let home = if a.first().is_some_and(|x| x == "--home") && a.len() > 1 {
+        a.remove(0);
+        PathBuf::from(a.remove(0))
+    } else {
+        std::env::var_os("EM_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".em"))
+    };
+    let broker = std::env::current_exe()
+        .map(|e| {
+            vec![
+                e.into(),
+                "--home".into(),
+                home.clone().into(),
+                "broker".into(),
+            ]
+        })
+        .unwrap_or_default();
+    let c = Client { home, broker };
     let r = match a.first().map(String::as_str) {
         Some("broker") => em_broker::server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
         Some(em_client::taken::IN_TIME) => std::process::exit(match em_client::taken::begin(&a[1..], &em_client::taken::records()) { May::Begin => 0, May::Begun => { eprintln!("Not run again: the work of this attempt was begun before, with this same check. If that was you, look at what it has done; then go on, or repeat what failed, without the check. If you do not know of it, do nothing."); 1 } May::TooLate => { eprintln!("Too late: the time in which you may begin is over, and the command after this check was not run. Do not begin. Use the em tool `answer` with outcome `failed`, and say that you did not begin."); 1 } }),
         Some("mcp") => match (a.get(1).map(String::as_str), a.get(2)) { (Some("--as"), Some(n)) => em_tools::through::serve(&c, n), (Some("--page"), Some(n)) => em_tools::serve(&c, n.parse().ok()), _ => em_tools::serve(&c, None) },
         Some("hook") => std::process::exit(match (a.get(1).and_then(|n| adapter(n)), a.get(2)) { (Some(x), Some(e)) => x.hook(&c, e), _ => 0 }),
-        Some("run") => run(&c, &a[1..]),
+        Some("run") => run(&c, &a[1..], composer),
         Some("status") => status(&c, &a),
         Some(k @ ("retry" | "close")) if (2..=4).contains(&a.len()) && a[2..].iter().all(|n| n.parse::<u64>().is_ok()) => c.call(&format!("request.{k}"), json!({"id": a[1], "attempt": a.get(2).and_then(|n| n.parse::<u64>().ok()), "findings": a.get(3).and_then(|n| n.parse::<u64>().ok())})).map(|_| println!("Done.")),
         _ => { println!("{HELP}"); Ok(()) }
     };
-    if let Err(e) = r { eprintln!("em: {e}"); std::process::exit(1); }
+    if let Err(e) = r {
+        eprintln!("em: {e}");
+        std::process::exit(1);
+    }
 }
-fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
+fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()> {
     let (mine, theirs) = match a.iter().position(|x| x == "--") { Some(i) => (&a[..i], &a[i + 1..]), None => (a, &a[a.len()..]) };
     let host = mine.first().map(String::as_str).unwrap_or(""); let (mut name, mut tasks, mut brief, mut resume, mut or_new) = (None, vec![], None, false, false);
     let Some(adapter) = adapter(host) else {
@@ -80,9 +114,16 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
         if inside(&f) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
         em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
     } None => { em_client::brief::none(); String::new() } };
+    if adapter.takes_tasks() { composer::start(c, &name, composer); }
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
-    let n = adapter.notice(&name, &tasks) + &brief;
+    // Model hosts read the current text at inference time. Keep only the instructions.
+    let initial = if matches!(host, "model" | "server") {
+        brief.split_once("\n\n<brief>\n").map_or(brief.as_str(), |(instructions, _)| instructions)
+    } else {
+        &brief
+    };
+    let n = adapter.notice(&name, &tasks) + initial;
     connected(c, &name, adapter.title(), &tasks, &n); let back = back(&c.home, host)?;
     // What waits for the person is not the agent's to answer.
     let undecided = o["undecided"].as_u64().unwrap_or(0); let owed = o["owed"].as_u64().unwrap_or(0).saturating_sub(undecided);
