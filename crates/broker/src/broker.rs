@@ -923,19 +923,136 @@ mod tests {
     use rusqlite::trace::{TraceEvent, TraceEventCodes};
     static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(vec![]);
     /// A lost index changes no result; it only makes every step read the whole history. So the plans themselves are checked.
-    #[test] fn no_step_reads_the_whole_history() {
-        let d = std::env::temp_dir().join(new_id("em-plan-")); std::fs::create_dir_all(&d).unwrap(); let b = Broker::open(&d.join("em.db")).unwrap(); b.db.trace_v2(TraceEventCodes::SQLITE_TRACE_STMT, Some(|e| if let TraceEvent::Stmt(s, _) = e { SEEN.lock().unwrap().extend(s.expanded_sql()); }));
-        let s: Vec<(String, Caller)> = (0..2).map(|i| { let v = b.open_session(&Caller::Operator, &Open { name: format!("a{i}"), host: "t".into(), project: "/p".into(), host_ref: Some("c".into()), tasks_from: vec!["a0".into()] }, (i + 10, 1), 0).unwrap(); let s = v["session"].as_str().unwrap().to_string(); b.set_state(&s, "idle").unwrap(); (s.clone(), Caller::Agent { session: s, name: format!("a{i}") }) }).collect();
-        let send = |i: usize, kind, to: &str, about: Option<&String>, now| b.send(&s[i].1, Draft { id: None, to: if to.is_empty() { vec![] } else { vec![to.into()] }, kind, parts: vec![Part::Text { text: format!("{now}") }], reply_to: about.cloned(), timing: Timing::Soon, expires_in_s: None, deliver_within_s: None, start_within_s: None, attempt: None }, now).unwrap().id;
-        let look = |i: usize, now| for p in [Point::Working, Point::TurnEnd, Point::Inbox, Point::Idle] { b.pending(&s[i].0, true, now).unwrap(); if let Some(t) = b.take(&s[i].0, p, now).unwrap() { b.confirm(&s[i].0, &t.receipt, now).unwrap(); } };
-        let (q, t) = (send(0, Kind::Ask, "a1", None, 1), send(0, Kind::Task, "a1", None, 2)); look(1, 3); let back = send(1, Kind::Ask, "a0", Some(&q), 4); look(0, 5); b.requests(&Caller::Operator, false).unwrap(); send(0, Kind::Reply, "", Some(&back), 6); look(1, 7); send(1, Kind::Reply, "", Some(&q), 8); look(0, 9);
-        b.tick(10, |p, _| p != 11).unwrap(); b.retry(&Caller::Operator, &t, None, None, 11).unwrap(); b.close(&Caller::Operator, &t, Some(2), None, 12).unwrap(); b.tick(9999, |_, _| true).unwrap(); b.requests(&Caller::Operator, false).unwrap(); b.requests(&s[0].1, false).unwrap(); b.db.trace_v2(TraceEventCodes::empty(), None);
-        let seen: std::collections::BTreeSet<String> = SEEN.lock().unwrap().drain(..).filter(|q| ["SELECT", "UPDATE"].iter().any(|k| q.starts_with(k))).collect(); assert!(seen.len() > 40, "{}", seen.len()); let mut bad = vec![];
-        for q in &seen { for line in b.rows(&format!("EXPLAIN QUERY PLAN {q}"), [], |r| r.get::<_, String>(3)).unwrap() {
-            // Agents and sessions are few. A partial index holds only what is open.
-            if line.contains("messages_recent (sender=?)") { bad.push(format!("all that one agent ever sent: {line}  <-  {q}")); }
-            if let Some(t) = line.strip_prefix("SCAN ") { let name = t.split(' ').next().unwrap(); if name.starts_with("(subquery") { continue; } /* its parts have lines of their own */ if !["agents", "sessions", "a", "s", "CONSTANT"].contains(&name) && !t.contains("INDEX obligations_live") && !t.contains("INDEX deliveries_waiting") { bad.push(format!("{line}  <-  {q}")); } }
-        } }
-        assert!(bad.is_empty(), "{}", bad.join("\n")); drop(b); let _ = std::fs::remove_dir_all(&d);
+    #[test]
+    fn no_step_reads_the_whole_history() {
+        let d = std::env::temp_dir().join(new_id("em-plan-"));
+        std::fs::create_dir_all(&d).unwrap();
+        let mut b = Broker::open(&d.join("em.db")).unwrap();
+        b.db.trace_v2(
+            TraceEventCodes::SQLITE_TRACE_STMT,
+            Some(|e: TraceEvent<'_>| {
+                if let TraceEvent::Stmt(s, _) = e {
+                    SEEN.lock().unwrap().extend(s.expanded_sql());
+                }
+            }),
+        )
+        .unwrap();
+        let s: Vec<(String, Caller)> = (0..2)
+            .map(|i| {
+                let v = b
+                    .open_session(
+                        &Caller::Operator,
+                        &Open {
+                            name: format!("a{i}"),
+                            host: "t".into(),
+                            project: "/p".into(),
+                            host_ref: Some("c".into()),
+                            tasks_from: vec!["a0".into()],
+                        },
+                        (i + 10, 1),
+                        0,
+                    )
+                    .unwrap();
+                let s = v["session"].as_str().unwrap().to_string();
+                b.set_state(&s, "idle").unwrap();
+                (
+                    s.clone(),
+                    Caller::Agent {
+                        session: s,
+                        name: format!("a{i}"),
+                    },
+                )
+            })
+            .collect();
+        let send = |i: usize, kind, to: &str, about: Option<&String>, now| {
+            b.send(
+                &s[i].1,
+                Draft {
+                    id: None,
+                    to: if to.is_empty() {
+                        vec![]
+                    } else {
+                        vec![to.into()]
+                    },
+                    kind,
+                    parts: vec![Part::Text {
+                        text: format!("{now}"),
+                    }],
+                    reply_to: about.cloned(),
+                    timing: Timing::Soon,
+                    expires_in_s: None,
+                    deliver_within_s: None,
+                    start_within_s: None,
+                    attempt: None,
+                },
+                now,
+            )
+            .unwrap()
+            .id
+        };
+        let look = |i: usize, now| {
+            for p in [Point::Working, Point::TurnEnd, Point::Inbox, Point::Idle] {
+                b.pending(&s[i].0, true, now).unwrap();
+                if let Some(t) = b.take(&s[i].0, p, now).unwrap() {
+                    b.confirm(&s[i].0, &t.receipt, now).unwrap();
+                }
+            }
+        };
+        let (q, t) = (
+            send(0, Kind::Ask, "a1", None, 1),
+            send(0, Kind::Task, "a1", None, 2),
+        );
+        look(1, 3);
+        let back = send(1, Kind::Ask, "a0", Some(&q), 4);
+        look(0, 5);
+        b.requests(&Caller::Operator, false).unwrap();
+        send(0, Kind::Reply, "", Some(&back), 6);
+        look(1, 7);
+        send(1, Kind::Reply, "", Some(&q), 8);
+        look(0, 9);
+        b.tick(10, |p, _| p != 11).unwrap();
+        b.retry(&Caller::Operator, &t, None, None, 11).unwrap();
+        b.close(&Caller::Operator, &t, Some(2), None, 12).unwrap();
+        b.tick(9999, |_, _| true).unwrap();
+        b.requests(&Caller::Operator, false).unwrap();
+        b.requests(&s[0].1, false).unwrap();
+        b.db.trace_v2(TraceEventCodes::empty(), None::<fn(TraceEvent<'_>)>)
+            .unwrap();
+        let seen: std::collections::BTreeSet<String> = SEEN
+            .lock()
+            .unwrap()
+            .drain(..)
+            .filter(|q| ["SELECT", "UPDATE"].iter().any(|k| q.starts_with(k)))
+            .collect();
+        assert!(seen.len() > 40, "{}", seen.len());
+        let mut bad = vec![];
+        for q in &seen {
+            for line in b
+                .rows(&format!("EXPLAIN QUERY PLAN {q}"), [], |r| {
+                    r.get::<_, String>(3)
+                })
+                .unwrap()
+            {
+                // Agents and sessions are few. A partial index holds only what is open.
+                if line.contains("messages_recent (sender=?)") {
+                    bad.push(format!("all that one agent ever sent: {line}  <-  {q}"));
+                }
+                if let Some(t) = line.strip_prefix("SCAN ") {
+                    let name = t.split(' ').next().unwrap();
+                    if name.starts_with("(subquery") {
+                        continue;
+                    } /* its parts have lines of their own */
+                    if !["agents", "sessions", "a", "s", "CONSTANT"].contains(&name)
+                        && !t.contains("INDEX obligations_live")
+                        && !t.contains("INDEX deliveries_waiting")
+                    {
+                        bad.push(format!("{line}  <-  {q}"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        drop(b);
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

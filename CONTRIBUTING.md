@@ -42,3 +42,9 @@ What you send in for this project comes under [Apache-2.0](LICENSE), as its sect
 Send only what you may give away: your own work, or work whose license allows it. Name the source and license of anything that is not yours, and do not change its notices. If your employer owns your work, ask there first.
 
 Security problems do not belong in an issue: [SECURITY.md](SECURITY.md).
+
+## Rust quality checks
+
+Run `python3 .github/scripts/format.py origin/main` on a branch with the files staged. New Rust files must match rustfmt. For each changed legacy file the number of lines differing from rustfmt may stay level or decrease. This lets us format existing modules incrementally. When code moves, refresh any generated coverage links.
+
+Run `cargo clippy --locked --workspace --all-targets -- -D clippy::correctness -D clippy::dbg_macro -D clippy::todo`. Other Clippy diagnostics are advisory. CI runs `cargo audit --file Cargo.lock` on pull requests, on main and weekly. The audit fails on known vulnerabilities and reports maintenance warnings separately.

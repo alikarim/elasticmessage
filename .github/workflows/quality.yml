@@ -1,0 +1,30 @@
+name: Rust quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+jobs:
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: rustup component add clippy rustfmt
+      - run: python3 .github/scripts/format.py "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - run: cargo clippy --locked --workspace --all-targets -- -D clippy::correctness -D clippy::dbg_macro -D clippy::todo
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo install cargo-audit --locked --version 0.23.0
+      - run: cargo audit --file Cargo.lock
