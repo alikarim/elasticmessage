@@ -189,7 +189,9 @@ impl Codec for A2a {
         let v: Value = serde_json::from_slice(w)?;
         let m = &v["params"]["message"];
         let ext = if aware {
-            let declared = m["extensions"].as_array().context("missing A2A extensions")?;
+            let declared = m["extensions"]
+                .as_array()
+                .context("missing A2A extensions")?;
             let has = |key: &str| declared.iter().any(|v| v == key);
             let key = match (has(EXT), has(LEGACY_EXT)) {
                 (true, false) => EXT,
@@ -200,21 +202,54 @@ impl Codec for A2a {
             if m["metadata"].get(other).is_some() || m["metadata"][key]["v"] != VERSION {
                 bail!("inconsistent em extension or protocol version");
             }
-            if m["parts"].as_array().context("parts")?.iter().any(|p| p["metadata"].get(other).is_some()) {
+            if m["parts"]
+                .as_array()
+                .context("parts")?
+                .iter()
+                .any(|p| p["metadata"].get(other).is_some())
+            {
                 bail!("mixed em extension versions");
             }
             key
-        } else { EXT };
+        } else {
+            EXT
+        };
         let mut parts = vec![];
         for p in m["parts"].as_array().context("parts")? {
             let media_type = text_of(&p["mediaType"]);
-            parts.push(if let Some(t) = p["text"].as_str() { Part::Text { text: t.into() } }
-                else if let Some(d) = p.get("data") { Part::Data { data: d.clone(), media_type } }
-                else if let Some(r) = p["raw"].as_str() { Part::File { path: None, blob: Some(b.take_b64(r)?), media_type, lines: if aware { text_of(&p["metadata"][ext]["lines"]) } else { None } } }
-                else { Part::Url { url: s(p, "url")?.into(), media_type } });
+            parts.push(if let Some(t) = p["text"].as_str() {
+                Part::Text { text: t.into() }
+            } else if let Some(d) = p.get("data") {
+                Part::Data {
+                    data: d.clone(),
+                    media_type,
+                }
+            } else if let Some(r) = p["raw"].as_str() {
+                Part::File {
+                    path: None,
+                    blob: Some(b.take_b64(r)?),
+                    media_type,
+                    lines: if aware {
+                        text_of(&p["metadata"][ext]["lines"])
+                    } else {
+                        None
+                    },
+                }
+            } else {
+                Part::Url {
+                    url: s(p, "url")?.into(),
+                    media_type,
+                }
+            });
         }
-        let mut f = Fields::from_iter([("id".into(), m["messageId"].clone()), ("thread".into(), m["contextId"].clone()), ("parts".into(), serde_json::to_value(parts)?)]);
-        if aware { merge(&mut f, m["metadata"].get(ext))?; }
+        let mut f = Fields::from_iter([
+            ("id".into(), m["messageId"].clone()),
+            ("thread".into(), m["contextId"].clone()),
+            ("parts".into(), serde_json::to_value(parts)?),
+        ]);
+        if aware {
+            merge(&mut f, m["metadata"].get(ext))?;
+        }
         Ok(f)
     }
 }
