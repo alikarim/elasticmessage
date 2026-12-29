@@ -81,6 +81,11 @@ async function* lines(input) {
   if (rest) yield rest;
 }
 
+// Without the original token a rounded integer looks like a valid, different value.
+if (JSON.parse('9007199254740993', (_key, _value, context) => context?.source) !== '9007199254740993') {
+  throw new Error('The message reader needs JSON.parse source support (Node.js 22 or newer).');
+}
+
 for await (const line of lines(process.stdin)) {
   let answer;
   try { answer = { hash: read(line) }; } catch (e) { if (e !== 'refused' && !(e instanceof SyntaxError)) throw e; answer = { refused: true }; }

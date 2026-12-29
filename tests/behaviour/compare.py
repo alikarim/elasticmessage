@@ -10,8 +10,22 @@ sys.dont_write_bytecode = True
 from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).parent
 def ask(driver, trace):
-    p = subprocess.run(shlex.split(driver), input="".join(json.dumps(q) + "\n" for q in trace), capture_output=True, text=True, timeout=30); a = [json.loads(l) for l in p.stdout.split("\n") if l] # splitlines would also split inside a text
-    return a + [{"crashed": p.stderr[-300:]}] * (len(trace) - len(a))
+    p = subprocess.run(shlex.split(driver), input="".join(json.dumps(q) + "\n" for q in trace),
+                       capture_output=True, text=True, timeout=30)
+    if p.returncode:
+        raise RuntimeError(f"{driver} exited with {p.returncode}: {p.stderr[-300:]}")
+    # splitlines would also split inside a JSON string containing U+2028.
+    answers = [json.loads(line) for line in p.stdout.split("\n") if line]
+    if len(answers) != len(trace):
+        raise RuntimeError(f"{driver} returned {len(answers)} answers for {len(trace)} questions")
+    for i, answer in enumerate(answers, 1):
+        if not isinstance(answer, dict) or not (
+            answer.keys() == {"ok"} or
+            (answer.keys() == {"error"} and isinstance(answer["error"], str) and answer["error"])
+        ):
+            raise RuntimeError(f"{driver} returned an invalid answer at question {i}")
+    return answers
+
 def generate(seed, steps=60):
     r = random.Random(seed); n = r.choice([2, 2, 3, 4]); names = [f"a{i}" for i in range(n)]; at = 1000; t = []; live = {}; last = {}; sent = []; claims = []; c = 0; k = 0
     def add(op, **f): t.append({"at": at, "op": op} | f)
@@ -66,7 +80,11 @@ def generate(seed, steps=60):
 NAMES = False # with --names, two refusals with different errors count as a disagreement too
 def first_difference(a, b, t):
     for i, (x, y) in enumerate(zip(ask(a, t), ask(b, t))):
-        if x != y and (NAMES or not ("error" in x and "error" in y)): return i, x, y
+        if not NAMES and "error" in x and "error" in y:
+            continue
+        # Python equality treats True as 1 even deep inside a reply.
+        if json.dumps(x, sort_keys=True) != json.dumps(y, sort_keys=True):
+            return i, x, y
 def shorten(a, b, t):
     """Removes whatever the disagreement does not need. The last question must stay the one that is answered differently."""
     i, _, _ = first_difference(a, b, t); t = t[:i + 1]; size = max(1, len(t) // 2); op = t[-1]["op"]

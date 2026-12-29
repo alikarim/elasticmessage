@@ -21,24 +21,45 @@ def suite():
     return json.loads(pkgutil.get_data("em_suite", "suite.json"))
 class Trouble(Exception): pass
 def ask(cmd, lines, limit):
-    """Its answers, and what went wrong if there are too few."""
-    try: p = subprocess.run(cmd, input="".join(l + "\n" for l in lines).encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=limit); out, err, why = p.stdout, p.stderr, f"it ended with code {p.returncode}"
-    except subprocess.TimeoutExpired as e: out, err, why = e.stdout or b"", e.stderr or b"", f"no answer within {limit} seconds"
-    except OSError as e: raise Trouble(f"cannot start {cmd[0]}: {e.strerror}")
+    """Keep partial answers for diagnostics, reject a bad run even after a full reply."""
+    try:
+        p = subprocess.run(cmd, input="".join(l + "\n" for l in lines).encode(),
+                           capture_output=True, timeout=limit)
+        out, err = p.stdout, p.stderr
+        failure = f"it ended with code {p.returncode}" if p.returncode else ""
+    except subprocess.TimeoutExpired as e:
+        out, err, failure = e.stdout or b"", e.stderr or b"", f"timeout after {limit} seconds"
+    except OSError as e:
+        raise Trouble(f"cannot start {cmd[0]}: {e.strerror}")
     answers = []
-    for l in out.decode("utf-8", "replace").split("\n"): # a line ends at a line feed only
-        if not l.strip(): continue
-        try: answers.append(json.loads(l))
-        except ValueError: return answers, f"this line is not JSON: {l[:120]!r}"
-    return answers, why + (": " + err.decode("utf-8", "replace").strip()[-300:] if err.strip() else "")
+    for line in out.split(b"\n"):
+        if not line.strip():
+            continue
+        try:
+            answers.append(json.loads(line.decode("utf-8")))
+        except ValueError:
+            failure = f"this line is not UTF-8 JSON: {line[:120]!r}"
+            break
+    why = failure or f"expected {len(lines)} answers, received {len(answers)}"
+    if err.strip():
+        why += ": " + err.decode("utf-8", "replace").strip()[-300:]
+    if len(answers) > len(lines) or (failure and len(answers) == len(lines)):
+        raise Trouble(f"{cmd[0]}: {why}")
+    return answers, why
+
+def same(a, b):
+    # Python's == treats True and 1 as equal, even inside lists and objects.
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
 def compare(want, got):
     """'same', 'look' where the specification leaves a choice that a trace cannot know, or 'other'."""
-    if json.dumps(want, sort_keys=True) == json.dumps(got, sort_keys=True): return "same" # not ==, for which 1 is True
-    if isinstance(want, dict) and isinstance(got, dict) and "error" in want and "error" in got: return "look"
+    if same(want, got): return "same"
+    if (isinstance(want, dict) and isinstance(got, dict) and set(want) == set(got) == {"error"}
+            and isinstance(got["error"], str) and got["error"]): return "look"
     a, b = [x.get("ok") if isinstance(x, dict) else None for x in (want, got)]
-    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and set(got) == {"ok"}:
         note = lambda x: isinstance(x, dict) and set(x) == {"notice"}; both = list(zip(a, b))
-        if all(x == y or note(x) and note(y) for x, y in both) and Counter(x["notice"] for x in a if note(x)) == Counter(str(y["notice"]) for y in b if note(y)): return "look"
+        if all(same(x, y) or note(x) and note(y) for x, y in both) and Counter(x["notice"] for x in a if note(x)) == Counter(str(y["notice"]) for y in b if note(y)): return "look"
     return "other"
 def trace(cmd, t, limit, strict=False):
     got, why = ask(cmd, [json.dumps(s["ask"]) for s in t["steps"]], limit); look = []
@@ -68,7 +89,7 @@ def main():
             M = [m for m in s["messages"] if mine(m)]; got, why = ask(shlex.split(o.reader), [m["message"] for m in M], o.timeout)
             if M and not got: raise Trouble(f"the reader answered nothing: {why}")
             for n, m in enumerate(M):
-                g = got[n] if n < len(got) else None; ok = g == m["answer"]; results["message " + m["case"]] = (m["rules"], None if ok else {"message": m["message"][:300], "expected": m["answer"], **({"got": g} if n < len(got) else {"trouble": why})})
+                g = got[n] if n < len(got) else None; ok = same(g, m["answer"]); results["message " + m["case"]] = (m["rules"], None if ok else {"message": m["message"][:300], "expected": m["answer"], **({"got": g} if n < len(got) else {"trouble": why})})
     except Trouble as e: print(f"em-conform: {e}", file=sys.stderr); return 2
     ran = {}; broken = {}
     for name, (rules, bad) in results.items():

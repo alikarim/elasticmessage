@@ -101,14 +101,14 @@ The [interoperability suite](specs/10-conformance.md) tests **18 integrations**,
 
 ![Eighteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The table below names them.](website/public/protocols.svg)
 
-GitHub Actions tests 15 integrations (210 directional pairs) on pushes to main and on pull requests. The full 306-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.
+On pull requests and pushes to main, [GitHub Actions](.github/workflows/interop.yml) tests all 306 directional pairs across 18 formats and transports. Docker runs NATS, RabbitMQ, and Kafka.
 
 | How the message travels | Tested integrations |
 | --- | --- |
 | Translated into the protocol’s own fields (6) | CloudEvents, gRPC, A2A, MCP, ACP, AG-UI |
 | Carried as EM JSON (12) | Unix socket, stdio, HTTP, SSE, WebSocket, webhook, MQTT, NATS, AMQP (RabbitMQ), Kafka, SSH, FTP |
 
-For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. Both the sender and the receiver are this project’s own code, so this does not yet show that it works with another vendor’s program. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
+For example, the suite decodes an MCP message into EM, carries it over Kafka, and checks that the resulting EM message has the original hash. This project supplies both endpoints for the pair tests. Separate [SDK tests](tests/README.md#official-sdk-round-trips) send messages through the official A2A and MCP Python SDKs using local echo handlers. Compatibility with hosted agents remains untested. A2A rejects local file paths, and only A2A, MCP, and ACP transfer file contents.
 
 [Run the interoperability tests](tests/README.md#interoperability) · [Explore the mappings](specs/protocols/translation.md)
 
@@ -146,7 +146,11 @@ cargo build --locked --release -p em
 
 Your coding agent can help you set it up: copy the folder [`skills/elastic-message`](skills/elastic-message/SKILL.md) into your project, to `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. You start the agents yourself.
 
+[Adapter tests](crates/em/tests/processes.rs) use stand-ins for host programs. The [live probes](probes/NATIVE.md) describe what was checked with real agents. [Antigravity](specs/adapters/agy.md) can lose changes to a brief when the host shortens its conversation.
+
 The broker stores messages in a local SQLite database, without encryption. See the [security model](specs/04-security.md) before sharing sensitive information.
+
+The [reference broker](crates/README.md) serves up to 128 simultaneous socket connections. It allows 1 MiB per request before the newline, 30 seconds to read a request, a 30-second write timeout, and up to 300 seconds per delivery wait.
 
 ## Conformance
 
@@ -158,6 +162,8 @@ python3 website/public/em-conform \
 ```
 
 Expect `PARTIAL` in several areas. It means that every rule this file can test has passed. The others cannot be tested by asking a broker, or have no portable test yet; the coverage report below shows how each one is checked. To test your own broker, replace the Node.js command with a [driver](tests/behaviour/README.md) that reads one JSON call per line and writes one response per line.
+
+The [Rust and JavaScript comparison](probes/SECOND-BROKER.md) checks whether both brokers make the same decisions. The [recorded traces](tests/behaviour/vectors) also check expected answers, so they can catch a mistake shared by both brokers.
 
 The [coverage report](tests/coverage/REPORT.md) lists every requirement and its tests. It keeps apart what is verified for the reference broker and what any implementation can test.
 

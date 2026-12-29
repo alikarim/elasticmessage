@@ -100,15 +100,22 @@ def broken(text, b):
 def ask(cmd, lines):
     try: p = subprocess.run(cmd, input="".join(l + "\n" for l in lines), capture_output=True, text=True, timeout=20)
     except subprocess.TimeoutExpired: return [None] * len(lines)
-    a = [json.loads(l) for l in p.stdout.split("\n") if l]; return a + [None] * (len(lines) - len(a))
+    a = [json.loads(l) for l in p.stdout.split("\n") if l]
+    if p.returncode or len(a) > len(lines):
+        return [None] * len(lines)
+    return a + [None] * (len(lines) - len(a))
+
+def same(a, b):
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
 def failed_traces(cmd, only=None):
     out = set()
     for name, L in TRACES.items():
         if only is not None and name not in only: continue
         q = [l for l in L if "ask" in l]
-        if ask(cmd, [json.dumps(l["ask"]) for l in q]) != [l["answer"] for l in q]: out.add(name)
+        if not same(ask(cmd, [json.dumps(l["ask"]) for l in q]), [l["answer"] for l in q]): out.add(name)
     return out
-def failed_messages(cmd, only=None): return {f"message:{m['case']}" for m, a in zip(MESSAGES, ask(cmd, [m["message"] for m in MESSAGES])) if a != m["answer"]}
+def failed_messages(cmd, only=None): return {f"message:{m['case']}" for m, a in zip(MESSAGES, ask(cmd, [m["message"] for m in MESSAGES])) if not same(a, m["answer"])}
 def cargo(root, target, limit, *args): return subprocess.run(["cargo", "test", "--offline", "--locked", *args], cwd=root, env=os.environ | {"CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=limit)
 def needs(crate, file):
     """The features without which Cargo does not build this file of tests, as its package says."""

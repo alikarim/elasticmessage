@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=edd1e65d">
+<link rel="stylesheet" href="site.css?v=e43f3f0b">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="current">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1>Behaviour traces</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="current">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="behaviour-traces">Behaviour traces</h1>
 <p>A way to put the same questions to any broker, and to compare the answers. It needs no agent, socket or clock.</p>
 <p>A <strong>driver</strong> is a program around a broker. It reads one JSON object per line and writes one JSON object per line, in the same order, flushing after each. It starts with an empty store and ends at the end of the input. This page says only how to ask. <strong>What the right answer is, the specification says.</strong></p>
 <h2 id="vectors">Vectors</h2>
@@ -33,7 +33,7 @@
 <h2 id="every-line">Every line</h2>
 <p><code>at</code> is the time in whole seconds. It never goes back. The broker has no other time. <code>tick</code> is one run of <a href="broker.html#time">its clock</a>, which ends sessions, claims and pauses.</p>
 <p><strong>The limits do not wait for a <code>tick</code>.</strong> Whatever is over at the <code>at</code> of a line acts first, for any message, also if the line only reads or is then refused. Only then does the line do what it asks. In which order they act, <a href="broker.html#time">the rules</a> say.</p>
-<p>Where two brokers refuse with different names, the comparison lists it apart, because <a href="broker.html#which-error">several may be right</a>.</p>
+<p>By default, <code>compare.py random</code> counts two refusals as agreement because <a href="broker.html#which-error">several errors may be right</a>. Add <code>--names</code> to compare error names too. A driver must exit successfully and return exactly one answer per question, each with just an <code>ok</code> value or a nonempty <code>error</code> string. Run <code>python3 tests/behaviour/test_compare.py</code> to check the comparison tool.</p>
 <p>Ids and names have the forms of the <a href="message.schema.json">schema</a>.</p>
 <p>The answer is <code>{&quot;ok&quot;: VALUE}</code>, or <code>{&quot;error&quot;: NAME}</code> with a name from the <a href="protocol.html#errors">errors</a>. <code>VALUE</code> is <code>null</code> where nothing else is said below.</p>
 <table>
