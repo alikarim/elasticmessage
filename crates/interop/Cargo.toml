@@ -2,6 +2,7 @@
 name = "em-interop"
 version = "0.3.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 license.workspace = true
 repository.workspace = true
@@ -43,3 +44,6 @@ unftp-sbe-fs = "0.4.3"
 [build-dependencies]
 protox = "0.10.0"
 tonic-prost-build = "0.14.11"
+
+[lints]
+workspace = true

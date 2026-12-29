@@ -2,6 +2,7 @@
 name = "em"
 version = "0.3.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 license.workspace = true
 repository.workspace = true
@@ -33,3 +34,6 @@ required-features = ["test-clock"]
 [dev-dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
+
+[lints]
+workspace = true

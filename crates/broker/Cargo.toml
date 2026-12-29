@@ -2,6 +2,7 @@
 name = "em-broker"
 version = "0.3.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 license.workspace = true
 repository.workspace = true
@@ -23,3 +24,6 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 
 [dev-dependencies]
 rusqlite = { version = "0.44", features = ["bundled", "trace"] }
+
+[lints]
+workspace = true

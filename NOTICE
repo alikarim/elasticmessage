@@ -1,2 +1,7 @@
 Elastic Message
 Copyright 2026 Ali Karim and contributors
+
+The em executable includes third-party Rust crates and bundled SQLite.
+For the exact target-specific dependency list, copyright notices and license
+texts, run python3 scripts/notices.py in the locked source checkout. Sona
+ships the generated text as ThirdPartyNotices-ElasticMessage.txt.

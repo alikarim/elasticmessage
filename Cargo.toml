@@ -2,7 +2,13 @@
 resolver = "3"
 members = ["crates/protocol", "crates/clock", "crates/peer", "crates/broker", "crates/client", "crates/tools", "crates/adapter-claude", "crates/adapter-codex", "crates/adapter-agy", "crates/adapter-pi", "crates/adapter-model", "crates/adapter-mcp", "crates/em", "crates/interop"]
 
+[workspace.lints.clippy]
+correctness = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+
 [workspace.package]
+rust-version = "1.95"
 license = "Apache-2.0"
 repository = "https://github.com/alikarim/elasticmessage"
 homepage = "https://elasticmessage.com"

@@ -155,7 +155,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
         "request.checked" => { g.b.checked(&who, &id(), attempt()?, p["key"].as_str().unwrap_or(""), p["found"].as_str().unwrap_or(""), p["note"].as_str().unwrap_or(""), now)?; Value::Null }
         "request.retry" => { person()?; g.b.retry(&who, &id(), attempt()?, seen()?, now)?; Value::Null }
         "request.close" => { person()?; g.b.close(&who, &id(), attempt()?, seen()?, now)?; Value::Null }
-        m => return refuse("unknown_method", format!("no method `{m}`")),
+        m => return refuse("unknown_method", format!("no method `{m}`. Check the name")),
     };
     drop(g); s.1.notify_all();
     Ok(r)

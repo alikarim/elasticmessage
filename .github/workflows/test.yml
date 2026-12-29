@@ -40,6 +40,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: cargo fetch --locked
+      - run: python3 scripts/notices.py > "$RUNNER_TEMP/em-notices.txt"
+      - run: python3 tests/coverage/coverage.py
+      # The report in the repository has to be what the tests say.
+      - run: git diff --exit-code -- tests/coverage
+  coverage-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fetch --locked
+      - run: python3 scripts/notices.py > "$RUNNER_TEMP/em-notices.txt"
       - run: python3 tests/coverage/coverage.py
       # The report in the repository has to be what the tests say.
       - run: git diff --exit-code -- tests/coverage

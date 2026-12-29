@@ -1,4 +1,4 @@
--- Elastic Message broker store, version 2 (SQLite). The broker reads this file; there is no second copy.
+-- Elastic Message broker store, version 3 (SQLite). The broker reads this file; there is no second copy.
 -- Times are the broker's clock in seconds. They measure durations; order always comes from seq.
 
 CREATE TABLE agents (
@@ -43,8 +43,8 @@ CREATE TABLE deliveries (
   recipient    TEXT NOT NULL REFERENCES agents(name),
   state        TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','claimed','injected','expired','failed')),
   claimed_by   TEXT REFERENCES sessions(id),
-  claim_gen    INTEGER NOT NULL DEFAULT 0, -- raised at each claim and never lowered; a confirm with an older one does nothing
-  attempts     INTEGER NOT NULL DEFAULT 0, -- claims since the message was sent or retried; not the attempt of the request (A1)
+  claim_gen    INTEGER NOT NULL DEFAULT 0 CHECK (claim_gen >= 0), -- raised at each claim and never lowered; a confirm with an older one does nothing
+  attempts     INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5), -- claims since the message was sent or retried; not the attempt of the request (A1)
   lease_until  INTEGER,
   not_before   INTEGER,          -- released unshown (D2): nobody is handed it before
   deliver_at   INTEGER,                    -- the delivery limit, until it is met or has acted
@@ -60,10 +60,11 @@ CREATE INDEX deliveries_limit ON deliveries(deliver_at) WHERE deliver_at IS NOT 
 CREATE TABLE claims (
   message_seq  INTEGER NOT NULL,
   recipient    TEXT NOT NULL,
-  gen          INTEGER NOT NULL,
+  gen          INTEGER NOT NULL CHECK (gen > 0),
   session      TEXT NOT NULL REFERENCES sessions(id),
-  released     INTEGER NOT NULL DEFAULT 0, -- never shown (D2)
-  old          INTEGER NOT NULL DEFAULT 0, -- the conversation of the session changed afterwards
+  released     INTEGER NOT NULL DEFAULT 0 CHECK (released IN (0,1)), -- never shown (D2)
+  old          INTEGER NOT NULL DEFAULT 0 CHECK (old IN (0,1)), -- the conversation of the session changed afterwards
+  FOREIGN KEY (message_seq, recipient) REFERENCES deliveries(message_seq, recipient),
   PRIMARY KEY (message_seq, recipient, gen)
 );
 CREATE INDEX claims_session ON claims(session);
@@ -81,14 +82,14 @@ CREATE TABLE obligations (
   asked_at     INTEGER NOT NULL,                 -- the sending, or the last time the person gave it back; limits count from here
   start_at     INTEGER,                          -- the start limit, until it is met or has acted
   outcome_at   INTEGER,                          -- the outcome limit, until it has acted
-  accepted_ever INTEGER NOT NULL DEFAULT 0,
-  interrupted  INTEGER NOT NULL DEFAULT 0,       -- a task whose present attempt was interrupted (I1)
+  accepted_ever INTEGER NOT NULL DEFAULT 0 CHECK (accepted_ever IN (0,1)),
+  interrupted  INTEGER NOT NULL DEFAULT 0 CHECK (interrupted IN (0,1)),       -- a task whose present attempt was interrupted (I1)
   checked      TEXT CHECK (checked IN ('asked','not_done','unclear')), -- what the receiver said last about the present attempt (C4)
   given_first  INTEGER,                          -- when it was handed over first, in any attempt, and last (C2)
   given_last   INTEGER,
   taken        INTEGER NOT NULL DEFAULT 0,       -- accepted or reported on in the present attempt: too late to decline (S3)
   time_unknown INTEGER NOT NULL DEFAULT 0,       -- the computer restarted since the sending (T4)
-  attempt      INTEGER NOT NULL DEFAULT 1,       -- raised each time the person gives it back (A1)
+  attempt      INTEGER NOT NULL DEFAULT 1 CHECK (attempt > 0),       -- raised each time the person gives it back (A1)
   cause        TEXT,                             -- of the last change: a limit or time_unknown
   late         TEXT                              -- how the outcome is marked: late, unknown or not at all
 );
@@ -98,7 +99,7 @@ CREATE INDEX obligations_outcome ON obligations(outcome_at) WHERE outcome_at IS 
 CREATE TABLE findings (
   n            INTEGER PRIMARY KEY,
   message_seq  INTEGER NOT NULL REFERENCES obligations(message_seq),
-  attempt      INTEGER NOT NULL,
+  attempt      INTEGER NOT NULL CHECK (attempt > 0),
   key          TEXT NOT NULL,
   no           INTEGER NOT NULL,
   found        TEXT NOT NULL CHECK (found IN ('not_done','unclear')),
@@ -112,7 +113,7 @@ CREATE TABLE grants (
   sender       TEXT NOT NULL,
   content      TEXT NOT NULL,
   message_seq  INTEGER NOT NULL REFERENCES obligations(message_seq),
-  attempt      INTEGER NOT NULL,
+  attempt      INTEGER NOT NULL CHECK (attempt > 0),
   holds        INTEGER NOT NULL
 );
 -- Ids whose message was answered as a repeat of an earlier one. A lost answer must not make new work of them (P4).
@@ -141,6 +142,10 @@ CREATE TRIGGER events_fixed     BEFORE UPDATE ON obligation_events BEGIN SELECT 
 CREATE TRIGGER events_kept      BEFORE DELETE ON obligation_events BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
 -- A closed obligation stays closed.
 CREATE TRIGGER closed_is_closed BEFORE UPDATE OF state ON obligations
+  WHEN OLD.state IN ('answered','failed','declined','expired','cancelled')
+  BEGIN SELECT RAISE(ABORT, 'the obligation is closed'); END;
+
+CREATE TRIGGER IF NOT EXISTS closed_is_kept BEFORE DELETE ON obligations
   WHEN OLD.state IN ('answered','failed','declined','expired','cancelled')
   BEGIN SELECT RAISE(ABORT, 'the obligation is closed'); END;
 

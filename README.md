@@ -197,3 +197,21 @@ We’re looking for independent implementations. If you have to guess how a call
 ## License
 
 The protocol, reference implementations, documentation, tests, and website are licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for attribution. The [third-party schemas](tests/official/README.md) and [Inter font](website/public/Inter-LICENSE.txt) retain their own licenses.
+
+### CLI compatibility and packaging
+
+Use Rust 1.95 or newer. Run `em --version` for the executable and protocol versions.
+`em status --json` includes `schema_version` (currently 1), `protocol` (currently
+`em/0.3`), `agents` and `requests`. Add `--all` to include closed requests. Unknown
+commands, malformed decision arguments and unsupported status options exit 2.
+Runtime failures exit 1. Both `em retry -- ID` and `em close -- ID` also accept the legacy spelling without `--`. In `em run`, `--` separates the host's own arguments.
+
+Use regular files for the brief and its one-shot update. A final symlink is
+rejected. Keep the containing directory outside writable project folders.
+The stored-message JSON Schema checks object structure. Also run the protocol
+validator for the combined 8,000-character text and canonical data limit across
+parts. The portable message cases exercise both Rust and JavaScript readers.
+
+Generate the dependency notices for the build host from this checkout with
+`python3 scripts/notices.py > ThirdPartyNotices-ElasticMessage.txt` and ship
+the file with the binary.

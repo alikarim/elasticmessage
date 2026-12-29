@@ -33,9 +33,15 @@ pub struct Client {
 impl Client {
     pub fn call_in(&self, method: &str, params: Value, limit: Duration) -> anyhow::Result<Value> {
         let mut s = UnixStream::connect(self.home.join("broker.sock"))?;
-        s.set_read_timeout(Some(limit))?; s.set_write_timeout(Some(limit))?;
-        s.write_all((json!({"v": VERSION, "id": 1, "method": method, "params": params}).to_string() + "\n").as_bytes())?;
-        let mut l = String::new(); BufReader::new(s).read_line(&mut l)?;
+        s.set_read_timeout(Some(limit))?;
+        s.set_write_timeout(Some(limit))?;
+        s.write_all(
+            (json!({"v": VERSION, "id": 1, "method": method, "params": params}).to_string() + "\n")
+                .as_bytes(),
+        )?;
+        let l = frames(BufReader::new(s), 16 * 1024 * 1024)
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("broker disconnected before replying"))??;
         let mut a: Value = serde_json::from_str(&l)?;
         if let Some(m) = a["error"]["message"].as_str() {
             if a["error"]["code"] == em_protocol::number("rate_limited") && a["error"]["data"]["name"] == "rate_limited" {
@@ -48,9 +54,23 @@ impl Client {
     /// Waits for messages, also across a restart of the broker. None when it is over: replaced, or the session or broker is gone.
     /// `brief`: the person has something to say, see there.
     pub fn wait(&self, only_idle: bool) -> Option<String> {
-        if std::env::var_os(brief::VARIABLE).is_none() { return self.wait_for_messages(only_idle); }
-        let (tell, told) = std::sync::mpsc::channel(); let c = self.clone(); std::thread::spawn(move || tell.send(c.wait_for_messages(only_idle)));
-        loop { match told.recv_timeout(Duration::from_secs(1)) { Ok(r) => return r, Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None, Err(_) => if self.brief_wakes(Duration::from_secs(1)) { return Some("brief".into()); } } }
+        if !brief::configured() {
+            return self.wait_for_messages(only_idle);
+        }
+        let (tell, told) = std::sync::mpsc::channel();
+        let c = self.clone();
+        std::thread::spawn(move || tell.send(c.wait_for_messages(only_idle)));
+        loop {
+            match told.recv_timeout(Duration::from_secs(1)) {
+                Ok(r) => return r,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None,
+                Err(_) => {
+                    if self.brief_wakes(Duration::from_secs(1)) {
+                        return Some("brief".into());
+                    }
+                }
+            }
+        }
     }
     fn wait_for_messages(&self, only_idle: bool) -> Option<String> {
         let mut lost = 0;
@@ -108,4 +128,49 @@ pub fn notice(name: &str, tasks: &[String]) -> String {
     let start = std::time::Instant::now(); assert!(c("exit 3").ensure().unwrap_err().to_string().contains("did not start")); assert!(start.elapsed() < Duration::from_secs(3), "it had failed already");
     let s = sock.clone(); let h = std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(4)); std::os::unix::net::UnixListener::bind(s).unwrap() });
     c("sleep 5").ensure().unwrap(); assert!(start.elapsed() >= Duration::from_secs(4)); drop(h.join().unwrap()); std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// Never parse a prefix or continue from the middle of a bad frame.
+pub fn frames(reader: impl std::io::BufRead, limit: usize) -> impl Iterator<Item = std::io::Result<String>> {
+    bounded_lines(reader, limit, false)
+}
+
+/// One-shot MCP tools may close stdin immediately after their last JSON value.
+pub fn bounded_lines(
+    mut reader: impl std::io::BufRead,
+    limit: usize,
+    accept_eof: bool,
+) -> impl Iterator<Item = std::io::Result<String>> {
+    use std::io::{Error, ErrorKind, Read};
+    let mut stopped = false;
+    std::iter::from_fn(move || {
+        if stopped { return None; }
+        stopped = true;
+        let mut line = String::new();
+        match reader.by_ref().take(limit as u64 + 1).read_line(&mut line) {
+            Ok(0) => None,
+            Ok(_) if line.ends_with('\n') => {
+                stopped = false;
+                line.pop();
+                Some(Ok(line))
+            }
+            Ok(n) if accept_eof && n <= limit => Some(Ok(line)),
+            Ok(_) => Some(Err(Error::new(ErrorKind::InvalidData, "oversized or incomplete frame"))),
+            Err(e) => Some(Err(e)),
+        }
+    })
+}
+
+#[test]
+fn stops_at_bad_frame() {
+    let mut lines = frames(&b"123\n1234\n12\n"[..], 3);
+    assert_eq!(lines.next().unwrap().unwrap(), "123");
+    assert!(lines.next().unwrap().is_err());
+    assert!(lines.next().is_none());
+    assert!(frames(&b"{}"[..], 8).next().unwrap().is_err());
+}
+
+/// Check an operator decision before opening a connection.
+pub fn decision_id(id: &str) -> bool {
+    em_protocol::id_ok(id, "msg_")
 }

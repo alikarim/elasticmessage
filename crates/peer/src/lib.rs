@@ -43,23 +43,57 @@ pub fn program(pid: i64) -> Option<std::path::PathBuf> {
 pub fn program(pid: i64) -> Option<std::path::PathBuf> { std::fs::read_link(format!("/proc/{pid}/exe")).ok() }
 pub fn alive(pid: i64, start: i64) -> bool { process(pid).is_some_and(|p| p.start == start) }
 
-pub struct Peer { pub chain: Vec<(i64, i64)>, pub tty: bool }
+pub struct Peer {
+    pub chain: Vec<(i64, i64)>,
+    pub tty: bool,
+}
 pub fn of(s: &UnixStream) -> Option<Peer> {
     let first = process(caller(s)?)?;
     let (mut chain, mut at) = (vec![], Some(first));
-    while let Some(p) = at { chain.push((p.pid, p.start)); at = if p.parent > 1 && chain.len() < 64 { process(p.parent) } else { None }; }
+    while let Some(p) = at {
+        if chain.len() >= 64 || chain.contains(&(p.pid, p.start)) {
+            return None;
+        }
+        chain.push((p.pid, p.start));
+        at = if p.parent > 1 { process(p.parent) } else { None };
+        if at.is_some_and(|parent| parent.start > p.start) {
+            return None;
+        }
+    }
     Some(Peer { chain, tty: first.tty })
 }
 #[cfg(target_os = "macos")]
 fn caller(s: &UnixStream) -> Option<i64> {
+    let (mut uid, mut gid) = (0, 0);
+    if unsafe { libc::getpeereid(s.as_raw_fd(), &mut uid, &mut gid) } != 0
+        || uid != unsafe { libc::geteuid() }
+    {
+        return None;
+    }
     let (mut pid, mut len) = (0i32, 4u32);
     (unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_LOCAL, libc::LOCAL_PEERPID, (&raw mut pid).cast(), &mut len) } == 0).then_some(pid as i64)
 }
 /// The process that connected. The number is 0 if this program cannot see it, as from outside its container.
 #[cfg(target_os = "linux")]
 fn caller(s: &UnixStream) -> Option<i64> {
-    let mut c = libc::ucred { pid: 0, uid: 0, gid: 0 }; let mut len = std::mem::size_of_val(&c) as u32;
-    (unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&raw mut c).cast(), &mut len) } == 0 && c.pid > 0).then_some(c.pid as i64)
+    let mut c = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
+    let mut len = std::mem::size_of_val(&c) as u32;
+    (unsafe {
+        libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&raw mut c).cast(),
+            &mut len,
+        )
+    } == 0
+        && c.uid == unsafe { libc::geteuid() }
+        && c.pid > 0)
+        .then_some(c.pid as i64)
 }
 
 #[cfg(test)]

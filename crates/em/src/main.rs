@@ -68,6 +68,11 @@ fn main() {
         })
         .unwrap_or_default();
     let c = Client { home, broker };
+    if matches!(a.first().map(String::as_str), Some("retry" | "close"))
+        && a.get(1).is_some_and(|arg| arg == "--")
+    {
+        a.remove(1);
+    }
     let r = match a.first().map(String::as_str) {
         Some("broker") => em_broker::server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
@@ -75,9 +80,17 @@ fn main() {
         Some("mcp") => match (a.get(1).map(String::as_str), a.get(2)) { (Some("--as"), Some(n)) => em_tools::through::serve(&c, n), (Some("--page"), Some(n)) => em_tools::serve(&c, n.parse().ok()), _ => em_tools::serve(&c, None) },
         Some("hook") => std::process::exit(match (a.get(1).and_then(|n| adapter(n)), a.get(2)) { (Some(x), Some(e)) => x.hook(&c, e), _ => 0 }),
         Some("run") => run(&c, &a[1..], composer),
-        Some("status") => status(&c, &a),
-        Some(k @ ("retry" | "close")) if (2..=4).contains(&a.len()) && a[2..].iter().all(|n| n.parse::<u64>().is_ok()) => c.call(&format!("request.{k}"), json!({"id": a[1], "attempt": a.get(2).and_then(|n| n.parse::<u64>().ok()), "findings": a.get(3).and_then(|n| n.parse::<u64>().ok())})).map(|_| println!("Done.")),
-        _ => { println!("{HELP}"); Ok(()) }
+        Some("status") if a[1..].iter().all(|x| matches!(x.as_str(), "--all" | "--json")) => status(&c, &a),
+        Some(k @ ("retry" | "close")) if (2..=4).contains(&a.len()) && em_client::decision_id(&a[1]) && a[2..].iter().all(|n| n.parse::<u64>().is_ok()) => c.call(&format!("request.{k}"), json!({"id": a[1], "attempt": a.get(2).and_then(|n| n.parse::<u64>().ok()), "findings": a.get(3).and_then(|n| n.parse::<u64>().ok())})).map(|_| println!("Done.")),
+        None | Some("--help" | "-h" | "help") => { println!("{HELP}"); Ok(()) }
+        Some("--version" | "-V") if a.len() == 1 => {
+            println!("em {} (em/0.3)", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        _ => {
+            eprintln!("Invalid command or arguments. See em --help.");
+            std::process::exit(2);
+        }
     };
     if let Err(e) = r {
         eprintln!("em: {e}");
@@ -107,14 +120,30 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
     let reference = last.clone().or_else(|| adapter.new_reference());
     let o = c.open(&name, host, reference.as_deref(), &tasks)?;
     // Not before: a start that is refused changes nothing.
-    let brief = match brief { Some(f) => {
-        // Also a link to it, or from it: who can replace the link can change what it says.
-        let inside = |x: &std::path::Path| project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p)));
-        let mut now = f.clone().into_os_string(); now.push(".now");
-        if inside(&f) || inside(now.as_ref()) { println!("Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"); }
-        em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
-    } None => { em_client::brief::none(); String::new() } };
-    if adapter.takes_tasks() { composer::start(c, &name, composer); }
+    let kept = brief
+        .as_ref()
+        .map(|_| c.home.join("run").join(format!("{name}.brief")));
+    let brief = match brief {
+        Some(f) => {
+            // Also a link to it, or from it: who can replace the link can change what it says.
+            let inside = |x: &std::path::Path| {
+                project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p)))
+            };
+            let mut now = f.clone().into_os_string();
+            now.push(".now");
+            if inside(&f) || inside(now.as_ref()) {
+                println!(
+                    "Note: the brief is inside the project. An agent that may change files there can change what it says for you.\n"
+                );
+            }
+            em_client::brief::begin(f, c.home.join("run").join(format!("{name}.brief")))?
+        }
+        None => String::new(),
+    };
+    em_client::brief::configure(kept)?;
+    if adapter.takes_tasks() {
+        composer::start(c, &name, composer);
+    }
     // While an agent runs, so does the broker.
     let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
     // Model hosts read the current text at inference time. Keep only the instructions.
@@ -173,6 +202,7 @@ fn connected(c: &Client, name: &str, title: &str, tasks: &[String], notice: &str
 fn host_process(c: &Client, adapter: &dyn Adapter, l: &Launch) -> anyhow::Result<i32> {
     use std::os::unix::process::CommandExt;
     let s = adapter.start(c, l)?; let (_beside, mut k) = (s.beside, s.command);
+    em_client::brief::for_host(&mut k);
     unsafe { k.pre_exec(|| { libc::signal(libc::SIGINT, libc::SIG_DFL); Ok(()) }); }
     let mut child = k.spawn().map_err(|e| anyhow::anyhow!("could not start {}: {e}", adapter.name()))?;
     // Asked to stop, we stop the agent and then leave in good order.
@@ -185,12 +215,95 @@ static ASKED: AtomicBool = AtomicBool::new(false);
 extern "C" fn pass_on(s: i32) { ASKED.store(true, Ordering::SeqCst); unsafe { libc::kill(CHILD.load(Ordering::SeqCst), s); } }
 fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
     c.ensure()?;
-    let (agents, reqs) = (c.call("participants.list", json!({}))?, c.call("requests.list", json!({"all": a.iter().any(|x| x == "--all")}))?);
-    if a.iter().any(|x| x == "--json") { println!("{}", json!({"agents": agents, "requests": reqs})); return Ok(()); }
+    let (agents, reqs) = (
+        c.call("participants.list", json!({}))?,
+        c.call(
+            "requests.list",
+            json!({"all": a.iter().any(|x| x == "--all")}),
+        )?,
+    );
+    if a.iter().any(|x| x == "--json") {
+        println!(
+            "{}",
+            json!({"schema_version": 1, "protocol": "em/0.3", "agents": agents, "requests": reqs})
+        );
+        return Ok(());
+    }
     let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
-    println!("Agents"); for g in agents.as_array().into_iter().flatten() { println!("  {:<16} {:<8} {}", s(g, "name"), s(g, "host"), s(g, "state")); }
-    let (you, rest): (Vec<_>, Vec<_>) = reqs.as_array().into_iter().flatten().partition(|r| matches!(r["state"].as_str(), Some("escalated" | "uncertain")));
-    for (title, l) in [("Needs you: em retry ID, or em close ID", you), ("Requests", rest)] { if !l.is_empty() { println!("\n{title}"); for r in l { println!("  {}{} {:<9} {} → {}: {}", s(r, "id"), { let (n, k) = (r["attempt"].as_i64().unwrap_or(1), r["findings_total"].as_i64().unwrap_or(0)); if k > 0 { format!(" {n} {k}") } else if n > 1 { format!(" {n}") } else { String::new() } }, s(r, "state"), s(r, "from"), s(r, "to"), r["parts"][0]["text"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(80).collect::<String>()); for f in r["findings"].as_array().into_iter().flatten() { let note = f["note"].as_str().unwrap_or(""); println!("      {}{} {} {}", s(r, "to"), f["attempt"].as_i64().filter(|n| *n > 1).map(|n| format!(" (attempt {n})")).unwrap_or_default(), if f["found"] == "not_done" { "looked and says that it was not done:" } else { "looked and cannot tell:" }, note.chars().map(|c| if c.is_control() { ' ' } else { c }).take(400).collect::<String>()); } } } }
+    println!("Agents");
+    for g in agents.as_array().into_iter().flatten() {
+        println!(
+            "  {:<16} {:<8} {}",
+            s(g, "name"),
+            s(g, "host"),
+            s(g, "state")
+        );
+    }
+    let (you, rest): (Vec<_>, Vec<_>) = reqs
+        .as_array()
+        .into_iter()
+        .flatten()
+        .partition(|r| matches!(r["state"].as_str(), Some("escalated" | "uncertain")));
+    for (title, l) in [
+        ("Needs you: em retry ID, or em close ID", you),
+        ("Requests", rest),
+    ] {
+        if !l.is_empty() {
+            println!("\n{title}");
+            for r in l {
+                println!(
+                    "  {}{} {:<9} {} → {}: {}",
+                    s(r, "id"),
+                    {
+                        let (n, k) = (
+                            r["attempt"].as_i64().unwrap_or(1),
+                            r["findings_total"].as_i64().unwrap_or(0),
+                        );
+                        if k > 0 {
+                            format!(" {n} {k}")
+                        } else if n > 1 {
+                            format!(" {n}")
+                        } else {
+                            String::new()
+                        }
+                    },
+                    s(r, "state"),
+                    s(r, "from"),
+                    s(r, "to"),
+                    r["parts"][0]["text"]
+                        .as_str()
+                        .unwrap_or("")
+                        .lines()
+                        .next()
+                        .unwrap_or("")
+                        .chars()
+                        .take(80)
+                        .collect::<String>()
+                );
+                for f in r["findings"].as_array().into_iter().flatten() {
+                    let note = f["note"].as_str().unwrap_or("");
+                    println!(
+                        "      {}{} {} {}",
+                        s(r, "to"),
+                        f["attempt"]
+                            .as_i64()
+                            .filter(|n| *n > 1)
+                            .map(|n| format!(" (attempt {n})"))
+                            .unwrap_or_default(),
+                        if f["found"] == "not_done" {
+                            "looked and says that it was not done:"
+                        } else {
+                            "looked and cannot tell:"
+                        },
+                        note.chars()
+                            .map(|c| if c.is_control() { ' ' } else { c })
+                            .take(400)
+                            .collect::<String>()
+                    );
+                }
+            }
+        }
+    }
     Ok(())
 }
 #[cfg(test)]

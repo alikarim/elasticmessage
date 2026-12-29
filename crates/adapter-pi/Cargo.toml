@@ -2,6 +2,7 @@
 name = "em-adapter-pi"
 version = "0.3.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 license.workspace = true
 repository.workspace = true
@@ -12,3 +13,6 @@ description = "Connects Pi to Elastic Message"
 em-client = { path = "../client" }
 anyhow = "1.0.105"
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

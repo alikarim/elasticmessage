@@ -127,10 +127,10 @@ fn check_value(v: &Value, depth: usize) -> Result<(), Refusal> {
         _ => Ok(()),
     }
 }
-fn id_ok(s: &str, prefix: &str) -> bool {
+pub fn id_ok(s: &str, prefix: &str) -> bool {
     s.strip_prefix(prefix).is_some_and(|r| (10..=26).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_uppercase()))
 }
-fn name_ok(s: &str) -> bool {
+pub fn name_ok(s: &str) -> bool {
     s.len() <= 32 && s.starts_with(|c: char| c.is_ascii_lowercase()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 pub fn blob_ok(s: &str) -> bool { s.strip_prefix("sha256:").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))) }

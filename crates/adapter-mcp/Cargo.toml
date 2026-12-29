@@ -2,6 +2,7 @@
 name = "em-adapter-mcp"
 version = "0.3.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 license.workspace = true
 repository.workspace = true
@@ -15,3 +16,6 @@ em-tools = { path = "../tools" }
 anyhow = "1.0.105"
 libc = "0.2"
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

@@ -33,7 +33,7 @@ Requests
 exit 0
 
 $ em status --json
-{"agents":[{"host":"claude","name":"a","pid":N,"project":"DIR/proj","state":"idle","you":false},{"host":"codex","name":"b","pid":N,"project":"DIR/proj","state":"idle","you":false}],"requests":[{"age_s":N,"answers":[],"asked_at":N,"attempt":1,"attempt_age_s":N,"checked":null,"deliver_within_s":null,"delivery_limit_open":false,"expires_in_s":1800,"findings":[],"findings_total":0,"from":"b","history":[{"at":N,"cause":"MSG","event":"opened"}],"id":"MSG","interrupted":false,"kind":"ask","late":null,"note":"","parts":[{"text":"Which port?","type":"text"}],"reminders":0,"sent_at":N,"shown":true,"start_limit_open":false,"start_within_s":null,"state":"open","thread":"thr_N","time_unknown":false,"to":"a","waits_for":null,"why":null}]}
+{"agents":[{"host":"claude","name":"a","pid":N,"project":"DIR/proj","state":"idle","you":false},{"host":"codex","name":"b","pid":N,"project":"DIR/proj","state":"idle","you":false}],"protocol":"em/0.3","requests":[{"age_s":N,"answers":[],"asked_at":N,"attempt":1,"attempt_age_s":N,"checked":null,"deliver_within_s":null,"delivery_limit_open":false,"expires_in_s":1800,"findings":[],"findings_total":0,"from":"b","history":[{"at":N,"cause":"MSG","event":"opened"}],"id":"MSG","interrupted":false,"kind":"ask","late":null,"note":"","parts":[{"text":"Which port?","type":"text"}],"reminders":0,"sent_at":N,"shown":true,"start_limit_open":false,"start_within_s":null,"state":"open","thread":"thr_N","time_unknown":false,"to":"a","waits_for":null,"why":null}],"schema_version":1}
 exit 0
 
 $ em run
