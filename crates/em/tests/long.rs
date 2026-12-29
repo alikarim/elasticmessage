@@ -114,12 +114,45 @@ fn cancel(w: &World, id: &str) { assert!(w.tool("a", "cancel", json!({"id": id, 
 #[test] fn closed_by_the_person_while_kept_is_not_shown() {
     let w = pair(); let q = ask(&w, "a", "b", &body('1'), None); w.hook("b", "tool"); person(&w, "close", &q); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("The person closed this request"), "{got}");
 }
-#[test] fn expired_while_kept_is_not_shown() {
+#[test]
+fn expired_while_kept_is_not_shown() {
     // The hook has to come before the end of the request. On a slow computer that takes a longer life.
     for life in [1, 3, 9] {
-        let w = pair(); let f = w.file("ask"); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": life, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
-        let r = w.run("a", &format!("{NC} {}/broker.sock < {}", w.home(), f.display())); assert!(r.contains("msg_"), "{r}"); let Some(signal) = put(&w.hook("b", "tool")) else { assert_eq!(w.status()["requests"][0]["state"], "expired", "not given, so it was too late"); continue }; assert!(signal.contains("`inbox`"));
-        assert!(until(life + 3, || w.status()["requests"][0]["state"] == "expired")); let got = inbox(&w, "b"); assert!(!shows(&got, '1')); assert!(got.contains("Do not act on") && got.contains("no longer wanted"), "{got}"); return;
+        let w = pair();
+        let f = w.file("ask");
+        std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": "message.send", "params": {"kind": "ask", "to": ["b"], "expires_in_s": life, "parts": [{"type": "text", "text": body('1')}]}}).to_string() + "\n").unwrap();
+        let r = w.run(
+            "a",
+            &format!("{NC} {}/broker.sock < {}", w.home(), f.display()),
+        );
+        assert!(r.contains("msg_"), "{r}");
+        let Some(signal) = put(&w.hook("b", "tool")) else {
+            assert_eq!(
+                w.status()["requests"][0]["state"],
+                "expired",
+                "not given, so it was too late"
+            );
+            continue;
+        };
+        // A claim may expire before the hook can keep it. The next take then
+        // returns the broker's notice instead. Check this outcome, then still
+        // require a successful hold with a longer lifetime below.
+        if signal.contains("no longer wanted") {
+            assert!(signal.contains("from=\"broker\""));
+            assert!(!shows(&signal, '1'));
+            assert_eq!(w.status()["requests"][0]["state"], "expired");
+            assert!(!shows(&inbox(&w, "b"), '1'));
+            continue;
+        }
+        assert!(signal.contains("`inbox`"), "unexpected signal: {signal}");
+        assert!(until(life + 3, || w.status()["requests"][0]["state"] == "expired"));
+        let got = inbox(&w, "b");
+        assert!(!shows(&got, '1'));
+        assert!(
+            got.contains("Do not act on") && got.contains("no longer wanted"),
+            "{got}"
+        );
+        return;
     }
     panic!("the hook never came in time");
 }
