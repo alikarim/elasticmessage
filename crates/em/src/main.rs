@@ -4,11 +4,12 @@ use em_adapter_claude::Claude;
 use em_adapter_codex::{Codex, guard};
 use em_adapter_mcp::Mcp;
 use em_adapter_pi::Pi;
+use em_adapter_model::Model;
 use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, private_dir, private_file, project};
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
@@ -23,7 +24,7 @@ em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the num
                              the attempt, and how many findings there were";
 
 /// The agents that this app can start.
-const ADAPTERS: [&dyn Adapter; 5] = [&Claude, &Codex, &Agy, &Pi, &Mcp];
+const ADAPTERS: [&dyn Adapter; 7] = [&Claude, &Codex, &Agy, &Pi, &Model::Local, &Model::Server, &Mcp];
 fn adapter(name: &str) -> Option<&'static dyn Adapter> { ADAPTERS.into_iter().find(|a| a.name() == name) }
 /// This one executable is also the broker, the hooks, the tools and the guard.
 fn back(home: &Path, host: &str) -> anyhow::Result<Back> {
@@ -66,7 +67,7 @@ fn run(c: &Client, a: &[String]) -> anyhow::Result<()> {
     let brief = brief.map(|f| em_client::brief::check(&f)).transpose()?;
     // What can be known beforehand is, so that a start that must fail leaves no trace. Without a terminal the broker says why not.
     adapter.accepts(theirs)?;
-    if adapter.takes_tasks() && std::fs::File::open("/dev/tty").is_ok() && !std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(host).is_file()) { anyhow::bail!("{} was not found: no program `{host}` in PATH", adapter.title()); }
+    if adapter.takes_tasks() && std::fs::File::open("/dev/tty").is_ok() && !std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(adapter.executable()).is_file()) { anyhow::bail!("{} was not found: no program `{}` in PATH", adapter.title(), adapter.executable()); }
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());

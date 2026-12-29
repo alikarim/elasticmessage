@@ -15,9 +15,9 @@ use std::{collections::BTreeMap, process::Command};
         ("em-adapter-agy", vec!["em-client"]),
         ("em-adapter-claude", vec!["em-client"]),
         ("em-adapter-codex", vec!["em-client"]),
-        ("em-adapter-pi", vec!["em-client"]),
+        ("em-adapter-model", vec!["em-client"]), ("em-adapter-pi", vec!["em-client"]),
         ("em-adapter-mcp", vec!["em-client", "em-peer", "em-tools"]),
-        ("em", vec!["em-adapter-agy", "em-adapter-claude", "em-adapter-codex", "em-adapter-mcp", "em-adapter-pi", "em-broker", "em-client", "em-tools"]),
+        ("em", vec!["em-adapter-agy", "em-adapter-claude", "em-adapter-codex", "em-adapter-mcp", "em-adapter-model", "em-adapter-pi", "em-broker", "em-client", "em-tools"]),
         ("em-interop", vec!["em-protocol"]),
     ].into();
     assert_eq!(uses, may);

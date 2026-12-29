@@ -19,6 +19,8 @@ pub struct Start { pub command: Command, pub beside: Option<Box<dyn Any>> }
 pub trait Adapter {
     /// As it is typed and stored.
     fn name(&self) -> &'static str;
+    /// The executable needed by this host, if different from its stored identity.
+    fn executable(&self) -> &'static str { self.name() }
     /// As people know it.
     fn title(&self) -> &'static str;
     /// The id of a new conversation, if the host lets us choose it.
