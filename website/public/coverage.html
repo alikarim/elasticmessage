@@ -1050,7 +1050,7 @@
 <tr>
 <td><strong>EM-REC-007</strong><br>Verified</td>
 <td>A report without a name for the conversation changes nothing</td>
-<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L84">broker/server.rs:call</a></td>
+<td><a href="broker.html#sessions">Sessions</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L106">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">waiting_and_an_empty_report_change_nothing</a></td>
 </tr>
 <tr>
@@ -1133,13 +1133,13 @@
 <tr>
 <td><strong>EM-IDN-003</strong><br>Verified</td>
 <td>Only a program outside any launcher that has a terminal is the person</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L84">broker/server.rs:call</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L106">broker/server.rs:call</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_conversation_cleared_in_the_host_does_not_inherit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_cannot_act_as_the_person_or_as_another_agent</a></td>
 </tr>
 <tr>
 <td><strong>EM-IDN-004</strong><br>Verified</td>
 <td>A program without a terminal, outside any launcher, may look but not act</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L84">broker/server.rs:call</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="broker.html#reading-conversations">Reading conversations</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L106">broker/server.rs:call</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_conversation_cleared_in_the_host_does_not_inherit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_agent_cannot_act_as_the_person_or_as_another_agent</a></td>
 </tr>
 <tr>
@@ -1217,7 +1217,7 @@
 <tr>
 <td><strong>EM-IDN-017</strong><br>Verified</td>
 <td>delivery.wait is a signal only: it carries no peer text and changes nothing</td>
-<td><a href="protocol.html#methods">Methods</a><br><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L84">broker/server.rs:call</a></td>
+<td><a href="protocol.html#methods">Methods</a><br><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L106">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">waiting_and_an_empty_report_change_nothing</a></td>
 </tr>
 <tr>
@@ -1288,7 +1288,7 @@
 <tbody><tr>
 <td><strong>EM-CMP-001</strong><br>Verified</td>
 <td>A call with another version is refused with invalid, and the text names the version the broker speaks</td>
-<td><a href="versions.html#today-em0x">Today: <code>em/0.x</code></a><br><a href="protocol.html#evolution">Evolution</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L84">broker/server.rs:call</a></td>
+<td><a href="versions.html#today-em0x">Today: <code>em/0.x</code></a><br><a href="protocol.html#evolution">Evolution</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L106">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">another_version_is_refused_and_told_which_one_is_spoken</a></td>
 </tr>
 <tr>
@@ -1312,7 +1312,7 @@
 <tr>
 <td><strong>EM-CMP-005</strong><br>Verified</td>
 <td>An unknown method is refused with unknown_method</td>
-<td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L84">broker/server.rs:call</a></td>
+<td><a href="protocol.html#errors">Errors</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L106">broker/server.rs:call</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">each_error_has_its_number_and_its_name</a></td>
 </tr>
 <tr>
@@ -1324,7 +1324,7 @@
 <tr>
 <td><strong>EM-CMP-007</strong><br>Verified</td>
 <td>One JSON object per line, answered with the same id; a line ends at a line feed and nowhere else</td>
-<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L71">broker/server.rs:connection</a></td>
+<td><a href="protocol.html#methods">Methods</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/server.rs#L90">broker/server.rs:connection</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">text-controls</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">one_line_is_one_call_and_is_answered_with_its_id</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/tests/messages/cases.jsonl">not-json</a></td>
 </tr>
 <tr>

@@ -116,3 +116,9 @@ This holds for a cancellation, for the person closing it, for its time running o
 Other messages that came with the closed request are given again whole. For that the old claim has to run out, so this one call can take up to 5 seconds, and it costs them one attempt. The same boundary for text that was never kept is the moment of the take.
 
 Who sets a lower limit than these in the host, such as `MAX_MCP_OUTPUT_TOKENS`, may still get a preview. The limits are from the hosts' own pages and settings; [the tests](em/tests/long.rs) play the hosts, no model was asked.
+
+### Local broker resource limits
+
+The Unix socket admits up to 128 simultaneous connections. Excess connections close before a worker starts. Each newline-delimited JSON request may contain up to 1 MiB before the newline and must arrive within 30 seconds. The socket has a 30-second write timeout. A single delivery wait lasts at most 300 seconds. These limits apply to this implementation. The protocol's content rules still apply separately.
+
+If a panic poisons shared state, the broker stops so the next process can reopen SQLite and recover from the last committed state. A closed connection alone does not establish whether a request took effect. Check the request state before repeating work.

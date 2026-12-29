@@ -2354,7 +2354,7 @@
    "specification": [
     "12-broker.md:39"
    ],
-   "code": "crates/broker/src/server.rs:84"
+   "code": "crates/broker/src/server.rs:106"
   },
   "EM-REC-008": {
    "rule": "After the person has given it back, a request carries the warning that it may already be done, each time it is shown",
@@ -2583,7 +2583,7 @@
    "specification": [
     "04-security.md:17"
    ],
-   "code": "crates/broker/src/server.rs:84"
+   "code": "crates/broker/src/server.rs:106"
   },
   "EM-IDN-004": {
    "rule": "A program without a terminal, outside any launcher, may look but not act",
@@ -2604,7 +2604,7 @@
     "04-security.md:18",
     "12-broker.md:253"
    ],
-   "code": "crates/broker/src/server.rs:84"
+   "code": "crates/broker/src/server.rs:106"
   },
   "EM-IDN-005": {
    "rule": "A reused process number is not taken for the old process",
@@ -2845,7 +2845,7 @@
     "02-protocol.md:138",
     "03-delivery-and-obligations.md:14"
    ],
-   "code": "crates/broker/src/server.rs:84"
+   "code": "crates/broker/src/server.rs:106"
   },
   "EM-IDN-018": {
    "rule": "Connecting an agent changes no configuration of it",
@@ -3022,7 +3022,7 @@
     "15-versioning.md:14",
     "02-protocol.md:281"
    ],
-   "code": "crates/broker/src/server.rs:84"
+   "code": "crates/broker/src/server.rs:106"
   },
   "EM-CMP-002": {
    "rule": "A message with another version is refused",
@@ -3098,7 +3098,7 @@
    "specification": [
     "02-protocol.md:225"
    ],
-   "code": "crates/broker/src/server.rs:84"
+   "code": "crates/broker/src/server.rs:106"
   },
   "EM-CMP-006": {
    "rule": "Each error has its number and its name",
@@ -3145,7 +3145,7 @@
    "specification": [
     "02-protocol.md:130"
    ],
-   "code": "crates/broker/src/server.rs:71"
+   "code": "crates/broker/src/server.rs:90"
   },
   "EM-CMP-008": {
    "rule": "seq increases with every message and is the only basis for order",
