@@ -1065,6 +1065,7 @@ dependencies = [
  "em-adapter-claude",
  "em-adapter-codex",
  "em-adapter-mcp",
+ "em-adapter-model",
  "em-adapter-pi",
  "em-broker",
  "em-client",
@@ -1114,6 +1115,15 @@ dependencies = [
  "em-peer",
  "em-tools",
  "libc",
+ "serde_json",
+]
+
+[[package]]
+name = "em-adapter-model"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "em-client",
  "serde_json",
 ]
 

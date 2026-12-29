@@ -8,9 +8,26 @@ pub struct World { pub dir: PathBuf, kids: Vec<Child>, /** Variables for every p
 pub const NC: &str = if cfg!(target_os = "linux") { "nc -N -U" } else { "nc -U" };
 /// Our program in a terminal of its own, which the system's `script` provides. It takes the command in another form on Linux.
 pub fn in_terminal(args: &[&str]) -> Command {
+    terminal_for(EM, args)
+}
+fn terminal_for(program: &str, args: &[&str]) -> Command {
     let mut c = Command::new("script");
-    if cfg!(target_os = "linux") { let q = |a: &&str| format!("'{}'", a.replace('\'', "'\\''")); c.args(["-q", "-e", "-c", &format!("exec {} {}", q(&EM), args.iter().map(q).collect::<Vec<_>>().join(" ")), "/dev/null"]); }
-    else { c.args(["-q", "/dev/null", EM]).args(args); }
+    if cfg!(target_os = "linux") {
+        let q = |a: &&str| format!("'{}'", a.replace('\'', "'\\''"));
+        c.args([
+            "-q",
+            "-e",
+            "-c",
+            &format!(
+                "exec {} {}",
+                q(&program),
+                args.iter().map(q).collect::<Vec<_>>().join(" ")
+            ),
+            "/dev/null",
+        ]);
+    } else {
+        c.args(["-q", "/dev/null", program]).args(args);
+    }
     c
 }
 impl World {
@@ -34,12 +51,43 @@ impl World {
     /// `script` provides the terminal that opening a session requires.
     pub fn start(&mut self, name: &str, more: &[&str]) { self.launch("claude", name, more); self.hook(name, "start"); }
     pub fn launch(&mut self, host: &str, name: &str, more: &[&str]) {
+        self.launch_with(EM, host, name, more);
+    }
+    pub fn launch_with(&mut self, program: &str, host: &str, name: &str, more: &[&str]) {
         // A pipe of its own for each start: a killed predecessor that is still ending must not read the commands of this one.
-        let p = self.file(&format!("{name}.do")); let _ = std::fs::remove_file(&p); assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
+        let p = self.file(&format!("{name}.do"));
+        let _ = std::fs::remove_file(&p);
+        assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
         let _ = std::fs::remove_file(self.file(&format!("{name}.em")));
-        let path = format!("{}:{}", self.dir.join("bin").display(), std::env::var("PATH").unwrap());
-        self.kids.push(in_terminal(&[&["--home", &self.home(), "run", host, "--name", name], more].concat()).env("PATH", path).env("HOME", self.dir.join("person")).env_remove("CODEX_HOME").env_remove("CLAUDE_CONFIG_DIR").env_remove("PI_CODING_AGENT_DIR").env_remove("PI_CODING_AGENT_SESSION_DIR").env("AGENT", self.file(name)).envs(self.vars.iter().cloned()).current_dir(self.dir.join("proj")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
-        assert!(until(10, || self.file(&format!("{name}.em")).exists()), "{name} did not start");
+        let path = format!(
+            "{}:{}",
+            self.dir.join("bin").display(),
+            std::env::var("PATH").unwrap()
+        );
+        self.kids.push(
+            terminal_for(
+                program,
+                &[&["--home", &self.home(), "run", host, "--name", name], more].concat(),
+            )
+            .env("PATH", path)
+            .env("HOME", self.dir.join("person"))
+            .env_remove("CODEX_HOME")
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("PI_CODING_AGENT_DIR")
+            .env_remove("PI_CODING_AGENT_SESSION_DIR")
+            .env("AGENT", self.file(name))
+            .envs(self.vars.iter().cloned())
+            .current_dir(self.dir.join("proj"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+        );
+        assert!(
+            until(10, || self.file(&format!("{name}.em")).exists()),
+            "{name} did not start"
+        );
     }
     pub fn run(&self, name: &str, cmd: &str) -> String {
         let id = em_broker::new_id("r"); let out = self.file(&id);
@@ -71,6 +119,6 @@ impl Drop for World { fn drop(&mut self) {
     if self.dir.join("h/broker.pid").exists() { unsafe { libc::kill(self.broker(), libc::SIGTERM); } }
     let _ = std::fs::remove_dir_all(&self.dir);
 } }
-pub fn until(s: u64, f: impl Fn() -> bool) -> bool { let t = Instant::now(); while t.elapsed() < Duration::from_secs(s) { if f() { return true; } std::thread::sleep(Duration::from_millis(50)); } false }
+pub fn until(s: u64, mut f: impl FnMut() -> bool) -> bool { let t = Instant::now(); while t.elapsed() < Duration::from_secs(s) { if f() { return true; } std::thread::sleep(Duration::from_millis(50)); } false }
 pub fn id(s: &str) -> String { s.split('.').next().unwrap().into() }
 

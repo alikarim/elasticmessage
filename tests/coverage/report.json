@@ -2939,7 +2939,7 @@
    "specification": [
     "03-delivery-and-obligations.md:11"
    ],
-   "code": "crates/em/src/main.rs:119"
+   "code": "crates/em/src/main.rs:161"
   },
   "EM-IDN-024": {
    "rule": "The notice says that the person's own words come first",

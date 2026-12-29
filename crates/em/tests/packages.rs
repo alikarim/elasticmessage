@@ -1,10 +1,39 @@
 //! Who may use whom. Each part can be replaced alone only as long as nothing reaches around the protocol.
 use std::{collections::BTreeMap, process::Command};
 
-#[test] fn packages_use_only_what_they_may() {
-    let o = Command::new(env!("CARGO")).args(["metadata", "--offline", "--no-deps", "--format-version", "1"]).current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap();
-    let all: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap(); let list = all["packages"].as_array().unwrap(); let ours = |n: &str| list.iter().any(|p| p["name"] == n);
-    let uses: BTreeMap<&str, Vec<&str>> = list.iter().map(|p| (p["name"].as_str().unwrap(), { let mut l: Vec<_> = p["dependencies"].as_array().unwrap().iter().filter_map(|d| d["name"].as_str()).filter(|n| ours(n)).collect(); l.sort(); l.dedup(); l })).collect();
+#[test]
+fn packages_use_only_what_they_may() {
+    let o = Command::new(env!("CARGO"))
+        .args([
+            "metadata",
+            "--offline",
+            "--no-deps",
+            "--format-version",
+            "1",
+        ])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    let all: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let list = all["packages"].as_array().unwrap();
+    let ours = |n: &str| list.iter().any(|p| p["name"] == n);
+    let uses: BTreeMap<&str, Vec<&str>> = list
+        .iter()
+        .map(|p| {
+            (p["name"].as_str().unwrap(), {
+                let mut l: Vec<_> = p["dependencies"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|d| d["name"].as_str())
+                    .filter(|n| ours(n))
+                    .collect();
+                l.sort();
+                l.dedup();
+                l
+            })
+        })
+        .collect();
     let may: BTreeMap<&str, Vec<&str>> = [
         ("em-protocol", vec![]),
         ("em-clock", vec![]),
@@ -15,11 +44,26 @@ use std::{collections::BTreeMap, process::Command};
         ("em-adapter-agy", vec!["em-client"]),
         ("em-adapter-claude", vec!["em-client"]),
         ("em-adapter-codex", vec!["em-client"]),
+        ("em-adapter-model", vec!["em-client"]),
         ("em-adapter-pi", vec!["em-client"]),
         ("em-adapter-mcp", vec!["em-client", "em-peer", "em-tools"]),
-        ("em", vec!["em-adapter-agy", "em-adapter-claude", "em-adapter-codex", "em-adapter-mcp", "em-adapter-pi", "em-broker", "em-client", "em-tools"]),
+        (
+            "em",
+            vec![
+                "em-adapter-agy",
+                "em-adapter-claude",
+                "em-adapter-codex",
+                "em-adapter-mcp",
+                "em-adapter-model",
+                "em-adapter-pi",
+                "em-broker",
+                "em-client",
+                "em-tools",
+            ],
+        ),
         ("em-interop", vec!["em-protocol"]),
-    ].into();
+    ]
+    .into();
     assert_eq!(uses, may);
 }
 /// The names of products belong to their adapters and to the app that offers them.

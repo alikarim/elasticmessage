@@ -164,14 +164,36 @@ fn hook(c: &Client, event: &str) -> i32 {
         "pre-invocation" => {
             update_ref();
             if i["invocationNum"].as_u64() == Some(0) {
+                // This host lacks a reliable compaction event. Refresh changes once per turn.
+                if dir
+                    .as_ref()
+                    .is_some_and(|d| std::fs::remove_file(d.join("refresh-brief")).is_ok())
+                {
+                    c.brief_again();
+                }
                 let _ = quick("session.state", json!({"state": "working"}));
             }
             // In its first turn the host may not have `em`'s tools yet, so a question could be read but not answered.
-            if dir.as_ref().is_some_and(|d| d.join(FIRST).exists()) { say(json!({})); return 0; }
-            if hand("working", &|t| json!({"injectSteps": [{"systemMessage": {"systemMessage": t}}]})) { heard(); } else { say(json!({})); }
+            if dir.as_ref().is_some_and(|d| d.join(FIRST).exists()) {
+                say(json!({}));
+                return 0;
+            }
+            if hand(
+                "working",
+                &|t| json!({"injectSteps": [{"systemMessage": {"systemMessage": t}}]}),
+            ) {
+                heard();
+            } else {
+                say(json!({}));
+            }
         }
         "stop" => {
-            let first = dir.as_ref().is_some_and(|d| std::fs::remove_file(d.join(FIRST)).is_ok());
+            if let Some(d) = &dir {
+                let _ = private_file(&d.join("refresh-brief"), false);
+            }
+            let first = dir
+                .as_ref()
+                .is_some_and(|d| std::fs::remove_file(d.join(FIRST)).is_ok());
             // The person cancelled the turn: stay quiet until they start the next one.
             if i["terminationReason"].as_str() == Some("USER_CANCELED") {
                 let _ = quick("session.state", json!({"state": "blocked"}));

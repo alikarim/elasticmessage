@@ -93,6 +93,10 @@ pub fn begin(file: PathBuf, kept: PathBuf) -> anyhow::Result<String> {
 /// Only what `em run --brief` said counts, not what its own surroundings said.
 pub fn none() { unsafe { std::env::remove_var(VARIABLE); } }
 impl Client {
+    /// Rebuild a bounded model context from the person's current file, never peer text.
+    pub fn current_brief(&self) -> Option<String> {
+        beginning(&Brief::here()?.file)
+    }
     pub(crate) fn brief_is_there(&self, point: &str) -> bool { Brief::here().is_some_and(|b| b.waiting(point)) }
     pub(crate) fn brief_waits(&self, point: &str) -> Vec<Item> { Brief::here().map(|b| b.waits(point)).unwrap_or_default() }
     /// Splits off what the broker does not know.

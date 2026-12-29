@@ -1,5 +1,7 @@
 //! The real programs, sockets and kills. The agent is a shell script named `claude`, so no model is used.
 mod world;
+#[path = "world/composer.rs"]
+mod composer;
 use serde_json::{Value, json};
 use std::{io::{BufRead, BufReader, Write}, path::PathBuf, process::{Command, Stdio}, time::Duration};
 use world::*;
@@ -519,26 +521,94 @@ on.session_shutdown({}, ctx); writeFileSync(out, JSON.stringify(steps)); process
     }
     assert!(!w.status()["agents"].as_array().unwrap().iter().any(|a| a["name"] == "x")); assert!(w.file("brief.now").exists()); assert!(!w.file("h/run/x.brief").exists());
 }
-#[test] fn pi_and_antigravity_get_their_briefs_too() {
-    let mut w = World::new(); let (f, g) = (w.file("brief-p"), w.file("brief-g")); std::fs::write(&f, "Goal: PI-FIRST").unwrap(); std::fs::write(&g, "Goal: AGY-FIRST").unwrap();
+#[test]
+fn pi_and_antigravity_get_their_briefs_too() {
+    let mut w = World::new();
+    let (f, g) = (w.file("brief-p"), w.file("brief-g"));
+    std::fs::write(&f, "Goal: PI-FIRST").unwrap();
+    std::fs::write(&g, "Goal: AGY-FIRST").unwrap();
     // Pi: its extension asks `take` at each point, and says `confirm` when the model has it.
-    w.launch("pi", "p", &["--brief", f.to_str().unwrap()]); w.hook_on("p", "pi", "start", json!({"sessionId": "pi-1", "reason": "startup", "idle": true})); assert!(std::fs::read_to_string(w.file("p.args")).unwrap().contains("PI-FIRST"));
-    let take = |w: &World, p: &str| serde_json::from_str::<Value>(&w.hook_on("p", "pi", "take", json!({"point": p}))).unwrap_or_default(); w.hook_on("p", "pi", "working", json!({}));
-    assert_eq!(take(&w, "working"), Value::Null); std::fs::write(&f, "Goal: PI-SECOND").unwrap(); let t = take(&w, "working"); assert!(t["text"].as_str().unwrap().contains("PI-SECOND")); assert_eq!(take(&w, "working"), Value::Null, "one hook at a time");
-    w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]})); w.hook_on("p", "pi", "compact", json!({})); let t = take(&w, "working"); assert!(t["text"].as_str().unwrap().contains("PI-SECOND"), "again after a compaction"); w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
-    w.hook_on("p", "pi", "idle", json!({})); std::fs::write(w.file("brief-p.now"), "PI-NOW").unwrap(); assert_eq!(w.hook_on("p", "pi", "wait", json!({})).trim(), "idle"); let t = take(&w, "idle"); assert!(t["text"].as_str().unwrap().contains("PI-NOW")); assert_eq!(w.agent("p"), "working"); w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
+    w.launch("pi", "p", &["--brief", f.to_str().unwrap()]);
+    w.hook_on(
+        "p",
+        "pi",
+        "start",
+        json!({"sessionId": "pi-1", "reason": "startup", "idle": true}),
+    );
+    assert!(
+        std::fs::read_to_string(w.file("p.args"))
+            .unwrap()
+            .contains("PI-FIRST")
+    );
+    let take = |w: &World, p: &str| {
+        serde_json::from_str::<Value>(&w.hook_on("p", "pi", "take", json!({"point": p})))
+            .unwrap_or_default()
+    };
+    w.hook_on("p", "pi", "working", json!({}));
+    assert_eq!(take(&w, "working"), Value::Null);
+    std::fs::write(&f, "Goal: PI-SECOND").unwrap();
+    let t = take(&w, "working");
+    assert!(t["text"].as_str().unwrap().contains("PI-SECOND"));
+    assert_eq!(take(&w, "working"), Value::Null, "one hook at a time");
+    w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
+    w.hook_on("p", "pi", "compact", json!({}));
+    let t = take(&w, "working");
+    assert!(
+        t["text"].as_str().unwrap().contains("PI-SECOND"),
+        "again after a compaction"
+    );
+    w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
+    w.hook_on("p", "pi", "idle", json!({}));
+    std::fs::write(w.file("brief-p.now"), "PI-NOW").unwrap();
+    assert_eq!(w.hook_on("p", "pi", "wait", json!({})).trim(), "idle");
+    let t = take(&w, "idle");
+    assert!(t["text"].as_str().unwrap().contains("PI-NOW"));
+    assert_eq!(w.agent("p"), "working");
+    w.hook_on("p", "pi", "confirm", json!({"receipt": t["receipt"]}));
     // The person is asked for something: nothing, and it stays blocked.
-    w.hook_on("p", "pi", "blocked", json!({})); std::fs::write(w.file("brief-p.now"), "PI-LATER").unwrap(); assert_eq!(take(&w, "idle"), Value::Null); assert_eq!(w.agent("p"), "blocked"); assert!(w.file("brief-p.now").exists());
+    w.hook_on("p", "pi", "blocked", json!({}));
+    std::fs::write(w.file("brief-p.now"), "PI-LATER").unwrap();
+    assert_eq!(take(&w, "idle"), Value::Null);
+    assert_eq!(w.agent("p"), "blocked");
+    assert!(w.file("brief-p.now").exists());
     // Antigravity: a hook before each request to the model, one at the end of the turn, and a waiter that brings the words itself. Twice in a row.
-    w.launch("agy", "g", &["--brief", g.to_str().unwrap()]); let l = w.launcher("g"); let rules = w.file(&format!("h/run/agy-{l}/.agents/plugins/em/rules/AGENTS.md")); assert!(std::fs::read_to_string(rules).unwrap().contains("AGY-FIRST"));
-    let hook = |w: &World, e: &str, more: Value| { let mut v = json!({"conversationId": "c1", "rootConversationId": "c1", "invocationNum": 0, "terminationReason": "NO_TOOL_CALL"}); v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); w.hook_on("g", "agy", &format!("{e}:{l}"), v) };
-    hook(&w, "start", json!({})); hook(&w, "stop", json!({})); std::fs::write(&g, "Goal: AGY-SECOND").unwrap(); let h = hook(&w, "pre-invocation", json!({})); assert!(h.contains("AGY-SECOND"), "{h}"); assert!(!hook(&w, "pre-invocation", json!({})).contains("AGY-SECOND"));
+    w.launch("agy", "g", &["--brief", g.to_str().unwrap()]);
+    let l = w.launcher("g");
+    let rules = w.file(&format!("h/run/agy-{l}/.agents/plugins/em/rules/AGENTS.md"));
+    assert!(
+        std::fs::read_to_string(rules)
+            .unwrap()
+            .contains("AGY-FIRST")
+    );
+    let hook = |w: &World, e: &str, more: Value| {
+        let mut v = json!({"conversationId": "c1", "rootConversationId": "c1", "invocationNum": 0, "terminationReason": "NO_TOOL_CALL"});
+        v.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        w.hook_on("g", "agy", &format!("{e}:{l}"), v)
+    };
+    hook(&w, "start", json!({}));
+    hook(&w, "stop", json!({}));
+    std::fs::write(&g, "Goal: AGY-SECOND").unwrap();
+    let h = hook(&w, "pre-invocation", json!({}));
+    assert!(h.contains("AGY-SECOND"), "{h}");
+    assert!(!hook(&w, "pre-invocation", json!({})).contains("AGY-SECOND"));
+    hook(&w, "stop", json!({}));
+    assert!(hook(&w, "pre-invocation", json!({})).contains("AGY-SECOND"));
+    assert!(!hook(&w, "pre-invocation", json!({})).contains("AGY-SECOND"));
     for n in ["AGY-NOW-1", "AGY-NOW-2"] {
-        let armed = hook(&w, "stop", json!({})); assert!(armed.contains("background waiter"), "{n}: {armed}"); hook(&w, "stop", json!({})); assert_eq!(w.agent("g"), "idle");
-        std::fs::write(w.file("brief-g.now"), n).unwrap(); let out = w.run("g", &format!("{EM} --home {} hook agy wait:{l}", w.home())); assert!(out.contains(n), "{out}"); assert_eq!(w.agent("g"), "working");
+        let armed = hook(&w, "stop", json!({}));
+        assert!(armed.contains("background waiter"), "{n}: {armed}");
+        hook(&w, "stop", json!({}));
+        assert_eq!(w.agent("g"), "idle");
+        std::fs::write(w.file("brief-g.now"), n).unwrap();
+        let out = w.run("g", &format!("{EM} --home {} hook agy wait:{l}", w.home()));
+        assert!(out.contains(n), "{out}");
+        assert_eq!(w.agent("g"), "working");
     }
 }
-#[test] fn codex_gets_its_brief_too() {
+#[test]
+fn codex_gets_its_brief_too() {
     let mut w = World::new(); let f = w.file("brief"); let now = w.file("brief.now"); w.is("b", "last", "completed"); w.launch("codex", "b", &["--brief", f.to_str().unwrap()]); assert!(until(10, || w.agent("b") == "idle"));
     std::fs::write(&f, "NEW-GOAL").unwrap(); std::thread::sleep(Duration::from_millis(1500)); assert!(!w.given("b", "NEW-GOAL"), "a change wakes nobody"); w.turn("b", "inProgress"); assert!(until(5, || w.given("b", "NEW-GOAL")));
     // Codex keeps what it was told at the start when it makes the conversation shorter, so a later change is told again.

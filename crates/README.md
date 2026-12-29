@@ -54,6 +54,7 @@ To tell an agent what its work is for, write it into a file in a folder where no
 | [`em-adapter-claude`](adapter-claude/src/lib.rs) | Claude Code | client |
 | [`em-adapter-codex`](adapter-codex/src/lib.rs) | Codex | client |
 | [`em-adapter-pi`](adapter-pi/src/lib.rs) | Pi | client |
+| [`em-adapter-model`](adapter-model/src/lib.rs) | Local Model (`model`) or OpenAI-compatible endpoint (`server`), using a companion `model-agent.mjs` beside em and Node on PATH | client |
 | [`em-adapter-mcp`](adapter-mcp/src/lib.rs) | Any program that uses MCP servers | client, tools, peer |
 | [`em`](em/src/main.rs) | The command-line app, and the one executable with all parts inside | all of the above |
 | [`em-interop`](interop/src/main.rs) | The test of translations between protocols | protocol |

@@ -1,5 +1,5 @@
 $ em help
-em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
@@ -37,11 +37,11 @@ $ em status --json
 exit 0
 
 $ em run
-em: which agent? em run claude, em run codex, em run agy, em run pi, or em run mcp
+em: which agent? em run claude, em run codex, em run agy, em run pi, em run model, em run server, or em run mcp
 exit 1
 
 $ em run other
-em: which agent? em run claude, em run codex, em run agy, em run pi, or em run mcp
+em: which agent? em run claude, em run codex, em run agy, em run pi, em run model, em run server, or em run mcp
 exit 1
 
 $ em run claude
