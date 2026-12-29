@@ -7,7 +7,12 @@ use serde_json::{Map, Value, json};
 
 pub mod pb { tonic::include_proto!("em.v0"); }
 
-pub const EXT: &str = "https://elasticmessage.com/ext/em/v0.2";
+pub const EXT: &str = "https://elasticmessage.com/ext/em/v0.3";
+// Early em/0.3 writers used the previous URI. Only the label was wrong.
+// Message::validate still checks the payload version on every read.
+const LEGACY_EXT: &str = "https://elasticmessage.com/ext/em/v0.2";
+#[cfg(test)]
+mod a2a_version;
 pub const META: &str = "com.elasticmessage/em";
 pub type Fields = Map<String, Value>;
 
@@ -183,16 +188,33 @@ impl Codec for A2a {
     fn decode(&self, w: &[u8], b: &mut Blobs, aware: bool) -> Result<Fields> {
         let v: Value = serde_json::from_slice(w)?;
         let m = &v["params"]["message"];
+        let ext = if aware {
+            let declared = m["extensions"].as_array().context("missing A2A extensions")?;
+            let has = |key: &str| declared.iter().any(|v| v == key);
+            let key = match (has(EXT), has(LEGACY_EXT)) {
+                (true, false) => EXT,
+                (false, true) => LEGACY_EXT,
+                _ => bail!("missing or ambiguous em extension"),
+            };
+            let other = if key == EXT { LEGACY_EXT } else { EXT };
+            if m["metadata"].get(other).is_some() || m["metadata"][key]["v"] != VERSION {
+                bail!("inconsistent em extension or protocol version");
+            }
+            if m["parts"].as_array().context("parts")?.iter().any(|p| p["metadata"].get(other).is_some()) {
+                bail!("mixed em extension versions");
+            }
+            key
+        } else { EXT };
         let mut parts = vec![];
         for p in m["parts"].as_array().context("parts")? {
             let media_type = text_of(&p["mediaType"]);
             parts.push(if let Some(t) = p["text"].as_str() { Part::Text { text: t.into() } }
                 else if let Some(d) = p.get("data") { Part::Data { data: d.clone(), media_type } }
-                else if let Some(r) = p["raw"].as_str() { Part::File { path: None, blob: Some(b.take_b64(r)?), media_type, lines: if aware { text_of(&p["metadata"][EXT]["lines"]) } else { None } } }
+                else if let Some(r) = p["raw"].as_str() { Part::File { path: None, blob: Some(b.take_b64(r)?), media_type, lines: if aware { text_of(&p["metadata"][ext]["lines"]) } else { None } } }
                 else { Part::Url { url: s(p, "url")?.into(), media_type } });
         }
         let mut f = Fields::from_iter([("id".into(), m["messageId"].clone()), ("thread".into(), m["contextId"].clone()), ("parts".into(), serde_json::to_value(parts)?)]);
-        if aware { merge(&mut f, m["metadata"].get(EXT))?; }
+        if aware { merge(&mut f, m["metadata"].get(ext))?; }
         Ok(f)
     }
 }
