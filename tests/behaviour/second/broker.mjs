@@ -520,6 +520,8 @@ function gather(s, point, claim) {
       if (point !== 'inbox' || interrupted && r.reminders < REMINDERS) r.reminders++;
       show(r, { owed: r.id, interrupted, left: secondsLeft(r) });
     }
+    // Leave the final continuation available for deliveries and owed requests.
+    if (point === 'turn_end' && s.prolonged === PROLONG - 1) return items;
     // C6: at rest only if there was nothing else to give, a request that is owed included (note 38). An inbox does not count.
     for (const r of point === 'inbox' ? unanswered(s) : items.length ? [] : remindable(s)) {
       if (point !== 'inbox') r.reminders++;

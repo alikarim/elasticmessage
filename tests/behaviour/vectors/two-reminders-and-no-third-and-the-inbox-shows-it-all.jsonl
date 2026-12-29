@@ -10,6 +10,14 @@
 {"ask": {"at": 3, "op": "take", "session": "r", "point": "working", "claim": "n"}, "answer": {"ok": []}}
 {"ask": {"at": 4, "op": "take", "session": "r", "point": "turn_end", "claim": "i1"}, "answer": {"ok": [{"check": "msg_0000000001", "left": null, "state": "uncertain"}]}}
 {"ask": {"at": 4, "op": "take", "session": "r", "point": "inbox", "claim": "x1"}, "answer": {"ok": [{"check": "msg_0000000001", "left": null, "state": "uncertain"}]}}
+{"ask": {"at": 4, "op": "send", "session": "s", "id": "msg_0000000003", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 3"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000003", "repeat": false}}}
+{"ask": {"at": 4, "op": "take", "session": "r", "point": "turn_end", "claim": "extra3"}, "answer": {"ok": [{"left": null, "message": "msg_0000000003", "repeat": false}]}}
+{"ask": {"at": 4, "op": "confirm", "session": "r", "claim": "extra3"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "send", "session": "s", "id": "msg_0000000004", "kind": "inform", "to": ["b"], "parts": [{"type": "text", "text": "text 4"}], "reply_to": null, "timing": null, "expires_in_s": null}, "answer": {"ok": {"id": "msg_0000000004", "repeat": false}}}
+{"ask": {"at": 4, "op": "take", "session": "r", "point": "turn_end", "claim": "extra4"}, "answer": {"ok": [{"left": null, "message": "msg_0000000004", "repeat": false}]}}
+{"ask": {"at": 4, "op": "confirm", "session": "r", "claim": "extra4"}, "answer": {"ok": null}}
+{"ask": {"at": 4, "op": "take", "session": "r", "point": "turn_end", "claim": "rest"}, "answer": {"ok": []}}
+{"ask": {"at": 4, "op": "pending", "session": "r"}, "answer": {"ok": true}}
 {"ask": {"at": 5, "op": "take", "session": "r", "point": "idle", "claim": "i2"}, "answer": {"ok": [{"check": "msg_0000000001", "left": null, "state": "uncertain"}]}}
 {"ask": {"at": 6, "op": "take", "session": "r", "point": "turn_end", "claim": "i3"}, "answer": {"ok": []}}
 {"ask": {"at": 6, "op": "pending", "session": "r"}, "answer": {"ok": false}}
