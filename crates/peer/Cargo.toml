@@ -2,6 +2,7 @@
 name = "em-peer"
 version = "0.3.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 license.workspace = true
 repository.workspace = true
@@ -10,3 +11,6 @@ description = "Which process is calling over a local socket, and which processes
 
 [dependencies]
 libc = "0.2"
+
+[lints]
+workspace = true

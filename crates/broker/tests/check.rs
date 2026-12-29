@@ -51,7 +51,11 @@ fn interrupted() -> (World, S, String) {
         assert_eq!((w.state(&t).as_str(), w.find(&t)["checked"].as_str()), ("uncertain", Some(found))); assert_eq!(w.find(&t)["findings"][0]["note"], "empty log"); assert_eq!(code(w.b.checked(&b.1, &t, None, "k", found, "", 4)), "invalid");
         assert_eq!(w.find(&t)["history"].as_array().unwrap().iter().filter(|e| e["event"] == found).count(), 1);
         assert_eq!(code(w.b.send(&b.1, draft(Kind::Accept, "", "ok", Some(&t), None), 5)), "denied"); assert_eq!(w.hand(&b, 5), None);
-        assert_eq!(code(w.b.retry(&Caller::Operator, &t, None, None, 6)), "conflict"); assert_eq!(code(w.b.close(&Caller::Operator, &t, None, None, 6)), "conflict"); assert_eq!(code(w.b.retry(&Caller::Operator, &t, None, Some(2), 6)), "invalid"); w.b.retry(&Caller::Operator, &t, None, Some(1), 6).unwrap(); assert!(w.find(&t)["checked"].is_null() && w.find(&t)["findings"][0]["attempt"] == 1); // another attempt, nothing is known of it
+        let refusal = w.b.retry(&Caller::Operator, &t, None, None, 6).unwrap_err();
+        assert_eq!(refusal.code, "conflict");
+        assert!(!refusal.why.contains("empty log"));
+        assert!(refusal.why.contains("em status"));
+         assert_eq!(code(w.b.close(&Caller::Operator, &t, None, None, 6)), "conflict"); assert_eq!(code(w.b.retry(&Caller::Operator, &t, None, Some(2), 6)), "invalid"); w.b.retry(&Caller::Operator, &t, None, Some(1), 6).unwrap(); assert!(w.find(&t)["checked"].is_null() && w.find(&t)["findings"][0]["attempt"] == 1); // another attempt, nothing is known of it
         assert!(w.hand(&b, 6).unwrap().contains("kind=\"task\"")); assert_eq!(code(w.b.checked(&b.1, &t, None, "k", found, "empty log", 7)), "not_open"); assert_eq!(code(w.b.checked(&b.1, &t, Some(2), "k", found, "empty log", 7)), "denied");
     }
 }

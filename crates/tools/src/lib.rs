@@ -2,7 +2,7 @@
 use em_client::{Client, held::Held, taken::{Taken, check, passed}};
 use serde_json::{Value, json};
 pub mod through;
-use std::{collections::{HashMap, VecDeque}, io::{BufRead, Write}, sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel}, time::{Duration, Instant}};
+use std::{collections::{HashMap, VecDeque}, io::{BufRead, Write}, sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, sync_channel}, time::{Duration, Instant}};
 
 /// The host name of a session whose program is reached by its tool calls only. Nothing can be put in front of it.
 pub const PLAIN: &str = "mcp";
@@ -143,12 +143,23 @@ fn tool(c: &Client, name: &str, a: &Value, mine: &mut HashMap<String, String>) -
         "answer" if text("text").is_none() => anyhow::bail!("say something in `text`"),
         "answer" => send(text("outcome").unwrap_or("reply"), vec![], text("id")),
         "agents" => Ok(c.call("participants.list", json!({}))?.as_array().into_iter().flatten().map(|a| format!("{}{}: {}, {}", a["name"].as_str().unwrap_or(""), if a["you"] == true { " (you)" } else { "" }, a["host"].as_str().unwrap_or(""), a["state"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")),
-        _ => anyhow::bail!("no tool `{name}`"),
+        _ => anyhow::bail!("no tool `{name}`. Use tools/list to see the available tools"),
     }
 }
 /// The lines that a host, or the bridge, sends.
 pub fn lines(r: impl BufRead + Send + 'static) -> Receiver<Value> {
-    let (tx, rx) = channel(); std::thread::spawn(move || for l in r.lines() { let Ok(l) = l else { break }; if let Ok(q) = serde_json::from_str::<Value>(&l) && tx.send(q).is_err() { break; } }); rx
+    let (tx, rx) = sync_channel(32);
+    std::thread::spawn(move || {
+        for l in em_client::bounded_lines(r, 1024 * 1024, true) {
+            let Ok(l) = l else { break };
+            if let Ok(q) = serde_json::from_str::<Value>(&l)
+                && tx.send(q).is_err()
+            {
+                break;
+            }
+        }
+    });
+    rx
 }
 /// The answers that need nobody else. None: a call of a tool, or nothing to answer.
 fn simple(q: &Value, plain: bool, told: impl Fn() -> Option<String>) -> Option<Value> {

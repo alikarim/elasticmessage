@@ -25,7 +25,7 @@ What speaks Elastic Message today. Nothing on this page is part of the protocol,
 | Application | What it is | State |
 |---|---|---|
 | [`em`](specs/05-interfaces.md) | Command line: starts agents, shows what is open | Developer preview, in this repository |
-| Sona | A desktop IDE for several agents. A project of its own | In development, not published |
+| [Sona IDE](https://github.com/alikarim/sona-ide) | A desktop IDE for several agents | Public source, macOS preview |
 
 ## Other protocols
 

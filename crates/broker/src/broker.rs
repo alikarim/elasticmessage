@@ -143,7 +143,12 @@ impl Broker {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
-        if version == 0 { db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{CHECKPOINT}COMMIT;"))?; } else { db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?; }
+        if version == 0 {
+            db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{CHECKPOINT}COMMIT;"))?;
+        } else {
+            db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?;
+            db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))?;
+        }
         Ok(Broker { db, day_ahead: Default::default() })
     }
     /// `now` in every call is the broker's own time: it only counts what passes, and leases, limits and lives depend on it.
@@ -449,8 +454,8 @@ impl Broker {
         let (all, seen) = (self.reported(o)?, i64::try_from(seen.unwrap_or(0)).unwrap_or(i64::MAX));
         if seen > all { return refuse("invalid", format!("{all} findings were reported in this attempt, not {seen}")); }
         if seen < all {
-            let newer = self.rows("SELECT found,note FROM findings WHERE message_seq=? AND attempt=? AND no>? ORDER BY no", [o.seq, o.attempt, seen], |r| Ok(format!("{}: {}", r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
-            return refuse("conflict", format!("{} has said something that you had not seen when you decided. Decide again, and add the number {} if this is all you need to know:\n{}", o.debtor, all, newer.join("\n")));
+            // A conflict must not echo agent-authored text into a terminal.
+            return refuse("conflict", format!("New findings are available ({all} total). Read them with em status before deciding again."));
         }
         Ok(())
     }
@@ -494,7 +499,7 @@ impl Broker {
         let project = self.one("SELECT project FROM agents WHERE name=?", [from], |r| r.get::<_, String>(0))?;
         let mut notes = vec![];
         for t in &d.to {
-            if t == from { return refuse("unknown_recipient", "that is you"); }
+            if t == from { return refuse("unknown_recipient", "that is you; choose a different participant"); }
             let p = self.one("SELECT project FROM agents WHERE name=?", [t], |r| r.get::<_, String>(0))?;
             if p.is_none() || p != project { return refuse("unknown_recipient", format!("there is no participant `{t}` in this project. {}", self.known(from)?)); }
             let live = self.takes_from(t, from)?;
@@ -506,7 +511,7 @@ impl Broker {
         if self.one("SELECT COUNT(*) FROM messages WHERE sender=? AND received_at>? AND kind IN ('inform','ask','task')", params![from, now - 60], |r| r.get::<_, i64>(0))?.unwrap() >= PER_MINUTE { return refuse("rate_limited", format!("more than {PER_MINUTE} messages in a minute; wait, or put them into one message")); }
         let (mut thread, mut hops) = (new_id("thr_"), 0);
         if let Some(r) = &d.reply_to {
-            let Some(parent) = self.message(r)? else { return refuse("invalid", format!("there is no message {r}")) };
+            let Some(parent) = self.message(r)? else { return refuse("invalid", format!("there is no message {r}. Check the message ID before replying")) };
             if parent.from != from && !parent.to.iter().any(|t| t == from) { return refuse("not_yours", format!("{r} is a conversation between others")); }
             (thread, hops) = (parent.thread, parent.hops + 1);
         }
@@ -564,7 +569,7 @@ impl Broker {
         match d.kind {
             Kind::Accept => { begin()?; self.grant(&id, from, content, &o, true)?; return self.granted(id, false, now); }
             Kind::Progress => {
-                if self.run("UPDATE obligations SET reminders=0, progress=progress+1, taken=1 WHERE message_seq=? AND progress<?", params![o.seq, PROGRESS])? == 0 { return refuse("denied", "too many progress notes; finish, fail or decline"); }
+                if self.run("UPDATE obligations SET reminders=0, progress=progress+1, taken=1 WHERE message_seq=? AND progress<?", params![o.seq, PROGRESS])? == 0 { return refuse("denied", "progress limit reached. Report the outcome when known. Do not send more progress notes"); }
                 if o.state == "open" { begin()?; }
                 self.event(o.seq, "progress", &id, now)?
             }
@@ -589,10 +594,10 @@ impl Broker {
             if o.debtor != *name { return refuse("not_yours", "only the participant that was asked can say what it found"); }
             if o.closed() { return refuse("not_open", format!("this request is already {}. Nothing more is needed", o.state)); }
             self.present(&o, attempt, "this is about attempt", "Nothing more is needed for the old one")?;
-            if !o.interrupted { return refuse("denied", "this was not interrupted. Answer it as its text says"); }
+            if !o.interrupted { return refuse("denied", "this request was not interrupted. Do not send a finding or start it again. Check the current request state"); }
             if !o.visible { return refuse("denied", "the text of this task was never confirmed to be with you, so you cannot know what to look for"); }
             let kept = self.rows("SELECT found,note,key FROM findings WHERE message_seq=? AND attempt=?", [o.seq, o.attempt], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
-            if let Some(k) = kept.iter().find(|k| k.2 == key) { return if k.0 == found && k.1 == note { Ok(()) } else { refuse("conflict", "this `key` belongs to another finding") }; }
+            if let Some(k) = kept.iter().find(|k| k.2 == key) { return if k.0 == found && k.1 == note { Ok(()) } else { refuse("conflict", "this `key` belongs to another finding. Use a new key only for a distinct finding") }; }
             // The newest are kept and all are counted, so that a decision made before this one does not hold (A2).
             let no = self.reported(&o)? + 1;
             self.run("INSERT INTO findings(message_seq,attempt,key,no,found,note,at) VALUES(?,?,?,?,?,?,?)", params![o.seq, o.attempt, key, no, found, note, self.day(now)])?;

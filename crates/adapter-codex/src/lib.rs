@@ -50,7 +50,9 @@ fn start(c: &Client, l: &Launch) -> anyhow::Result<(Server, Command)> {
     if addr.len() > 110 { bail!("the path {} is too long for a socket; choose a shorter EM_HOME", sock.display()); }
     let theirs: Vec<String> = args.windows(2).filter(|w| w[0] == "-c" || w[0] == "--config").flat_map(|w| w.to_vec()).collect();
     let log = private_file(&run.join("codex.log"), false)?;
-    let server = Command::new(guard).args(by).args(["codex", "app-server", "--listen", &addr]).args(&theirs).args(&ours).stdin(Stdio::piped()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn().context("could not start codex")?;
+    let mut guarded = Command::new(guard);
+    em_client::brief::for_host(&mut guarded);
+    let server = guarded.args(by).args(["codex", "app-server", "--listen", &addr]).args(&theirs).args(&ours).stdin(Stdio::piped()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn().context("could not start codex")?;
     let mut x = Server { server, sock };
     let t = Instant::now(); while !x.sock.exists() { if t.elapsed() > Duration::from_secs(15) || x.server.try_wait()?.is_some() { let l = std::fs::read_to_string(run.join("codex.log")).unwrap_or_default(); bail!("codex app-server did not start: {}", l.trim().chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect::<String>()); } std::thread::sleep(Duration::from_millis(50)); }
     let mut k = Command::new("codex");
