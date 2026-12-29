@@ -3,9 +3,9 @@ use crate::{broker::*, peer};
 use em_clock::{Since, since};
 use em_protocol::{Refusal, VERSION, number, refuse};
 use serde_json::{Value, json};
-use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::Duration};
+use std::{collections::HashMap, io::{BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::Duration};
 
-struct State { b: Broker, time: Time, waiters: HashMap<String, u64>, connections: usize }
+struct State { b: Broker, time: Time, waiters: HashMap<String, u64>, connections: limits::Slots }
 type Shared = Arc<(Mutex<State>, Condvar)>;
 impl State {
     fn now(&mut self) -> i64 {
@@ -48,32 +48,54 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return Ok(()); } // another broker is already here
     let sock = home.join("broker.sock"); let _ = std::fs::remove_file(&sock);
     let b = Broker::open(&home.join("em.db"))?; let (time, sure) = Time::new(b.latest()?, b.checkpoint()?, em_clock::boot(), em_clock::wall(), em_clock::elapsed());
-    let s: Shared = Arc::new((Mutex::new(State { b, time, waiters: HashMap::new(), connections: 0 }), Condvar::new()));
+    let slots = limits::Slots::default();
+    let s: Shared = Arc::new((Mutex::new(State { b, time, waiters: HashMap::new(), connections: slots.clone() }), Condvar::new()));
     // The doubt is stored before the new checkpoint: a broker that stops in between finds the same restart again.
-    { let mut g = s.0.lock().unwrap(); if !sure { let now = g.time.last.as_secs() as i64; g.b.restarted(now, peer::alive)?; } let now = g.now(); g.b.tick(now, peer::alive)?; }
+    { let mut g = s.0.lock().unwrap_or_else(limits::poisoned); if !sure { let now = g.time.last.as_secs() as i64; g.b.restarted(now, peer::alive)?; } let now = g.now(); g.b.tick(now, peer::alive)?; }
     let l = UnixListener::bind(&sock)?;
     std::fs::write(home.join("broker.pid"), std::process::id().to_string())?;
     let file = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok(); let mine = file(&sock);
     let t = s.clone();
     std::thread::spawn(move || { let mut quiet = em_clock::elapsed(); loop {
         em_clock::sleep(Duration::from_secs(1));
-        let mut g = t.0.lock().unwrap(); let now = g.now();
+        let mut g = t.0.lock().unwrap_or_else(limits::poisoned); let now = g.now();
         // Somebody deleted or replaced the socket. Nobody can reach this broker, and its lock would keep out the next one.
         if file(&sock) != mine { eprintln!("the socket is gone; leaving"); std::process::exit(0); }
         if let Err(e) = g.b.tick(now, peer::alive) { eprintln!("tick: {e}"); }
-        if g.connections > 0 || g.b.live_sessions().unwrap_or(1) > 0 { quiet = em_clock::elapsed(); }
+        if g.connections.active() || g.b.live_sessions().unwrap_or(1) > 0 { quiet = em_clock::elapsed(); }
         if em_clock::elapsed() - quiet > LINGER { let _ = std::fs::remove_file(&sock); std::process::exit(0); }
         drop(g); t.1.notify_all();
     } });
-    for c in l.incoming() { let (c, s) = (c?, s.clone()); std::thread::spawn(move || { s.0.lock().unwrap().connections += 1; let _ = connection(c, &s); s.0.lock().unwrap().connections -= 1; }); }
+    for c in l.incoming() {
+        let c = match c {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) if matches!(e.raw_os_error(), Some(libc::EMFILE | libc::ENFILE)) => {
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let Some(permit) = slots.acquire() else { continue };
+        let shared = s.clone();
+        if let Err(e) = std::thread::Builder::new().spawn(move || {
+            let _permit = permit;
+            let _ = connection(c, &shared);
+        }) {
+            eprintln!("cannot start broker worker: {e}");
+        }
+    }
     Ok(())
 }
 fn connection(mut c: UnixStream, s: &Shared) -> std::io::Result<()> {
     let Some(peer) = peer::of(&c) else { return Ok(()) };
-    let mut r = BufReader::new(c.try_clone()?); let mut line = String::new();
-    while { line.clear(); r.read_line(&mut line)? > 0 } {
-        let q: Value = serde_json::from_str(&line).unwrap_or_default();
-        let a = match em_protocol::read(&line).and_then(|_| call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone())) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
+    c.set_write_timeout(Some(limits::IO_TIME))?;
+    let mut r = BufReader::new(c.try_clone()?);
+    let mut bytes = Vec::new();
+    while limits::frame(&mut r, &mut bytes, limits::IO_TIME)? {
+        let line = std::str::from_utf8(&bytes).map_err(|_| std::io::ErrorKind::InvalidData)?;
+        let q: Value = serde_json::from_str(line).unwrap_or_default();
+        let a = match em_protocol::read(line).and_then(|_| call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone())) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
         c.write_all((a.to_string() + "\n").as_bytes())?;
     }
     Ok(())
@@ -84,7 +106,7 @@ fn hung_up(c: &UnixStream) -> bool { let mut b = 0u8; unsafe { libc::recv(c.as_r
 fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p: Value) -> Result<Value, Refusal> {
     // While the major is 0 a minor version may change what something means.
     if v != VERSION { return refuse("invalid", format!("this broker speaks {VERSION}, not {v:?}. Use the same version on both sides")); }
-    let mut g = s.0.lock().unwrap(); let now = g.now();
+    let mut g = s.0.lock().unwrap_or_else(limits::poisoned); let now = g.now();
     g.b.advance(now)?;
     let who = g.b.caller(&peer.chain)?;
     // The person is at a terminal. A program without one, such as a detached helper, does not act for them.
@@ -111,7 +133,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
         "delivery.confirm" => { g.b.confirm(&sid()?, &read::<Vec<(i64, i64)>>(p["receipt"].clone())?, now)?; Value::Null }
         "delivery.release" => { g.b.release(&sid()?, &read::<Vec<(i64, i64)>>(p["receipt"].clone())?, now)?; Value::Null }
         "delivery.wait" => {
-            let sid = sid()?; let until = em_clock::elapsed() + Duration::from_secs(p["seconds"].as_u64().unwrap_or(30));
+            let sid = sid()?; let until = em_clock::elapsed() + Duration::from_secs(p["seconds"].as_u64().unwrap_or(30).min(limits::WAIT_SECONDS));
             let only_idle = p["only_idle"].as_bool().unwrap_or(false);
             let mine = { let n = g.waiters.entry(sid.clone()).or_default(); *n += 1; *n };
             loop {
@@ -119,7 +141,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
                 let now = g.now();
                 if let Some(x) = g.b.pending(&sid, only_idle, now)? { return Ok(json!({"pending": match x { Point::Idle => "idle", _ => "working" }})); }
                 if em_clock::elapsed() >= until || hung_up(c) { return Ok(json!({"pending": null})); }
-                g = s.1.wait_timeout(g, Duration::from_secs(1)).unwrap().0;
+                g = s.1.wait_timeout(g, Duration::from_secs(1)).unwrap_or_else(limits::poisoned).0;
             }
         }
         "participants.list" => g.b.agents(&who)?,
@@ -177,3 +199,6 @@ mod tests {
         }
     }
 }
+
+#[path = "server_limits.rs"]
+mod limits;
