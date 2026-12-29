@@ -87,16 +87,20 @@ const home=readFileSync('public/index.html','utf8').replace(/\?v=\w{8}\"/g,'\"')
 writeFileSync('public/index.html',home);
 const start=home.slice(0,home.indexOf('<main')).replace('<script defer src="site.js"></script>','').replaceAll('href="#','href="index.html#');
 const end=home.slice(home.indexOf('<footer')).replace('href="#top"','href="index.html"');
+const headingId=s=>s.replace(/<[^>]+>/g,'').replace(/&[^;]+;/g,'').toLowerCase().replace(/[^\w\- ]/g,'').replaceAll(' ','-');
 for(const [page,title,file,description] of docs){
  const nav=docs.map(([key,name])=>`<a href="${key}.html" class="${page===key?'current':''}">${name}</a>`).join('');
- const body=marked.parse(readFileSync('../'+file,'utf8').replace(/^# \d+\. /,'# ')
+ const source=readFileSync('../'+file,'utf8');
+ const body=marked.parse(source.replace(/^# \d+\. /,'# ')
  .replace(/^# Conformance$/m, page==='interop'?'# '+title:'$&')
  // In the repository a page is known by its number; here by its name.
  .replace(/\[\d\d\]\(([^)#]*)/g,(_,path)=>{
   const loc=relative(resolve('..'),resolve('..',dirname(file),path));
   return '['+(docs.find(d=>d[2]===loc)?.[1]??readFileSync('../'+loc,'utf8').match(/^# (?:\d+\. )?(.*)/)[1])+']('+path;
  }))
- .replace(/<h([23])>(.*?)<\/h\1>/g,(_,n,s)=>'<h'+n+' id="'+s.replace(/<[^>]+>/g,'').replace(/&[^;]+;/g,'').toLowerCase().replace(/[^\w\- ]/g,'').replaceAll(' ','-')+'">'+s+'</h'+n+'>') // the same names as on GitHub
+ // Keep the original Markdown anchor even when the visible title omits its number.
+ .replace('<h1>',()=>'<h1 id="'+headingId(source.match(/^# (.+)/m)[1])+'">')
+ .replace(/<h([23])>(.*?)<\/h\1>/g,(_,n,s)=>'<h'+n+' id="'+headingId(s)+'">'+s+'</h'+n+'>')
  .replace(/href="(?!https?:|#)([^"]+)"/g,(_,url)=>{
  const [path,hash]=url.split('#');
  const loc=relative(resolve('..'),resolve('..',dirname(file),path));
@@ -124,4 +128,13 @@ for(const page of readdirSync('public').filter(f=>f.endsWith('.html'))){
  const before=readFileSync('public/'+page,'utf8');
  const after=before.replace(/((?:src|href|content|poster)=")((?:https:\/\/elasticmessage\.com)?\/)?([\w-]+\.(?:svg|png|css|js|mp4))(?:\?v=\w+)?"/g,(_,start,at='',file)=>start+at+fresh(file)+'"');
  if(after!==before) writeFileSync('public/'+page,after);
+}
+
+// Check fragment links only after all destination pages have been generated.
+const htmlPages=new Map(readdirSync('public').filter(f=>f.endsWith('.html')).map(f=>[f,readFileSync('public/'+f,'utf8')]));
+for(const [file,html] of htmlPages){
+ for(const [,target,id] of html.matchAll(/href="([\w-]+\.html)?#([^"]+)"/g)){
+  if(!htmlPages.get(target||file)?.includes('id="'+decodeURIComponent(id)+'"'))
+   throw Error(file+' links to a missing section in '+(target||file)+'#'+id);
+ }
 }

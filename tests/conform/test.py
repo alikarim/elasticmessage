@@ -10,6 +10,18 @@ with tempfile.TemporaryDirectory() as d:
     assert r["areas"]["Identity and authority"]["result"] == "PARTIAL" and "EM-IDN-001" in r["not_tested"] and "not passed" in text, "what was not tested must be said"
     code, text, r = run("--reader", READER); assert code == 0 and r["areas"]["Delivery"]["result"] == "NOT RUN", text
     code, text, r = run("--driver", broken("ATTEMPTS = 5", "ATTEMPTS = 6")); assert code == 1 and text.split("cause first:\n  ")[1].startswith("EM-DLV-008"), text
+    # A correct prefix cannot hide a failed process or surplus output.
+    (d / "suffix.py").write_text("""import subprocess, sys
+p = subprocess.run(sys.argv[2:], input=sys.stdin.buffer.read(), capture_output=True)
+sys.stdout.buffer.write(p.stdout)
+if sys.argv[1] == 'exit':
+    sys.exit(7)
+print(sys.argv[1])
+""")
+    for option, command, rule in [("--driver", GOOD, "EM-DLV-008"), ("--reader", READER, "EM-MSG")]:
+        for suffix in ("exit", "null", "malformed"):
+            code, text, r = run(option, f"{sys.executable} suffix.py {suffix} {command}", "--only", rule)
+            assert code == 2 and r is None, (option, suffix, code, text)
     # Another error is not called wrong, since several may be right, but it is shown; --strict counts it.
     (d / "other.py").write_text("import subprocess, sys\np = subprocess.run(sys.argv[1:], input=sys.stdin.read(), capture_output=True, text=True); print(p.stdout.replace('\"rate_limited\"', '\"denied\"'), end='')\n")
     code, text, r = run("--driver", f"{sys.executable} other.py {GOOD}"); assert code == 0 and r["look_at"] and "by hand" in text, text

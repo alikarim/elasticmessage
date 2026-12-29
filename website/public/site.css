@@ -113,6 +113,7 @@ h1{letter-spacing:-.068em;word-spacing:.045em}
 .reader h2{font-size:29px;letter-spacing:-.045em;margin:44px 0 18px;scroll-margin-top:32px}
 .reader p,.reader li{line-height:1.7;margin:12px 0;color:#383838}
 .reader :not(pre)>code,.block p code{background:#f5f5f4;border-radius:4px;padding:2px 4px}
+.reader h1>code{font:inherit;letter-spacing:inherit;background:none;padding:0}
 .reader{min-width:0;overflow-wrap:anywhere}
 .manual{display:grid;grid-template-columns:220px minmax(0,1fr);gap:6%;padding:64px 0;max-width:1110px}
 .chapters{display:flex;flex-direction:column;align-self:start;gap:18px;position:sticky;top:30px;font-size:14px}

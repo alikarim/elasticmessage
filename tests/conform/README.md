@@ -17,7 +17,7 @@ python3 em-conform --driver "./my-broker"
 | `--strict` | What the pages leave open must also be as our broker does it |
 | `--list` | The requirements, and how each can be tested |
 
-It ends with 0 if nothing failed, 1 if something did, 2 if a program could not be asked.
+It ends with 0 if nothing failed, 1 if something did, 2 if a program could not be asked or the run was invalid. A program must write one JSON answer per input line and exit successfully. Extra output, a timeout or a failed exit after the last answer invalidates the run.
 
 ## What the result says
 

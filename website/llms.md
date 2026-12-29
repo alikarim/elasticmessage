@@ -26,4 +26,7 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - Only a person at a terminal can start a participant. An agent cannot connect itself.
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
 - `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
+- Antigravity can lose changes to a brief when it shortens a conversation. Check the current brief before resuming work.
+- The broker stores messages in a local SQLite database without encryption.
+- CI checks all 306 directional pairs across 18 formats and transports using this project’s endpoints. Separate tests use the official A2A and MCP Python SDKs with local echo handlers.
 - It cannot guarantee that an action outside, such as a payment, happens exactly once.

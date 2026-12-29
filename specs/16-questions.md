@@ -142,7 +142,7 @@ No. Messages can be [translated](protocols/translation.md) to and from both. Tha
 
 ### What do the 306 pairs show?
 
-That a message goes from each of 18 formats and transports to each other one and comes out unchanged. This project's own code sends and receives in every pair. So it does not show that another vendor's program understands the message in the same way. See [Interoperability tests](10-conformance.md).
+That a message goes from each of 18 formats and transports to each other one and comes out unchanged. This project's own code sends and receives in every pair. Separate tests use the official A2A and MCP Python SDKs with local echo handlers. They do not exercise a hosted agent. See [Interoperability tests](10-conformance.md).
 
 ## What was measured?
 

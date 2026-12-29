@@ -14,7 +14,7 @@ A **driver** is a program around a broker. It reads one JSON object per line and
 
 **The limits do not wait for a `tick`.** Whatever is over at the `at` of a line acts first, for any message, also if the line only reads or is then refused. Only then does the line do what it asks. In which order they act, [the rules](../../specs/12-broker.md#time) say.
 
-Where two brokers refuse with different names, the comparison lists it apart, because [several may be right](../../specs/12-broker.md#which-error).
+By default, `compare.py random` counts two refusals as agreement because [several errors may be right](../../specs/12-broker.md#which-error). Add `--names` to compare error names too. A driver must exit successfully and return exactly one answer per question, each with just an `ok` value or a nonempty `error` string. Run `python3 tests/behaviour/test_compare.py` to check the comparison tool.
 
 Ids and names have the forms of the [schema](../../schemas/message.schema.json).
 

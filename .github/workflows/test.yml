@@ -31,6 +31,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: cargo build --locked --release -p em-broker -p em-protocol --examples
       - run: python3 tests/conform/test.py
+      - run: python3 tests/behaviour/test_compare.py
       - run: python3 tests/conform --strict --driver target/release/examples/trace --reader target/release/examples/messages
       - run: python3 tests/behaviour/compare.py random target/release/examples/trace "node tests/behaviour/second/broker.mjs" 0 100
   coverage:

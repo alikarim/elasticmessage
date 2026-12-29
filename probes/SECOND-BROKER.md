@@ -18,7 +18,7 @@ Its commands were checked for paths outside its folder: none. **Limits of the in
 
 So the published pages were **not** enough. They said what must hold, and not what a broker does at each call.
 
-Both brokers also answer all [32 vectors](../tests/behaviour/vectors) as recorded.
+Both brokers also matched the 32 [recorded traces](../tests/behaviour/vectors) available in that round.
 
 ## Kinds of disagreement
 
@@ -27,7 +27,7 @@ Both brokers also answer all [32 vectors](../tests/behaviour/vectors) as recorde
 | Defect in the Rust broker | 11 | Fixed, below |
 | Missing or ambiguous specification | Most of the 88, and 25 of the 27 | [12](../specs/12-broker.md), written for this |
 | Contradiction between pages | 3 in round 2 | The older sentence was corrected |
-| Defect in the second broker | 1 | JavaScript rounds integers above 2^53 before the program sees them, so it accepts what must be refused. Known, not fixed |
+| Defect in the second broker | 1 | Fixed. The JavaScript broker now checks the original JSON token before accepting an integer. [Message shape tests](../tests/behaviour/vectors/message-shapes.jsonl) cover rounding of `9007199254740993` |
 | Permitted difference | Which of several valid errors comes first; how much fits into one take; order of notices made at the same moment | Listed in 12 |
 
 Three rulings changed the Rust broker without a defect, because the text allowed both: a repeat wins over a refusal, a reported rest starts the count of prolonged turns again, and `to` of an answer means nothing.
@@ -48,13 +48,13 @@ Three rulings changed the Rust broker without a defect, because the text allowed
 | 10 | **A task's text could be shown together with an answer before the task was given out.** After an interruption, another conversation then got the task without the person | I1 |
 | 11 | A request that had come along was later called "interrupted" in the same session | – |
 
-Each has a test or a vector that fails without the fix. All eleven had passed the earlier tests.
+All eleven had passed the earlier tests. The [Rust regression tests](../crates/broker/tests/broker.rs) for cases 1–9 appear in order from `a_request_that_cannot_be_delivered_goes_to_the_person` through `a_request_that_already_waits_for_the_person_is_not_announced_again`. Both brokers can replay [case 10](../tests/behaviour/vectors/not-shown-before-it-is-given.jsonl) and [case 11](../tests/behaviour/vectors/brought-along-is-shown.jsonl).
 
 **The simulation did not find number 10.** The broker with that defect passed 750 random worlds, although each world checks exactly that rule. The situation needs six steps in one order. The second implementer found it by reading.
 
 ## Later: reading conversations
 
-`messages.list` was added to the specification and to both brokers the same way: again 0 disagreements in 300 new traces (48,322 questions). Writing it down raised a question that no trace asks: who is a caller whose session has ended? The Rust broker took such an agent for the person. It could end its own session and then read every conversation and, with a terminal, decide for the person. A test on real processes shows it; now everything below an `em run` that has ended is refused.
+`messages.list` was added to the specification and to both brokers the same way: again 0 disagreements in 300 new traces (48,322 questions). Writing it down raised a question that no trace asks: who is a caller whose session has ended? The Rust broker took such an agent for the person. It could end its own session and then read every conversation and, with a terminal, decide for the person. A [regression test on real processes](../crates/em/tests/processes.rs) covers this separate finding; now everything below an `em run` that has ended is refused.
 
 ## Later: limits, attempts and check first (`em/0.3`)
 
@@ -68,6 +68,19 @@ The rules for these were written first, and the second broker was changed from t
 | 176 rules broken on purpose in the second broker | All noticed |
 
 **Agreement did not show that the rules were right.** Both brokers had already agreed on 10,000 sequences when two reviews of the text found nine mistakes, the same in both. Five of them could do work twice or close it wrongly.
+
+Examples of recorded answers that check these risks today include
+
+- [A repeated send after the original request ended](../tests/behaviour/vectors/another-name-of-a-request-that-is-answered-makes-no-new.jsonl).
+- [Two copies competing for one permission](../tests/behaviour/vectors/two-copies-get-one-permission.jsonl) and [a permission from an earlier attempt](../tests/behaviour/vectors/permission-from-before-giving-back-is-gone-also-when.jsonl).
+- [A new session that disallows the sender](../tests/behaviour/vectors/given-back-before-a-session-began-that-takes-no-tasks-from.jsonl) and [a late decline after progress](../tests/behaviour/vectors/too-late-to-decline-after-progress-that-was-reported.jsonl).
+- [A delayed accept](../tests/behaviour/vectors/an-old-accept-ends-nothing-in-the-next-attempt.jsonl) and [a claimed notice from the previous attempt](../tests/behaviour/vectors/also-a-claimed-notice-about-the-attempt-before-does.jsonl).
+
+## Recheck on 2026-12-28
+
+With the Rust broker from `ccdb08e`, Node.js 24.15.0 and Python 3.15.2, seeds 1 through 10,000 produced 6,909,988 questions. There were no disagreements under the default comparison, which permits different error names when both brokers refuse a call. This is a separate run from the historical comparison above.
+
+Both brokers also matched all 230 recorded traces, and both message readers matched all 185 message cases with `--strict`. That checks the expected answers, including error names. It does not establish that every rule has a portable test.
 
 ## Does "0 disagreements" mean anything?
 
@@ -83,9 +96,11 @@ Some are rare: identical `progress` showed in 1 trace of 200. So a new rule need
 
 At first the traces missed three: no trace used up all attempts, or changed the conversation inside a session. So the first "0 of 600" was weaker than it looked. Both situations were added; the second row of zeros is with them.
 
-Not covered: the exact limits of 8,000 characters and 24 levels, `file` and `url` parts, the wording of texts, the socket, and how a broker knows who calls.
+Those random traces did not cover the exact limits of 8,000 characters and 24 levels, `file` and `url` parts, the wording of texts, the socket, and how a broker knows who calls.
 
 ## Run it
+
+Use Node.js 22 or newer. The comparison requires a successful exit and one answer per question from each broker. By default two refusals count as agreement. Pass `--names` to compare their error names, or run the recorded examples with `--strict` to check them against the expected answers.
 
 ```
 cargo build --release -p em-broker --example trace
