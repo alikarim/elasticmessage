@@ -3,7 +3,7 @@
 An operator (the same reader as for `messages.list`, including a detached UI)
 can call `changes.wait` with `{}` to obtain a cursor before reading the
 participant and request lists and any message pages. A response looks like
-`{"epoch":"epoch_4FNA8GM9PEWR","rev":42,"changed":true}`. Pass both fields back
+`{"epoch":"epoch_4FNA8GM9PEWR","rev":42,"changed":true,"reach":true}`. Pass both fields back
 as `{"epoch":"epoch_4FNA8GM9PEWR","after_rev":42,"seconds":20}`. The default
 wait is 20 seconds, capped at 30. Zero checks immediately. A missing cursor,
 a different broker epoch or a different revision returns immediately with
@@ -22,6 +22,23 @@ Use a dedicated connection with a timeout longer than the requested wait.
 The reference broker allows eight blocked observers within its connection
 budget. On `rate_limited`, back off and poll. On `unknown_method` (-32601),
 use ordinary polling for that connection. The extension is optional in em/0.3.
+
+## Watch a session
+
+Use the [broker socket](02-protocol.md#methods) from an operator process. A detached reader can observe changes. Registering a launch still requires a person at a terminal.
+
+1. Call `changes.wait` with `{}` and save the returned epoch and revision.
+2. Read `participants.list`, `requests.list` and any new messages. Use `include_reach` only if the broker advertised `reach`.
+3. Wait with the saved epoch and revision. On timeout, wait again. On a change, save the returned cursor **before** refreshing the lists. One refresh covers a burst of changes.
+4. On disconnect, reconnect and start at step 1. Recheck unresolved requests even if the old revision number matches.
+
+For example, after reading revision 42, send this line with the epoch the broker actually returned.
+
+```json
+{"v":"em/0.3","id":"watch-1","method":"changes.wait","params":{"epoch":"epoch_4FNA8GM9PEWR","after_rev":42,"seconds":20}}
+```
+
+A participant waiting for its own deliveries uses `delivery.wait`. An observer cannot take a delivery through `changes.wait`.
 
 ## Reach
 

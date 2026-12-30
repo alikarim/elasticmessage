@@ -151,6 +151,10 @@ Your coding agent can help you set it up: copy the folder [`skills/elastic-messa
 
 The optional `model` and `server` adapters use Node and a trusted companion program, `model-agent.mjs`, installed beside `em` by the desktop application. They take `-- --config /absolute/path/to/config` after the usual launch options. The companion controls inference, endpoint credentials and conversation history. The adapter provides messaging tools and refreshes the current brief on each turn. On context recovery it can supply metadata for up to eight visible open requests. A configured remote endpoint sees the prompts sent to it.
 
+Use [`--brief FILE`](specs/05-interfaces.md#what-an-agent-is-there-for) to give an agent a standing objective. The default limit is 3,000 characters. Set `EM_EXTENDED_BRIEF=1` for a launch that needs up to 12,000 characters. This also applies to the one-shot `FILE.now` update.
+
+A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
+
 A desktop application may set `EM_COMPOSER` for one launch to let a person send a question, update or task through that agent. The launcher connects to a loopback listener, exchanges one-use credentials and removes the setting before starting child programs. The broker identifies the launcher and applies the usual task permissions. A receipt confirms the send, not an answer. This optional channel provides no shell or file operations and assumes the same trusted OS account as the broker.
 
 [Adapter tests](crates/em/tests/processes.rs) use stand-ins for host programs. The [composer matrix](crates/em/tests/world/composer.rs) checks all 30 directions among Claude, Codex, Pi, Antigravity, model and server launchers. The [live probes](probes/NATIVE.md) describe what was checked with real agents. [Antigravity](specs/adapters/agy.md) can lose changes to a brief when the host shortens its conversation.

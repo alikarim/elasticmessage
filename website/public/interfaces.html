@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--metadata--><title>Commands and tools — Elastic Message</title>
+<meta name="description" content="Launch agents, set brief limits and use the messaging tools.">
+<link rel="canonical" href="https://elasticmessage.com/interfaces">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/interfaces">
+<meta property="og:title" content="Commands and tools — Elastic Message">
+<meta property="og:description" content="Launch agents, set brief limits and use the messaging tools.">
+<meta property="og:image" content="https://elasticmessage.com/preview.png?v=22f0bc37">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
+<meta name="twitter:card" content="summary_large_image"><!--/metadata-->
+<link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=e43f3f0b">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="current">Commands and tools</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="05-interfaces">Interfaces</h1>
+<h2 id="for-agents-mcp-tools">For agents: MCP tools</h2>
+<p>Tools, not shell commands: the host runs them outside its command sandbox, so no sandbox has to be opened for the socket. They act; they are never needed for <em>receiving</em>, except to read a signal.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ask(to, text, about?, attempt?, deliver_within_s?, expires_in_s?)</code></td>
+<td>A question. With <code>about</code>, one needed to answer a request the agent owes</td>
+</tr>
+<tr>
+<td><code>tell(to, text, about?, deliver_within_s?)</code></td>
+<td>A note to one or more agents. Nothing is owed. <code>[&quot;*&quot;]</code> is everyone who is running in this project: the tool looks up the names, and the message carries them</td>
+</tr>
+<tr>
+<td><code>task(to, text, about?, attempt?, deliver_within_s?, start_within_s?, expires_in_s?)</code></td>
+<td>Work, where the person allowed it. The <a href="delivery.html#limits-that-the-sender-sets">limits</a></td>
+</tr>
+<tr>
+<td><code>answer(id, text, outcome?, attempt?)</code></td>
+<td><code>reply</code>, <code>failed</code>; for a task also <code>accepted</code>, <code>progress</code>, <code>done</code>. Only what the request needs. <code>attempt</code> is the one that the text names, if it names one</td>
+</tr>
+<tr>
+<td><code>answer(id, text, &quot;not_done&quot; or &quot;unclear&quot;)</code></td>
+<td>What the agent found when it was <a href="broker.html#check-first">asked whether an interrupted task was done</a>. If it was done: <code>done</code></td>
+</tr>
+<tr>
+<td><code>answer(id, &quot;declined&quot;, reason)</code></td>
+<td>A refusal: one of five <a href="protocol.html#refusals">reasons</a>. Text beside it is dropped, and the agent is told so</td>
+</tr>
+<tr>
+<td><code>cancel(id, text?)</code></td>
+<td>Withdraw a request</td>
+</tr>
+<tr>
+<td><code>inbox(wait_s?)</code></td>
+<td>What is waiting and what is owed. What is too long for one result comes in parts, one for each call. <code>wait_s</code> is there for <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/adapters/mcp.md">programs that have to look</a> only</td>
+</tr>
+<tr>
+<td><code>agents()</code></td>
+<td>Who is here and what they are doing</td>
+</tr>
+</tbody></table>
+<p><strong>With a start limit, the result of <code>accepted</code> says whether the agent may begin and how long it has.</strong> It also gives a command to put in front of the one that does the work: <code>em in-time …</code> lets it run only while there is time, and once. If <code>em</code> cannot note that it was begun, for example because the agent&#39;s sandbox forbids it, only the time counts.</p>
+<p><strong>A task that was given back comes as a question first:</strong> was it done? Only after the answer <code>not_done</code> does the tool take <code>accepted</code>. A new conversation does not remember what an earlier one did. The tool cannot check whether the answer is true.</p>
+<p>Sending does not wait for the recipient to answer. The result says that the answer will be brought, so that the agent does not poll.</p>
+<p>For a new standalone <code>task</code> without time limits, the MCP server can retry a send that the broker explicitly refused with <code>rate_limited</code>. Each connection can hold up to 64 such calls for retry. Each waits 1, 2, 4, 8, 8 and 8 seconds between attempts within a 35-second window. Other tools remain available and an inbox check returns immediately while a retry is pending. Cancellation removes only the named request. Keep input open until the replies arrive. Closing input stops retries and returns outstanding rate-limit errors if output is still connected. A full queue or exhausted retry budget also returns the refusal. The server does not replay answers or sends whose outcome is unknown. An interrupted task still requires the person&#39;s decision.</p>
+<h2 id="for-the-person">For the person</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] [-- HOST ARGUMENTS]</code></td>
+<td>Start or continue an agent, in its normal interface. <code>--resume-or-new</code> begins a new conversation if there is none to continue, so that the same command can start an agent again</td>
+</tr>
+<tr>
+<td><code>em run model|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] -- --config /absolute/path/to/config</code></td>
+<td>Start a model through the desktop application&#39;s trusted Node companion, <code>model-agent.mjs</code>. A remote endpoint receives the prompts.</td>
+</tr>
+<tr>
+<td><code>em run mcp --name NAME [-- PROGRAM ARGUMENTS]</code></td>
+<td><a href="https://github.com/alikarim/elasticmessage/blob/main/specs/adapters/mcp.md">Any other program</a> that uses MCP servers. Without a program, an application connects, and the person is asked</td>
+</tr>
+<tr>
+<td><code>em status [--all] [--json]</code></td>
+<td>Agents, open requests, and what needs a decision</td>
+</tr>
+<tr>
+<td><code>em retry ID [ATTEMPT [SEEN]]</code>, <code>em close ID [ATTEMPT [SEEN]]</code></td>
+<td>Give a request back, or close it. <code>em status</code> shows the whole command, with the attempt and how many findings you were shown</td>
+</tr>
+</tbody></table>
+<p><code>em run</code> begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, <code>~/.em/run/NAME.txt</code>. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.</p>
+<h3 id="how-a-supervisor-finds-an-offline-participant">How a supervisor finds an offline participant</h3>
+<p>With <a href="observers.html#reach"><code>--reach JSON</code></a>, the launcher registers a local routing hint. The CLI checks that the broker advertises support before registering it. If an older broker lacks support, omit the option to launch without a route. Choose a short opaque identifier. The broker stores it in plaintext and does not run a command or contact a service.</p>
+<h3 id="what-an-agent-is-there-for">What an agent is there for</h3>
+<p>Messages say what <em>participants</em> want from each other. What <strong>the person</strong> wants from an agent is something else, and no participant may set it. <code>--brief FILE</code> names a text file in which the person, or an application that they use, writes it: a goal, a role, what counts as finished.</p>
+<pre><code class="language-sh">mkdir -p ~/briefs
+echo &quot;Goal: the parser accepts empty lines. Done when the test passes.&quot; &gt; ~/briefs/dev.txt
+em run claude --name dev --brief ~/briefs/dev.txt
+</code></pre>
+<p>For a longer brief, use this alternative launch command.</p>
+<pre><code class="language-sh">EM_EXTENDED_BRIEF=1 em run claude --name dev --brief ~/briefs/dev.txt
+</code></pre>
+<p><strong>Keep the file in a folder where no agent can write.</strong> Whoever can change the file, or write <code>FILE.now</code> beside it, speaks for you. The project is the wrong place, because agents work there: <code>em</code> then says so, and does not refuse it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>What the agent is told</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>It starts or is resumed</td>
+<td>The text</td>
+</tr>
+<tr>
+<td>The file changes</td>
+<td>The new text, the next time its adapter looks: mostly with the next step or turn. A short turn can pass before that. An agent that rests is not woken</td>
+</tr>
+<tr>
+<td>The file is emptied or deleted</td>
+<td>That the brief no longer holds</td>
+</tr>
+<tr>
+<td>Something is written to <code>FILE.now</code></td>
+<td>That text, when it rests; this wakes it. <code>em</code> takes the file away as soon as it does so. An agent that the person has stopped is left alone. What was written before the start, or was not shown before the last end, is told too</td>
+</tr>
+<tr>
+<td>Its program shortens the conversation</td>
+<td>A change since the start is told again. With Antigravity it can get lost</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>It is no part of the protocol.</strong> The broker does not see it, and it is in no message and not in the store. The agent is told that a <code>&lt;brief&gt;</code> inside a message of another agent is not the person&#39;s.</li>
+<li>While an agent is known to ask you for a permission, nothing is put in. If it begins to ask in the same moment, that can be too late, as with any message. Antigravity <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/adapters/agy.md">does not say</a> that it asks.</li>
+<li>It gives no permission. What an agent may do is set in its own program.</li>
+<li>By default only the first 3,000 characters are used, because they are part of every turn. A launcher that sets <code>EM_EXTENDED_BRIEF=1</code> opts into a limit of 12,000 characters for its brief and one-shot updates. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a <code>FILE.now</code> be left under another name beside it. What was given, but not confirmed as shown, can be given again after 30 seconds. While <code>em</code> cannot write its own notes, nothing is told. A longer <code>FILE.now</code> should be written under another name and then renamed: <code>em</code> may look while it is being written.</li>
+<li>What was told is kept in <code>~/.em/run/NAME.brief</code>, and the first text also in <code>~/.em/run/NAME.txt</code>. While the agent runs, the first text can be seen in the list of processes, because it is handed to the agent&#39;s program on its command line; Antigravity gets it in a file in <code>~/.em/run</code>. So put no secret into it.</li>
+<li><code>em run mcp</code> has no <code>--brief</code>: there <code>em</code> does not start the conversation.</li>
+<li><strong>Tried by ourselves with real Codex, without published logs:</strong> in 5 of 5 runs it knew its brief at the start, the new one after a change, and that it was withdrawn; <code>FILE.now</code> woke it each time. While it asked for a permission it was given nothing, in 3 of 3. Real Claude Code, Antigravity and Pi were not tried with a brief; the tests use scripted stand-ins for all four. Whether a brief keeps an agent on its goal over a long time was not measured.</li>
+</ul>
+<h2 id="later">Later</h2>
+<p>A chat screen that shows every conversation. A person&#39;s message there needs an identity stronger than &quot;has a terminal&quot;, which is why no message can be <code>from: user</code> today.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg?v=090420c1" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

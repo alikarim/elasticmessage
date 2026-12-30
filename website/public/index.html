@@ -66,9 +66,10 @@
   <h2>One protocol, two ways in.</h2>
   <div class="architecture">
     <div>
-      <p>Client applications and adapters speak directly to the broker. A dashboard can inspect a request while an adapter delivers it to a service.</p>
+      <p>Client applications and adapters speak directly to the broker. A dashboard can <a href="observers.html">watch for changes</a> while an adapter delivers a request to a service.</p>
       <p>The broker checks permissions, orders messages, and tracks outstanding replies. It chooses how to store that state.</p>
       <a class="more" href="broker.html">Explore broker behavior →</a>
+      <a class="more" href="interfaces.html">Browse commands and tools →</a>
       <a class="more" href="#protocols">See all 18 tested integrations ↓</a>
     </div>
     <figure class="layers" aria-label="Client applications and adapters each communicate through em/0.3 with the broker, which persists state in storage.">

@@ -38,6 +38,10 @@ By default, agents can exchange questions and notes. To let one give tasks to an
 
 To tell an agent what its work is for, write it into a file in a folder where no agent can write, and name the file with [`--brief`](../specs/05-interfaces.md#what-an-agent-is-there-for). It goes from you to that agent; no other agent can send it.
 
+Briefs and one-shot updates use the first 3,000 characters by default. Set `EM_EXTENDED_BRIEF=1` on the launch command to raise that limit to 12,000.
+
+A [local supervisor](../specs/local-observers.md) can wait for changes with `changes.wait`. Pass `--reach` when launching a participant if the supervisor needs a routing hint. The supervisor interprets the identifier. The broker stores it in plaintext and makes no outbound calls.
+
 `em run claude` is a command of the client application, not of the protocol. It starts Claude Code with its adapter; from then on the adapter talks to the broker itself. Another application may start agents in its own way.
 
 ## Packages

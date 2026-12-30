@@ -23,9 +23,12 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - The broker and `em` run on macOS and Linux. They are built from source with Rust: `cargo build --locked --release -p em`. There is no ready-made download.
 - `em run claude`, `em run codex`, `em run agy` and `em run pi` start a coding agent that can exchange messages, each with `--name NAME`.
 - `em run mcp --name NAME` connects any other program that uses MCP servers. It has to look for its messages itself and takes no tasks.
+- The optional `model` and `server` adapters require the desktop application's Node companion. Configured remote endpoints receive prompts.
 - Only a person at a terminal can start a participant. An agent cannot connect itself.
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
 - `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
+- Briefs and one-shot updates default to 3,000 characters. Set `EM_EXTENDED_BRIEF=1` at launch for up to 12,000.
+- Local operators can use `changes.wait` to refresh participant and request lists. A launcher can register an optional `--reach` identifier for a supervisor. The broker does not invoke callbacks or restart agents.
 - Antigravity can lose changes to a brief when it shortens a conversation. Check the current brief before resuming work.
 - The broker stores messages in a local SQLite database without encryption.
 - CI checks all 306 directional pairs across 18 formats and transports using this project’s endpoints. Separate tests use the official A2A and MCP Python SDKs with local echo handlers.
