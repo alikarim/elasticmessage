@@ -90,6 +90,25 @@ impl std::fmt::Display for RateLimited {
 }
 impl std::error::Error for RateLimited {}
 
+/// A structured refusal lets optional clients distinguish an older broker
+/// from an I/O failure without matching the human-facing explanation.
+#[derive(Debug)]
+pub struct BrokerRefusal {
+    code: i64,
+    message: String,
+}
+impl BrokerRefusal {
+    pub fn is(&self, reason: &str) -> bool {
+        self.code == em_protocol::number(reason)
+    }
+}
+impl std::fmt::Display for BrokerRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl std::error::Error for BrokerRefusal {}
+
 #[derive(Clone)]
 pub struct Client {
     pub home: PathBuf,
@@ -113,6 +132,9 @@ impl Client {
         if let Some(m) = a["error"]["message"].as_str() {
             if a["error"]["code"] == em_protocol::number("rate_limited") && a["error"]["data"]["name"] == "rate_limited" {
                 return Err(RateLimited(m.to_owned()).into());
+            }
+            if let Some(code) = a["error"]["code"].as_i64() {
+                return Err(BrokerRefusal { code, message: m.to_owned() }.into());
             }
             anyhow::bail!("{m}");
         }
@@ -203,8 +225,18 @@ impl Client {
 }
 /// Agents in one repository, or one folder outside a repository, may talk to each other.
 pub fn project() -> anyhow::Result<String> {
-    let d = std::env::current_dir()?.canonicalize()?;
-    Ok(d.ancestors().find(|p| p.join(".git").exists()).unwrap_or(&d).display().to_string())
+    Ok(project_at(&std::env::current_dir()?)?.display().to_string())
+}
+/// Resolve a supplied directory exactly as for a launch in that directory.
+pub fn project_at(path: &Path) -> std::io::Result<PathBuf> {
+    let d = path.canonicalize()?;
+    if !d.is_dir() {
+        return Err(std::io::ErrorKind::NotADirectory.into());
+    }
+    Ok(d.ancestors()
+        .find(|p| p.join(".git").exists())
+        .unwrap_or(&d)
+        .to_owned())
 }
 /// What an agent is told when it starts. The person can always see it.
 pub fn notice(name: &str, tasks: &[String]) -> String {

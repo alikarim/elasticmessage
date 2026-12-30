@@ -280,7 +280,7 @@ fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
     t.pass(15);
     assert_ne!(s.ok("app.open", p.clone())["request"], pending["request"]);
     approve(&t.w, &mut s, &p);
-    drop(s);
+    s.disconnect();
     t.pass(65);
     let mut s = Link::new(&t.w);
     assert_eq!(s.ok("app.open", p)["state"], "open");
@@ -293,4 +293,35 @@ fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
     t.wall += 64;
     t.write();
     assert!(until(10, || !t.w.file("h/broker.sock").exists()));
+}
+
+#[test]
+fn an_application_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
+    use application::{Link, approve, scope};
+    let mut t = Timed::new();
+    let mut s = Link::new(&t.w);
+    approve(&t.w, &mut s, &scope(&t.w));
+    let note = s.ok(
+        "app.send",
+        json!({
+            "id":em_broker::new_id("msg_"), "kind":"inform", "to":["b"],
+            "parts":[{"type":"text","text":"A short-lived note"}], "deliver_within_s":1
+        }),
+    );
+    t.pass(2);
+    let db = rusqlite::Connection::open(t.w.file("h/em.db")).unwrap();
+    let notice: String = db
+        .query_row(
+            "SELECT id FROM messages WHERE sender='broker' AND reply_to=?",
+            [note["id"].as_str().unwrap()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    s.ok(
+        "app.send",
+        json!({
+            "id":em_broker::new_id("msg_"),"kind":"ask","to":["b"],"reply_to":notice,
+            "parts":[{"type":"text","text":"Did the build start?"}]
+        }),
+    );
 }

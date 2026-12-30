@@ -78,7 +78,7 @@ fn pairing_is_not_authority_and_other_processes_do_not_inherit_it() {
         refused(serde_json::from_str(&v).unwrap());
     }
     assert_eq!(before, s.ok("changes.wait", json!({})));
-    drop(s);
+    s.disconnect();
     let mut s = Link::new(&w);
     approve(&w, &mut s, &p);
     let q = json!({"v":"em/0.3","id":1,"method":"app.open","params":p});
@@ -155,6 +155,12 @@ fn scope_covers_every_recipient_and_the_original_question() {
     assert!(!w.hook("b", "tool").contains("Which port?"));
     notice["id"] = json!("msg_NOTICE123456");
     notice["to"] = json!(["c"]);
+    let mut follow = notice.clone();
+    follow["reply_to"] = ask()["id"].clone();
+    assert_eq!(
+        other.rpc("app.send", follow)["error"]["data"]["name"],
+        "not_yours"
+    );
     other.ok("app.send", notice);
     assert!(w.hook("c", "tool").contains("Which port?"));
 }
@@ -236,9 +242,15 @@ fn restart_forgets_authority_but_retains_routes() {
     let mut s = Link::new(&w);
     let current = s.ok("changes.wait", json!({}));
     assert_ne!(old["epoch"], current["epoch"]);
+    assert_eq!(w.status()["applications"][0]["pid"], Value::Null);
+    operator(&w, &["revoke", "sona", p["project"].as_str().unwrap()]);
+    assert!(w.status().get("applications").is_none());
     refused(s.rpc("app.send", ask()));
     approve(&w, &mut s, &p);
     assert_eq!(current, s.ok("changes.wait", json!({})));
+    std::fs::remove_dir(w.file("proj")).unwrap();
+    operator(&w, &["revoke", "sona", p["project"].as_str().unwrap()]);
+    assert!(w.status().get("applications").is_none());
 }
 
 // Run with EM_V3_BIN pointing at an unmodified bed59ee build. Keep old
@@ -280,6 +292,8 @@ fn downgrade_and_reopen_with_a_real_worker() {
         "answer",
         json!({"id":ask()["id"],"text":"old broker reply"}),
     );
+    // Status still works on a broker without app.list.
+    assert!(w.status()["agents"].is_array());
     assert_eq!(w.broker(), legacy.id() as i32);
     assert!(
         client
@@ -338,7 +352,7 @@ fn declined_or_disconnected_pairing_grants_nothing() {
         "{declined:?}"
     );
     assert_eq!(s.ok("app.open", p.clone())["state"], "pending");
-    drop(s);
+    s.disconnect();
     let mut fresh = Link::new(&w);
     let next = fresh.ok("app.open", p.clone());
     assert_ne!(next["request"], pending["request"]);
@@ -348,4 +362,194 @@ fn declined_or_disconnected_pairing_grants_nothing() {
         "{stale:?}"
     );
     assert_eq!(fresh.ok("app.open", p)["state"], "pending");
+}
+
+#[test]
+fn status_distinguishes_a_live_grant_from_an_offline_route() {
+    let mut w = World::new();
+    w.start("b", &[]);
+    let p = scope(&w);
+    let mut s = Link::new(&w);
+    approve(&w, &mut s, &p);
+    let row = &w.status()["applications"][0];
+    assert_eq!(row["pid"], std::process::id());
+    assert_eq!(row["name"], "sona");
+    assert_eq!(row["project"], p["project"]);
+    let out = std::process::Command::new(EM)
+        .args(["--home", &w.home(), "status"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("Applications")
+            && text.contains("sona")
+            && text.contains(p["project"].as_str().unwrap()),
+        "{text}"
+    );
+    let q = json!({"v":"em/0.3","id":1,"method":"app.list","params":{}});
+    let v = w.run("b", &format!("echo '{q}' | {NC} {}/broker.sock", w.home()));
+    refused(serde_json::from_str(&v).unwrap());
+    s.ok("app.send", ask());
+    assert!(w.hook("b", "tool").contains("Which port?"));
+    s.ok("app.close", json!({}));
+    assert_eq!(
+        w.status()["applications"],
+        json!([{"name":"sona","project":p["project"],"pid":null}])
+    );
+    w.tool("b", "tell", json!({"to":["sona"],"text":"offline note"}));
+    let alias = w.file("alias");
+    std::os::unix::fs::symlink(w.file("proj"), &alias).unwrap();
+    operator(&w, &["revoke", "sona", alias.to_str().unwrap()]);
+    assert!(w.status().get("applications").is_none());
+    w.tool("b", "tell", json!({"to":["sona"],"text":"revoked note"}));
+    w.tool(
+        "b",
+        "answer",
+        json!({"id":ask()["id"],"text":"settled after revoke"}),
+    );
+    let history = s.ok("messages.list", json!({})).to_string();
+    assert!(
+        history.contains("offline note")
+            && history.contains("settled after revoke")
+            && !history.contains("revoked note"),
+        "{history}"
+    );
+}
+
+#[test]
+fn followups_keep_the_thread_and_obey_the_hop_limit() {
+    let mut w = World::new();
+    w.start("b", &[]);
+    let mut s = Link::new(&w);
+    approve(&w, &mut s, &scope(&w));
+    let mut d = ask();
+    d["to"] = json!([]);
+    let err = s.rpc("app.send", d);
+    assert_eq!(err["error"]["data"]["name"], "unknown_recipient");
+    assert!(!err.to_string().contains("No other participant"));
+    let mut parent = s.ok("app.send", ask())["id"].clone();
+    let db = rusqlite::Connection::open(w.file("h/em.db")).unwrap();
+    for n in 1..=9 {
+        let mut d = ask();
+        d["id"] = json!(em_broker::new_id("msg_"));
+        d["reply_to"] = parent;
+        if n % 2 == 1 {
+            d["kind"] = json!("inform");
+        }
+        if n == 9 {
+            assert_eq!(s.rpc("app.send", d)["error"]["data"]["name"], "hop_limit");
+            break;
+        }
+        parent = s.ok("app.send", d)["id"].clone();
+        assert_eq!(
+            db.query_row(
+                "SELECT json_extract(body,'$.hops') FROM messages WHERE id=?",
+                [parent.as_str().unwrap()],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            n
+        );
+    }
+    assert_eq!(
+        db.query_row(
+            "SELECT COUNT(DISTINCT thread) FROM messages WHERE sender='sona'",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn operator_sees_all_pages_and_can_revoke_from_a_repository_subfolder() {
+    let w = World::new();
+    std::fs::create_dir(w.file("proj/.git")).unwrap();
+    std::fs::create_dir(w.file("proj/sub")).unwrap();
+    w.status();
+    let p = scope(&w);
+    let mut s = Link::new(&w);
+    approve(&w, &mut s, &p);
+    let db = rusqlite::Connection::open(w.file("h/em.db")).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<70)
+        INSERT INTO app_projects SELECT 'sona','/p/'||i FROM n;",
+    )
+    .unwrap();
+    let page = s.ok("app.list", json!({}));
+    assert_eq!(page["applications"].as_array().unwrap().len(), 64);
+    assert!(page["next"].is_object());
+    let rows = w.status()["applications"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), 71);
+    assert!(
+        rows.windows(2)
+            .all(|r| r[0]["project"].as_str() < r[1]["project"].as_str())
+    );
+    let result = in_terminal(&["--home", &w.home(), "app", "revoke", "sona", "."])
+        .current_dir(w.file("proj/sub"))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    assert_eq!(w.status()["applications"].as_array().unwrap().len(), 70);
+    assert_eq!(s.rpc("app.send", ask())["error"]["data"]["name"], "denied");
+}
+
+// Preload an actual terminal before starting the command, so a scheduling
+// race in the test cannot put the early answer after the prompt.
+#[test]
+fn an_answer_typed_before_the_approval_question_is_discarded() {
+    use std::{
+        fs::File,
+        io::{BufRead, BufReader, Write},
+        os::{fd::FromRawFd, unix::process::CommandExt},
+        process::Command,
+        ptr::null_mut,
+    };
+    let w = World::new();
+    w.status();
+    let mut s = Link::new(&w);
+    let p = scope(&w);
+    let pending = s.ok("app.open", p.clone());
+    let (mut master, mut slave) = (0, 0);
+    // SAFETY: openpty writes two new descriptors on success. File owns each once.
+    assert_eq!(
+        unsafe { libc::openpty(&mut master, &mut slave, null_mut(), null_mut(), null_mut()) },
+        0
+    );
+    let (mut master, slave) = unsafe { (File::from_raw_fd(master), File::from_raw_fd(slave)) };
+    master.write_all(b"yes\n").unwrap();
+    let mut cmd = Command::new(EM);
+    cmd.args([
+        "--home",
+        &w.home(),
+        "app",
+        "allow",
+        pending["request"].as_str().unwrap(),
+    ])
+    .stdin(slave.try_clone().unwrap())
+    .stderr(slave);
+    // SAFETY: only async-signal-safe operations between fork and exec.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let mut child = cmd.spawn().unwrap();
+    drop(cmd);
+    let mut tty = BufReader::new(master);
+    loop {
+        let mut line = String::new();
+        assert_ne!(tty.read_line(&mut line).unwrap(), 0);
+        if line.trim_end().ends_with("Type yes to allow.") {
+            break;
+        }
+    }
+    tty.get_mut().write_all(b"no\n").unwrap();
+    assert!(!child.wait().unwrap().success());
+    assert_eq!(s.ok("app.open", p)["state"], "pending");
 }

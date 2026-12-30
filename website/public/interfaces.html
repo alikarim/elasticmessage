@@ -98,7 +98,7 @@
 </tr>
 <tr>
 <td><code>em status [--all] [--json]</code></td>
-<td>Agents, open requests, and what needs a decision</td>
+<td>Agents, application routes, open requests and what needs a decision</td>
 </tr>
 <tr>
 <td><code>em retry ID [ATTEMPT [SEEN]]</code>, <code>em close ID [ATTEMPT [SEEN]]</code></td>
@@ -107,7 +107,8 @@
 </tbody></table>
 <p><code>em run</code> begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, <code>~/.em/run/NAME.txt</code>. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.</p>
 <h3 id="pair-a-local-application">Pair a local application</h3>
-<p>When you choose to pair an <a href="applications.html">application</a>, compare its request with the one shown by <code>em app allow REQUEST</code>. Check the executable, PID, name and project before typing <code>yes</code>. Use the same <code>--home</code> as the application. To withdraw approval run <code>em app revoke NAME PROJECT</code> with the exact project path. The app loses permission to send. Existing questions keep their deadlines and replies remain in history.</p>
+<p>A program can <a href="applications.html">speak under its own name</a>. Run <code>em app allow REQUEST</code> in your terminal with the same <code>--home</code>. Compare the reference with the one shown in the program. Check the executable, PID, name and project before typing <code>yes</code>.</p>
+<p><code>em status</code> lists application routes and shows the approved PID or <code>offline</code>. An offline program can still receive notes. Use <code>em app revoke NAME PROJECT</code> to stop new notes and withdraw sending permission. From the repository use <code>.</code> for the project. For a deleted directory, use the stored absolute path. Earlier questions keep their deadlines and replies remain in history.</p>
 <h3 id="how-a-supervisor-finds-an-offline-participant">How a supervisor finds an offline participant</h3>
 <p>With <a href="observers.html#reach"><code>--reach JSON</code></a>, the launcher registers a local routing hint. The CLI checks that the broker advertises support before registering it. If an older broker lacks support, omit the option to launch without a route. Choose a short opaque identifier. The broker stores it in plaintext and does not run a command or contact a service.</p>
 <h3 id="what-an-agent-is-there-for">What an agent is there for</h3>

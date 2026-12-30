@@ -156,7 +156,7 @@ Use [`--brief FILE`](specs/05-interfaces.md#what-an-agent-is-there-for) to give 
 
 A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. Try the [read-only Python observer](skills/elastic-message/scripts/observer.py) with `--once` to inspect an existing broker. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
 
-A local app can [pair with the broker](specs/app-endpoints.md) to ask questions, send notices and cancel its own questions in one project. Check the process and project in your terminal before approving. The app reads replies from history. It cannot issue tasks or approve work.
+A local app can [pair with the broker](specs/app-endpoints.md) to ask questions, send notices and cancel its own questions in one project. Check the process and project in your terminal before approving. The app reads replies from history. It cannot issue tasks or approve work. `em status` shows its PID or an offline route. Use `em app revoke NAME PROJECT` to withdraw access and stop new notes.
 
 A desktop application may set `EM_COMPOSER` for one launch to let a person send a question, update or task through that agent. The launcher connects to a loopback listener, exchanges one-use credentials and removes the setting before starting child programs. The broker identifies the launcher and applies the usual task permissions. A receipt confirms the send, not an answer. This optional channel provides no shell or file operations and assumes the same trusted OS account as the broker.
 

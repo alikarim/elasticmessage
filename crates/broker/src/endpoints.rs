@@ -42,6 +42,22 @@ impl Broker {
         })
     }
 
+    pub(crate) fn remove_route(&self, name: &str, project: &str) -> R<bool> {
+        Ok(self.run(
+            "DELETE FROM app_projects WHERE name=? AND project=?",
+            [name, project],
+        )? > 0)
+    }
+
+    pub(crate) fn routes_after(
+        &self,
+        name: &str,
+        project: &str,
+        limit: i64,
+    ) -> R<Vec<(String, String)>> {
+        self.rows("SELECT name,project FROM app_projects WHERE (name,project) > (?,?) ORDER BY name,project LIMIT ?",params![name,project,limit],|r|Ok((r.get(0)?,r.get(1)?)))
+    }
+
     fn check_route(&self, name: &str, project: &str) -> R<()> {
         if self
             .one(
@@ -92,11 +108,14 @@ impl Broker {
                 }
             }
             Kind::Ask | Kind::Inform => {
-                if d.reply_to.is_some() {
+                if d.to.is_empty() {
                     return refuse(
-                        "invalid",
-                        "start a new conversation or cancel an existing question",
+                        "unknown_recipient",
+                        "name at least one agent in this project",
                     );
+                }
+                if let Some(id) = &d.reply_to {
+                    self.check_parent(from, project, id)?;
                 }
                 for t in &d.to {
                     if !self.in_project(t, project)? {
@@ -112,6 +131,46 @@ impl Broker {
             }
         }
         self.send_as(from, None, d, now)
+    }
+
+    // An endpoint can span projects. Membership alone is insufficient.
+    // Only the permanent worker bindings establish the original scope, even
+    // if a route was revoked and the endpoint later paired elsewhere.
+    fn check_parent(&self, from: &str, project: &str, id: &str) -> R<()> {
+        let Some(parent) = self.message(id)? else {
+            return refuse("invalid", "no such parent message");
+        };
+        if parent.from != from && !parent.to.iter().any(|n| n == from) {
+            return refuse("not_yours", "the parent message is between others");
+        }
+        // A broker notice can refer to an undelivered inform as well as
+        // a question. Both have an original message, only one has a debt.
+        let source = if parent.from == "broker" {
+            let Some(original) = self.message(parent.reply_to.as_deref().unwrap_or_default())?
+            else {
+                return refuse("not_yours", "cannot determine the project of that notice");
+            };
+            if original.from != from {
+                return refuse("not_yours", "the notice is about another sender");
+            }
+            original
+        } else {
+            parent
+        };
+        let mut anchored = false;
+        for name in std::iter::once(&source.from).chain(&source.to) {
+            if name == from || self.is_app(name)? {
+                continue;
+            }
+            if !self.in_project(name, project)? {
+                return refuse("not_yours", "parent belongs to another project");
+            }
+            anchored = true;
+        }
+        if anchored {
+            return Ok(());
+        }
+        refuse("not_yours", "the parent has no agent in this project")
     }
 
     fn in_project(&self, agent: &str, project: &str) -> R<bool> {

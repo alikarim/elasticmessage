@@ -22,8 +22,8 @@ const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em app allow REQUEST         approve one local application process in your terminal
-em app revoke NAME PROJECT   remove its grant for the exact project path
-em status [--all] [--json]   agents and open requests
+em app revoke NAME PROJECT   withdraw sending and new notes for that project
+em status [--all] [--json]   agents, applications and open requests
 em retry ID [ATTEMPT [SEEN]] hand an escalated or interrupted request back to the agent
 em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the numbers after the id in `em status`, if there are any:
                              the attempt, and how many findings there were";
@@ -253,11 +253,14 @@ fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
             json!({"all": a.iter().any(|x| x == "--all")}),
         )?,
     );
+    let applications = app::list(c)?;
     if a.iter().any(|x| x == "--json") {
-        println!(
-            "{}",
-            json!({"schema_version": 1, "protocol": "em/0.3", "agents": agents, "requests": reqs})
-        );
+        let mut status =
+            json!({"schema_version": 1, "protocol": "em/0.3", "agents": agents, "requests": reqs});
+        if !applications.is_empty() {
+            status["applications"] = Value::Array(applications);
+        }
+        println!("{status}");
         return Ok(());
     }
     let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
@@ -270,6 +273,7 @@ fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
             s(g, "state")
         );
     }
+    app::print_status(&applications);
     let (you, rest): (Vec<_>, Vec<_>) = reqs
         .as_array()
         .into_iter()

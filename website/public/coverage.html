@@ -1121,7 +1121,7 @@
 <tbody><tr>
 <td><strong>EM-IDN-001</strong><br>Verified</td>
 <td>The broker takes the caller from the operating system: the nearest process below a launcher with a live session is that agent</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/peer/src/lib.rs#L94">peer/lib.rs:of</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="protocol.html#message">Message</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/peer/src/lib.rs#L114">peer/lib.rs:of</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">identity_comes_from_the_process_tree</a></td>
 </tr>
 <tr>
@@ -1145,7 +1145,7 @@
 <tr>
 <td><strong>EM-IDN-005</strong><br>Verified</td>
 <td>A reused process number is not taken for the old process</td>
-<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/peer/src/lib.rs#L88">peer/lib.rs:alive</a></td>
+<td><a href="security.html#who-is-calling">Who is calling</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/peer/src/lib.rs#L108">peer/lib.rs:alive</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">identity_comes_from_the_process_tree</a></td>
 </tr>
 <tr>
@@ -1259,7 +1259,7 @@
 <tr>
 <td><strong>EM-IDN-024</strong><br>Verified</td>
 <td>The notice says that the person&#39;s own words come first</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/lib.rs#L210">client/lib.rs:notice</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/lib.rs#L242">client/lib.rs:notice</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_notice_puts_the_person_first</a></td>
 </tr>
 <tr>

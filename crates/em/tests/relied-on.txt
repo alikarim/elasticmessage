@@ -10,8 +10,8 @@ em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief 
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em app allow REQUEST         approve one local application process in your terminal
-em app revoke NAME PROJECT   remove its grant for the exact project path
-em status [--all] [--json]   agents and open requests
+em app revoke NAME PROJECT   withdraw sending and new notes for that project
+em status [--all] [--json]   agents, applications and open requests
 em retry ID [ATTEMPT [SEEN]] hand an escalated or interrupted request back to the agent
 em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the numbers after the id in `em status`, if there are any:
                              the attempt, and how many findings there were

@@ -16,6 +16,12 @@ type Process = (i64, i64);
 const WINDOW: Duration = Duration::from_secs(60);
 const MAX_PENDING: usize = 8;
 const MAX_GRANTS: usize = 128;
+const PAGE: usize = 64;
+
+fn unsafe_display(c: char) -> bool {
+    c.is_control()
+        || matches!(c,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+}
 
 #[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -30,9 +36,7 @@ impl Scope {
         let path = &scope.project;
         if path.len() > 4096
             || !path.starts_with('/')
-            || path.chars().any(|c| {
-                c.is_control() || matches!(c,'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
-            })
+            || path.chars().any(unsafe_display)
             || (path != "/" && path[1..].split('/').any(|s| matches!(s, "" | "." | "..")))
         {
             return refuse("invalid", "use an absolute canonical project path");
@@ -112,7 +116,7 @@ impl Apps {
                 return refuse("denied", "a different pairing is pending");
             }
             return Ok(
-                json!({"state":"pending","request":p.request,"expires_in_s":(p.expires-now).as_secs()}),
+                json!({"state":"pending","request":p.request,"expires_in_s":p.expires.saturating_sub(now).as_secs()}),
             );
         }
         if let Some(g) = self.grants.iter().find(|g| g.scope == scope) {
@@ -176,7 +180,7 @@ impl Apps {
         direct(&socket, p.process, b)?;
         if !allow {
             let program =
-                peer::program(p.process.0).and_then(|s| s.into_os_string().into_string().ok());
+                peer::program(p.process.0).map(|s| peer::program_label(&s.to_string_lossy()));
             return Ok(json!({
                 "name":p.scope.name, "project":p.scope.project, "pid":p.process.0,
                 "program":program, "existing":b.is_app(&p.scope.name)?
@@ -193,7 +197,41 @@ impl Apps {
         }));
         Ok(Value::Null)
     }
-    fn revoke(&mut self, scope: &Scope) -> bool {
+    fn list(&self, b: &Broker, p: Value) -> Result<Value> {
+        let (name, project) = if p == json!({}) {
+            (String::new(), String::new())
+        } else {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Page {
+                after: Scope,
+            }
+            let Page { after } = read(p)?;
+            (after.name, after.project)
+        };
+        let rows = b.routes_after(&name, &project, (PAGE + 1) as i64)?;
+        let next = if rows.len() > PAGE {
+            let (name, project) = &rows[PAGE - 1];
+            json!({"name":name,"project":project})
+        } else {
+            Value::Null
+        };
+        let applications: Vec<_> = rows
+            .into_iter()
+            .take(PAGE)
+            .map(|(name, project)| {
+                let pid = self
+                    .grants
+                    .iter()
+                    .find(|g| g.scope.name == name && g.scope.project == project)
+                    .map(|g| g.process.0);
+                json!({"name":name,"project":project,"pid":pid})
+            })
+            .collect();
+        Ok(json!({"applications":applications,"next":next}))
+    }
+
+    fn drop_access(&mut self, scope: &Scope) -> bool {
         let before = self.pending.len() + self.grants.len();
         self.pending.retain(|p| &p.scope != scope);
         self.grants.retain(|g| &g.scope != scope);
@@ -218,21 +256,24 @@ impl State {
         let elapsed = em_clock::elapsed();
         if matches!(
             method,
-            "app.open" | "app.inspect" | "app.allow" | "app.revoke"
+            "app.open" | "app.inspect" | "app.allow" | "app.revoke" | "app.list"
         ) {
             self.apps.prune(elapsed);
         }
         match method {
+            "app.list" => self.apps.list(&self.b, p),
             "app.open" => self.apps.open(&self.b, process, socket, link, p, elapsed),
             "app.inspect" | "app.allow" | "app.revoke" => {
                 if !peer.tty || !current.tty {
                     return refuse("denied", "approve or revoke in your own terminal");
                 }
                 if method == "app.revoke" {
-                    if !self.apps.revoke(&Scope::parse(p)?) {
+                    let scope = Scope::parse(p)?;
+                    let removed = self.b.remove_route(&scope.name, &scope.project)?;
+                    if !self.apps.drop_access(&scope) && !removed {
                         return refuse(
                             "denied",
-                            "no pairing or grant matches that name and project",
+                            "no route, pairing or grant matches that name and project",
                         );
                     }
                     return Ok(Value::Null);
@@ -248,7 +289,7 @@ impl State {
                     if p != json!({}) {
                         return refuse("invalid", "app.close takes an empty object");
                     }
-                    self.apps.revoke(&grant.scope);
+                    self.apps.drop_access(&grant.scope);
                     return Ok(Value::Null);
                 }
                 if !p.as_object().is_some_and(|obj| {
@@ -281,6 +322,18 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn terminal_labels_are_bounded_and_do_not_reorder_text() {
+        let path = format!(
+            "svc\n\x1b\u{061c}\u{200e}\u{202e}\u{2066}{}",
+            "x".repeat(300)
+        );
+        let shown = peer::program_label(&path);
+        assert_eq!(shown.chars().count(), 200);
+        assert!(shown.ends_with('…') && !shown.chars().any(unsafe_display));
+        assert!(Scope::parse(json!({"name":"test","project":"/a\u{200f}b"})).is_err());
+    }
+
     #[test]
     fn same_pid_and_different_start_does_not_keep_a_grant_alive() {
         let p = peer::process(std::process::id().into()).unwrap();

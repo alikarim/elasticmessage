@@ -57,4 +57,6 @@ What an agent is told at its start, the brief included, is in `$EM_HOME/run/NAME
 
 ## Optional local applications
 
-The reference broker also supports [local application endpoints](app-endpoints.md). Only an explicit terminal grant enables the direct process to send questions, notices and cancellations as that endpoint in one project. The grant expires on process exit, revocation or broker restart. Application messages cannot approve work. Keep connected sockets private.
+A person can approve a [local program](app-endpoints.md) to ask questions, send notices and cancel its own questions in one project. Its messages cannot approve work. The grant ends on close, exit, revocation or broker restart. The route accepts new notes until the person revokes it. Check both with `em status`.
+
+Inspection and approval require a separate non-agent process at a controlling terminal. A program able to allocate a pseudo-terminal under the same account can satisfy this check. The broker cannot tell whether a person typed the confirmation. See [the limits of terminal identity](13-view.md). Keep connected sockets private.

@@ -1133,6 +1133,7 @@ mod tests {
         b.requests(&Caller::Operator, false).unwrap();
         b.requests(&s[0].1, false).unwrap();
         b.register_endpoint("app", "/p").unwrap();
+        assert_eq!(b.routes_after("", "", 65).unwrap().len(), 1);
         b.app_send(
             "app",
             "/p",
