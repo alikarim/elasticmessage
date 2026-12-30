@@ -1,6 +1,6 @@
 # The reference implementation
 
-A broker, adapters for four agent programs and for any other that uses MCP servers, and a command-line client application, written in Rust for macOS and Linux. The [protocol](../specs/02-protocol.md) does not depend on anything here.
+A broker, adapters for four coding hosts, local and server models, and other programs that use MCP servers, and a command-line client application, written in Rust for macOS and Linux. The [protocol](../specs/02-protocol.md) does not depend on anything here.
 
 ## Try it
 

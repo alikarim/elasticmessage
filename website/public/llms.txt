@@ -30,6 +30,7 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - Briefs and one-shot updates default to 3,000 characters. Set `EM_EXTENDED_BRIEF=1` at launch for up to 12,000.
 - Local operators can use `changes.wait` to refresh participant and request lists. A launcher can register an optional `--reach` identifier for a supervisor. The broker does not invoke callbacks or restart agents.
 - Antigravity can lose changes to a brief when it shortens a conversation. Check the current brief before resuming work.
+- [Read-only Python observer](https://raw.githubusercontent.com/alikarim/elasticmessage/main/skills/elastic-message/scripts/observer.py) prints participant and request metadata from a running broker. Use `--once` for one snapshot.
 - The broker stores messages in a local SQLite database without encryption.
 - CI checks all 306 directional pairs across 18 formats and transports using this project’s endpoints. Separate tests use the official A2A and MCP Python SDKs with local echo handlers.
 - It cannot guarantee that an action outside, such as a payment, happens exactly once.

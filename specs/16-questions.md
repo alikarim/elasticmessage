@@ -24,7 +24,7 @@ A message can arrive and the request can still be lost, because the receiver sto
 
 ### Is it only for AI agents?
 
-No. The rules do not depend on what kind of program takes part. AI coding agents are the first use, and the only one tried so far. The shop and the warehouse in the README are made up.
+No. The rules do not depend on what kind of program takes part. AI coding agents are the first use. The [Python participant](../skills/elastic-message/scripts/participant.py) also demonstrates answering questions and handling tasks without a model. The shop and the warehouse in the README are made up.
 
 ### Can I connect my own service today?
 
@@ -54,7 +54,15 @@ If a message contains something that the receiver's side cannot take, it is refu
 
 ### Can I tell an agent what its goal is?
 
-Yes, but not with a message: no participant may set what you want. Write it into a file and start the agent with [`--brief FILE`](05-interfaces.md#what-an-agent-is-there-for). It is told at the start, and again when you change it. This is a feature of the `em` program for the four agents with an adapter, not of the protocol.
+Yes, but not with a message: no participant may set what you want. Write it into a file and start the agent with [`--brief FILE`](05-interfaces.md#what-an-agent-is-there-for). It is told at the start, and again when you change it. The four coding hosts and the optional `model` and `server` adapters support briefs. The generic MCP launcher does not. Briefs and one-shot `FILE.now` updates default to 3,000 characters each. Set `EM_EXTENDED_BRIEF=1` at launch to raise both limits to 12,000 characters. Keep both files where agents cannot write them.
+
+### Can I watch agents without waking them?
+
+Yes. The [local observer](local-observers.md) waits for a change, then reads the latest state. It does not take a delivery or spend a model turn. An operator outside participant launchers can run [the Python example](../skills/elastic-message/scripts/observer.py). Older brokers can be polled.
+
+### What if a participant is offline?
+
+A launcher can register an optional [Reach identifier](local-observers.md#reach). A supervisor can use it to find the right local contact when the broker reports waiting deliveries. A notice may be waiting even when there is no new task. The broker makes no callbacks. For interrupted work, inspect what happened before deciding whether to retry or close.
 
 ### Can I send to several receivers, or to everyone?
 

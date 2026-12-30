@@ -157,6 +157,17 @@ b → broker   message.send   kind reply, reply_to msg_1, text &quot;Yes, it ret
 python3 tests/behaviour/compare.py random target/release/examples/trace &quot;your driver&quot; 0 300
 </code></pre>
 <p><strong>If our broker contradicts these pages, the pages are right</strong> and we want to hear of it. A second broker, written from these pages alone, found <a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">eleven such defects</a>.</p>
+<h2 id="build-a-local-supervisor">Build a local supervisor</h2>
+<p>Start the <a href="https://github.com/alikarim/elasticmessage/blob/main/skills/elastic-message/scripts/observer.py">Python observer</a> outside any participant launcher, using the same <code>EM_HOME</code> as a running broker. From the repository root, try a single read.</p>
+<pre><code class="language-sh">python3 skills/elastic-message/scripts/observer.py --once
+</code></pre>
+<p>Omit <code>--once</code> to watch. The observer prints participant states and outstanding request metadata. It leaves out routes, message bodies and findings. The two lists are separate reads. A change between them causes another refresh.</p>
+<ol>
+<li>Capture the <a href="observers.html#watch-a-session">change cursor</a> before reading the lists. Keep the cursor through the reads and use it for the next wait.</li>
+<li>After reconnecting, get a new cursor and rebuild the snapshot. Poll on <code>unknown_method</code> for that connection. On observer saturation, poll temporarily and retry the wait after a backoff. Stop on permission denial.</li>
+<li>Resolve an optional route only through an operator-controlled registry. Treat waiting deliveries as hints. Leave decisions on uncertain work to the person.</li>
+</ol>
+<p>Check this by starting a participant, interrupting it, and restarting the broker. The watch should reconnect, report the current state and leave delivery claims and decisions untouched.</p>
 <h2 id="say-what-you-support">Say what you support</h2>
 <blockquote>
 <p>Implements <code>em/0.3</code> as a broker. Suite <code>0123456789ab</code>: nothing failed, 8 of 10 areas partial.</p>

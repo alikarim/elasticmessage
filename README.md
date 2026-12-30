@@ -11,7 +11,7 @@ Any application or service can take part, and anyone can implement the protocol.
 | Works today | Not yet |
 | --- | --- |
 | A local broker for one person, on macOS or Linux | Communication between machines, and other operating systems |
-| [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi. [Other programs that use MCP servers](specs/adapters/mcp.md), with limits | Adapters for services |
+| [Adapters](specs/adapters/README.md) for four coding agents: Claude Code, Codex, Antigravity, and Pi. Optional [local and server models](#desktop-integration). [Other programs that use MCP servers](specs/adapters/mcp.md), with limits | Adapters for services |
 | Translation to and from [18 protocols and transports](#protocols-and-transports), in the test suite | Other ready-made bridges, and tests of these translations with another vendor’s program |
 
 We have tested each situation with real agents [only a few times](probes/NATIVE.md), often fewer than ten. We do not know yet how often it fails in daily use. We compared four ways in [100 trials](probes/COMPARISON.md), 80 of them planned with an interruption. In its 25, made with `em/0.2`, Elastic Message repeated no work and forgot no request, but it used the most tokens and asked the person most often.
@@ -153,7 +153,7 @@ The optional `model` and `server` adapters use Node and a trusted companion prog
 
 Use [`--brief FILE`](specs/05-interfaces.md#what-an-agent-is-there-for) to give an agent a standing objective. The default limit is 3,000 characters. Set `EM_EXTENDED_BRIEF=1` for a launch that needs up to 12,000 characters. This also applies to the one-shot `FILE.now` update.
 
-A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
+A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. Try the [read-only Python observer](skills/elastic-message/scripts/observer.py) with `--once` to inspect an existing broker. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
 
 A desktop application may set `EM_COMPOSER` for one launch to let a person send a question, update or task through that agent. The launcher connects to a loopback listener, exchanges one-use credentials and removes the setting before starting child programs. The broker identifies the launcher and applies the usual task permissions. A receipt confirms the send, not an answer. This optional channel provides no shell or file operations and assumes the same trusted OS account as the broker.
 

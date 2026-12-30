@@ -227,7 +227,7 @@ A receipt names a delivery and the number of its claim; an adapter gives it back
 | -32001 | `unknown_recipient` | No such participant in this project; lists the known ones |
 | -32002 | `ambiguous_recipient` | A request resolved to more than one receiver |
 | -32003 | `hop_limit` | The chain is too long |
-| -32004 | `rate_limited` | Too many messages from this sender |
+| -32004 | `rate_limited` | Too many messages from this sender, or all eight [observer](local-observers.md) wait slots are occupied in the reference broker |
 | -32005 | `denied` | Policy refuses this pair or kind |
 | -32006 | `conflict` | Same `id` or `key`, different content; or a decision made before the last finding |
 | -32007 | `not_open` | The request is not in a state, or in an attempt, that allows this |

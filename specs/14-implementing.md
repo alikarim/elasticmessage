@@ -91,6 +91,22 @@ python3 tests/behaviour/compare.py random target/release/examples/trace "your dr
 
 **If our broker contradicts these pages, the pages are right** and we want to hear of it. A second broker, written from these pages alone, found [eleven such defects](../probes/SECOND-BROKER.md).
 
+## Build a local supervisor
+
+Start the [Python observer](../skills/elastic-message/scripts/observer.py) outside any participant launcher, using the same `EM_HOME` as a running broker. From the repository root, try a single read.
+
+```sh
+python3 skills/elastic-message/scripts/observer.py --once
+```
+
+Omit `--once` to watch. The observer prints participant states and outstanding request metadata. It leaves out routes, message bodies and findings. The two lists are separate reads. A change between them causes another refresh.
+
+1. Capture the [change cursor](local-observers.md#watch-a-session) before reading the lists. Keep the cursor through the reads and use it for the next wait.
+2. After reconnecting, get a new cursor and rebuild the snapshot. Poll on `unknown_method` for that connection. On observer saturation, poll temporarily and retry the wait after a backoff. Stop on permission denial.
+3. Resolve an optional route only through an operator-controlled registry. Treat waiting deliveries as hints. Leave decisions on uncertain work to the person.
+
+Check this by starting a participant, interrupting it, and restarting the broker. The watch should reconnect, report the current state and leave delivery claims and decisions untouched.
+
 ## Say what you support
 
 > Implements `em/0.3` as a broker. Suite `0123456789ab`: nothing failed, 8 of 10 areas partial.

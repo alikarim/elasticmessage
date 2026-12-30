@@ -25,6 +25,8 @@ use ordinary polling for that connection. The extension is optional in em/0.3.
 
 ## Watch a session
 
+For a working example, run `python3 skills/elastic-message/scripts/observer.py` from the repository root with the broker's `EM_HOME`. The [observer](../skills/elastic-message/scripts/observer.py) prints a snapshot and reports subsequent changes to the displayed fields. Add `--once` to read a single snapshot. The example reads no conversation history and omits routes and message text from its output.
+
 Use the [broker socket](02-protocol.md#methods) from an operator process. A detached reader can observe changes. Registering a launch still requires a person at a terminal.
 
 1. Call `changes.wait` with `{}` and save the returned epoch and revision.

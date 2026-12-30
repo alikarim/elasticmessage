@@ -29,9 +29,11 @@ A request that the receiver has not been shown yet is marked so, and one of whic
 
 ## How it connects
 
-Over the broker's socket, with one connection that stays open; the broker does not leave while it is. It asks once a second while a window shows it, and not at all otherwise. It keeps the last `seq`, so it misses nothing after a pause. If no broker runs, it starts the one it brings along.
+Use the broker socket. A view can start its bundled broker when needed. On a dedicated watch connection, call [`changes.wait`](local-observers.md) with `{}` before reading `participants.list`, `requests.list` and `messages.list`. Keep the last message `seq` separately.
 
-It uses only `participants.list`, `requests.list` and `messages.list`. It does not read the store's file and decides nothing itself: every rule stays in the broker.
+Wait with the saved `epoch` and `after_rev`. On change, keep the returned cursor before refreshing. Coalesce bursts into one refresh. After a disconnect, take a fresh cursor and reread the lists. On `unknown_method`, poll once a second for that connection. On `rate_limited`, poll temporarily and back off before trying another wait.
+
+When the broker advertises `reach`, the operator can request `include_reach` on `participants.list`. A `delivery_waiting` flag on a gone participant is a reason to inspect the queue. It grants no authority to repeat work. The view reads broker replies and leaves the store alone.
 
 ## What can go wrong
 
@@ -41,9 +43,13 @@ It uses only `participants.list`, `requests.list` and `messages.list`. It does n
 | A message contains HTML, a link or a fake button | Peer text is shown as plain text under the name of its sender. Nothing in it can be clicked |
 | A message imitates "Needs You" | That list is made from states, never from the text of messages |
 
-## Deciding there comes later
+## Composing a message
 
-Today "the person" means "has a terminal" ([04](04-security.md#who-is-calling)). A click proves less: an agent that controls the screen or a browser can click too. Buttons for retry and close need an answer to that first.
+A desktop application can offer an optional [Composer](../README.md#desktop-integration) through `EM_COMPOSER`. The person chooses the sender, recipient and message. The launcher sends as that participant under the usual permissions. A receipt confirms submission only.
+
+## Retry and close
+
+The broker requires [a terminal outside participant launchers](04-security.md#who-is-calling) for these decisions. A click proves less: an agent that controls the screen or a browser can click too. Buttons for retry and close need an answer to that first.
 
 **A terminal inside an editor has the same gap:** an extension can open one and type into it, and the broker takes that for the person. Commands of the editor type too, so hiding a terminal does not help. Therefore an editor that shows this view should run no foreign extension that the person has not allowed, and have no buttons for retry and close.
 
