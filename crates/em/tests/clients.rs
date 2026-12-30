@@ -530,6 +530,42 @@ fn followups_keep_the_thread_and_obey_the_hop_limit() {
     );
 }
 
+fn revoke_here(w: &World, dir: &str) -> std::process::Output {
+    in_terminal(&["--home", &w.home(), "client", "revoke", "sona", "."])
+        .envs(w.vars.iter().cloned())
+        .current_dir(w.file(dir))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn revoke_dot_accepts_the_project_root_with_or_without_git() {
+    for git in [true, false] {
+        let w = World::new();
+        if git {
+            std::fs::create_dir(w.file("proj/.git")).unwrap();
+        }
+        w.status();
+        let mut s = Link::new(&w);
+        approve(&w, &mut s, &scope(&w));
+        let result = revoke_here(&w, "proj");
+        assert!(result.status.success(), "git={git}: {result:?}");
+        assert!(w.status().get("clients").is_none());
+    }
+}
+
+#[test]
+fn revoke_rejects_an_empty_project_with_path_guidance() {
+    let w = World::new();
+    w.status();
+    let result = terminal(&w, &["revoke", "sona", ""], b"");
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stdout).contains("give the project path from em status")
+    );
+}
+
 #[test]
 fn operator_sees_all_pages_and_can_revoke_from_a_repository_subfolder() {
     let w = World::new();
@@ -554,11 +590,7 @@ fn operator_sees_all_pages_and_can_revoke_from_a_repository_subfolder() {
         rows.windows(2)
             .all(|r| r[0]["project"].as_str() < r[1]["project"].as_str())
     );
-    let result = in_terminal(&["--home", &w.home(), "client", "revoke", "sona", "."])
-        .current_dir(w.file("proj/sub"))
-        .stdin(std::process::Stdio::null())
-        .output()
-        .unwrap();
+    let result = revoke_here(&w, "proj/sub");
     assert!(result.status.success(), "{result:?}");
     assert_eq!(w.status()["clients"].as_array().unwrap().len(), 70);
     assert_eq!(
@@ -633,17 +665,15 @@ fn revoke_uses_stored_scope_even_after_a_parent_becomes_a_repository() {
     let mut first = Link::new(&w);
     approve(&w, &mut first, &child);
     std::fs::create_dir(w.file(".git")).unwrap();
+    // Even a single nested route makes the repository shorthand ambiguous.
+    let result = revoke_here(&w, ".");
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stdout).contains("use the exact project path"));
     let parent = json!({"name":"sona","project":w.dir.canonicalize().unwrap()});
     let mut second = Link::new(&w);
     approve(&w, &mut second, &parent);
-    let dot = || {
-        in_terminal(&["--home", &w.home(), "client", "revoke", "sona", "."])
-            .current_dir(w.file("proj"))
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap()
-    };
-    assert!(!dot().status.success());
+    assert!(!revoke_here(&w, "proj").status.success());
+    assert!(!revoke_here(&w, ".").status.success());
     assert_eq!(w.status()["clients"].as_array().unwrap().len(), 2);
     let path = child["project"].as_str().unwrap();
     let args = ["revoke", "sona", path];

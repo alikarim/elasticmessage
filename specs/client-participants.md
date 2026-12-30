@@ -122,9 +122,10 @@ directory. If both a former directory and its new link target have routes,
 use `em client revoke --exact NAME PROJECT` with the literal absolute path.
 This form does no filesystem lookup. Success prints the name and path.
 
-From an unregistered subdirectory, `.` can select the current repository
-root. The CLI asks for an explicit path if the current directory itself is
-registered or the repository contains more than one route for this name.
+Use `em client revoke NAME .` at a repository root or in a subdirectory
+to select the repository root. Outside Git, `.` selects the current directory.
+If this name has any route below the selected directory, the CLI asks for
+the exact project path from `em status`.
 
 Revocation works for an offline route too. It leaves
 other projects, history and outstanding questions intact. Answers and

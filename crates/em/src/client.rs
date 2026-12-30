@@ -79,16 +79,15 @@ fn revoke_target(name: &str, project: &str, rows: &[Value]) -> anyhow::Result<st
             .map(Path::new)
     };
     if project == "." {
-        let cwd = std::env::current_dir()?.canonicalize()?;
-        let root = em_client::project_at(&cwd)?;
+        let root = em_client::project_at(&std::env::current_dir()?)?;
         anyhow::ensure!(
-            !paths().any(|p| p == cwd) && paths().filter(|p| p.starts_with(&root)).count() <= 1,
+            paths().filter(|p| p.starts_with(&root)).all(|p| p == root),
             "use the exact project path from em status instead of ."
         );
         return Ok(root);
     }
-    let path = std::path::absolute(project)?;
     anyhow::ensure!(!project.is_empty(), "give the project path from em status");
+    let path = std::path::absolute(project)?;
     let registered = paths().any(|p| p == path);
     if let Ok(real) = path.canonicalize() {
         // A former project can now be a symlink to a second registration.
