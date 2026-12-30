@@ -28,12 +28,17 @@ For a new standalone `task` without time limits, the MCP server can retry a send
 
 | Command | Purpose |
 |---|---|
-| `em run claude\|codex\|agy\|pi --name NAME [--tasks-from A,B] [--brief FILE] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
+| `em run claude\|codex\|agy\|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
+| `em run model\|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] -- --config /absolute/path/to/config` | Start a model through the desktop application's trusted Node companion, `model-agent.mjs`. A remote endpoint receives the prompts. |
 | `em run mcp --name NAME [-- PROGRAM ARGUMENTS]` | [Any other program](adapters/mcp.md) that uses MCP servers. Without a program, an application connects, and the person is asked |
 | `em status [--all] [--json]` | Agents, open requests, and what needs a decision |
 | `em retry ID [ATTEMPT [SEEN]]`, `em close ID [ATTEMPT [SEEN]]` | Give a request back, or close it. `em status` shows the whole command, with the attempt and how many findings you were shown |
 
 `em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.
+
+### How a supervisor finds an offline participant
+
+With [`--reach JSON`](local-observers.md#reach), the launcher registers a local routing hint. The CLI checks that the broker advertises support before registering it. If an older broker lacks support, omit the option to launch without a route. Choose a short opaque identifier. The broker stores it in plaintext and does not run a command or contact a service.
 
 ### What an agent is there for
 
@@ -43,6 +48,12 @@ Messages say what *participants* want from each other. What **the person** wants
 mkdir -p ~/briefs
 echo "Goal: the parser accepts empty lines. Done when the test passes." > ~/briefs/dev.txt
 em run claude --name dev --brief ~/briefs/dev.txt
+```
+
+For a longer brief, use this alternative launch command.
+
+```sh
+EM_EXTENDED_BRIEF=1 em run claude --name dev --brief ~/briefs/dev.txt
 ```
 
 **Keep the file in a folder where no agent can write.** Whoever can change the file, or write `FILE.now` beside it, speaks for you. The project is the wrong place, because agents work there: `em` then says so, and does not refuse it.
@@ -58,7 +69,7 @@ em run claude --name dev --brief ~/briefs/dev.txt
 - **It is no part of the protocol.** The broker does not see it, and it is in no message and not in the store. The agent is told that a `<brief>` inside a message of another agent is not the person's.
 - While an agent is known to ask you for a permission, nothing is put in. If it begins to ask in the same moment, that can be too late, as with any message. Antigravity [does not say](adapters/agy.md) that it asks.
 - It gives no permission. What an agent may do is set in its own program.
-- Only the first 3000 characters are used, because they are part of every turn. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a `FILE.now` be left under another name beside it. What was given, but not confirmed as shown, can be given again after 30 seconds. While `em` cannot write its own notes, nothing is told. A longer `FILE.now` should be written under another name and then renamed: `em` may look while it is being written.
+- By default only the first 3,000 characters are used, because they are part of every turn. A launcher that sets `EM_EXTENDED_BRIEF=1` opts into a limit of 12,000 characters for its brief and one-shot updates. A file that cannot be read as text changes nothing. If a program ends at the wrong moment, a text can be told twice, or a `FILE.now` be left under another name beside it. What was given, but not confirmed as shown, can be given again after 30 seconds. While `em` cannot write its own notes, nothing is told. A longer `FILE.now` should be written under another name and then renamed: `em` may look while it is being written.
 - What was told is kept in `~/.em/run/NAME.brief`, and the first text also in `~/.em/run/NAME.txt`. While the agent runs, the first text can be seen in the list of processes, because it is handed to the agent's program on its command line; Antigravity gets it in a file in `~/.em/run`. So put no secret into it.
 - `em run mcp` has no `--brief`: there `em` does not start the conversation.
 - **Tried by ourselves with real Codex, without published logs:** in 5 of 5 runs it knew its brief at the start, the new one after a change, and that it was withdrawn; `FILE.now` woke it each time. While it asked for a permission it was given nothing, in 3 of 3. Real Claude Code, Antigravity and Pi were not tried with a brief; the tests use scripted stand-ins for all four. Whether a brief keeps an agent on its goal over a long time was not measured.

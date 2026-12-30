@@ -10,11 +10,12 @@ use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, private_di
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief FILE] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
     Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
+    --reach JSON  optional operator routing metadata (via, target, optional resume), not a command
     --brief FILE  what you have written for this agent: it is told at the start, and again if you change it. What you write
                   to FILE.now it is told once, when it rests, and that file is deleted. Keep them where no agent can write
     --resume      continue this agent's last conversation
@@ -104,9 +105,35 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
         let choices = ADAPTERS.map(|a| format!("em run {}", a.name()));
         anyhow::bail!("which agent? {}, or {}", choices[..choices.len() - 1].join(", "), choices[choices.len() - 1]);
     };
-    let mut i = 1; while i < mine.len() { match (mine[i].as_str(), mine.get(i + 1)) {
-        ("--name", Some(n)) => { name = Some(n.clone()); i += 1; } ("--tasks-from", Some(t)) => { tasks = t.split(',').map(Into::into).collect(); i += 1; } ("--brief", Some(f)) => { brief = Some(f.clone()); i += 1; } ("--resume", _) => resume = true, ("--resume-or-new", _) => { resume = true; or_new = true; }
-        (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --") } i += 1; }
+    let mut reach = None;
+    let mut i = 1;
+    while i < mine.len() {
+        match (mine[i].as_str(), mine.get(i + 1)) {
+            ("--reach", Some(r)) if reach.is_none() => {
+                reach = Some(serde_json::from_str::<Value>(r)?);
+                i += 1;
+            }
+            ("--name", Some(n)) => {
+                name = Some(n.clone());
+                i += 1;
+            }
+            ("--tasks-from", Some(t)) => {
+                tasks = t.split(',').map(Into::into).collect();
+                i += 1;
+            }
+            ("--brief", Some(f)) => {
+                brief = Some(f.clone());
+                i += 1;
+            }
+            ("--resume", _) => resume = true,
+            ("--resume-or-new", _) => {
+                resume = true;
+                or_new = true;
+            }
+            (x, _) => anyhow::bail!("unknown option {x}; put the agent's own options after --"),
+        }
+        i += 1;
+    }
     let name: String = name.ok_or_else(|| anyhow::anyhow!("give it a name: --name {host}-1"))?;
     if !tasks.is_empty() && !adapter.takes_tasks() { anyhow::bail!("an {} takes no tasks: em cannot see when its conversation changes, so interrupted work could be done twice", adapter.title()); }
     if resume && !adapter.takes_tasks() { anyhow::bail!("em does not know the conversations of an {}; start it without --resume", adapter.title()); }
@@ -118,7 +145,7 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
-    let o = c.open(&name, host, reference.as_deref(), &tasks)?;
+    let o = c.open_with_reach(&name, host, reference.as_deref(), &tasks, reach)?;
     // Not before: a start that is refused changes nothing.
     let kept = brief
         .as_ref()

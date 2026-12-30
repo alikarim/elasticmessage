@@ -139,7 +139,9 @@ impl Broker {
         db.busy_timeout(std::time::Duration::from_secs(3))?;
         // Before anything else: `journal_mode` alone would already change a file that is not ours to change.
         let version = db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))?;
-        if ![0, 3].contains(&version) { anyhow::bail!("this store has version {version}; this program knows version 3"); }
+        if ![0, 3].contains(&version) {
+            anyhow::bail!("this store has version {version}; this program knows version 3");
+        }
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
@@ -149,7 +151,12 @@ impl Broker {
             db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?;
             db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))?;
         }
-        Ok(Broker { db, day_ahead: Default::default() })
+        db.execute_batch(crate::reach::SCHEMA)?;
+        crate::server::changes::install(&db)?;
+        Ok(Broker {
+            db,
+            day_ahead: Default::default(),
+        })
     }
     /// `now` in every call is the broker's own time: it only counts what passes, and leases, limits and lives depend on it.
     /// What people read, `created_at` and the history of a request, shows the time of day, which is this many seconds ahead.
@@ -158,6 +165,11 @@ impl Broker {
     /// The latest moment that the store knows of, or 0. It never goes back, so the last message and the open claims hold it.
     pub fn latest(&self) -> R<i64> {
         let t = self.one("SELECT MAX(COALESCE((SELECT received_at FROM messages ORDER BY seq DESC LIMIT 1),0),COALESCE((SELECT MAX(lease_until) FROM deliveries WHERE state='claimed' AND state IN ('queued','claimed')),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?; Ok(t.unwrap_or(0).max(0))
+    }
+    pub(crate) fn revision(&self) -> R<i64> {
+        self.db
+            .query_row("SELECT rev FROM temp.change_cursor", [], |r| r.get(0))
+            .map_err(db)
     }
     /// The last checkpoint of the broker's time.
     pub fn checkpoint(&self) -> R<Option<Checkpoint>> { self.one("SELECT broker_ms,wall_ms,elapsed_ms,boot FROM clock_checkpoint WHERE one=1", [], |r| Ok(Checkpoint { broker: r.get(0)?, wall: r.get(1)?, elapsed: r.get(2)?, boot: r.get(3)? })) }
@@ -327,7 +339,19 @@ impl Broker {
         Ok(Caller::Operator)
     }
     pub fn open_session(&self, who: &Caller, o: &Open, pid: (i64, i64), now: i64) -> R<Value> {
+        self.open_with_reach(who, o, pid, now, None)
+    }
+
+    pub(crate) fn open_with_reach(
+        &self,
+        who: &Caller,
+        o: &Open,
+        pid: (i64, i64),
+        now: i64,
+        reach: Option<&Value>,
+    ) -> R<Value> {
         if *who != Caller::Operator { return refuse("denied", "a participant cannot start or name another one; the person does that in their own terminal"); }
+        let route = crate::reach::descriptor(reach)?;
         let probe = Message { v: VERSION.into(), id: new_id("msg_"), seq: 1, thread: new_id("thr_"), from: o.name.clone(), to: vec!["x".into()], kind: Kind::Inform, parts: text("x"), reply_to: None, timing: Timing::Soon, expires_in_s: None, deliver_within_s: None, start_within_s: None, attempt: None, hops: 0, origin: None, meta: Default::default(), created_at: String::new() };
         if probe.validate().is_err() || matches!(o.name.as_str(), "broker" | "user") { return refuse("invalid", format!("`{}` cannot be the name of a participant; use lower-case letters, digits and dashes", o.name)); }
         self.at(now, || {
@@ -338,6 +362,9 @@ impl Broker {
             self.run("INSERT OR IGNORE INTO agents(name,project) VALUES(?,?)", params![o.name, o.project])?;
             let id = new_id("ses_");
             self.run("INSERT INTO sessions(id,agent,host,host_ref,pid,pid_start,state,tasks_from) VALUES(?,?,?,?,?,?,'starting',?)", params![id, o.name, o.host, o.host_ref, pid.0, pid.1, json!(o.tasks_from).to_string()])?;
+            if let Some(route) = route {
+                self.run("INSERT INTO participant_reach(agent,descriptor) VALUES(?,?)", params![o.name, route])?;
+            }
             // A request is given back only to the conversation that saw it. Another one cannot know what was already done.
             let seen_elsewhere = format!("o.debtor=?1 AND o.state IN {LIVE} AND o.state IN ('open','accepted') AND EXISTS(SELECT 1 FROM deliveries d JOIN sessions s ON s.id=COALESCE(o.handed_to,d.claimed_by) WHERE d.message_seq=o.message_seq AND d.recipient=o.debtor AND NOT (s.host=?2 AND s.host_ref IS NOT NULL AND s.host_ref IS ?3))");
             let seen = self.debts(&seen_elsewhere, params![o.name, o.host, o.host_ref])?; let known: Vec<i64> = seen.iter().map(|d| d.seq).collect();
@@ -891,6 +918,31 @@ impl Broker {
             |r| { let mut v = json!({"name": r.get::<_, String>(0)?, "host": r.get::<_, String>(1)?, "state": r.get::<_, String>(2)?, "project": r.get::<_, String>(3)?, "you": r.get::<_, String>(0)? == me});
                 if me.is_empty() { v["pid"] = r.get::<_, Option<i64>>(4)?.into(); } Ok(v) })?))
     }
+    pub(crate) fn participants(&self, who: &Caller, include: bool) -> R<Value> {
+        let mut rows = self.agents(who)?;
+        if include && *who == Caller::Operator {
+            for row in rows.as_array_mut().into_iter().flatten() {
+                let name = row["name"].as_str().unwrap_or_default().to_owned();
+                if let Some(raw) = self.one(
+                    "SELECT descriptor FROM participant_reach WHERE agent=?",
+                    [&name],
+                    |r| r.get::<_, String>(0),
+                )? {
+                    let value: Value = serde_json::from_str(&raw).map_err(|_| Refusal {
+                        code: "internal",
+                        why: "invalid reach metadata".into(),
+                    })?;
+                    crate::reach::descriptor(Some(&value))?;
+                    row["reach"] = value;
+                }
+                if row["state"] == "gone" {
+                    row["delivery_waiting"] = json!(self.one("SELECT 1 FROM deliveries WHERE recipient=? AND state IN ('queued','claimed') LIMIT 1", [&name], |_|Ok(()))?.is_some());
+                }
+            }
+        }
+        Ok(rows)
+    }
+
     /// What agents said to each other, oldest first: the newest `limit` messages, or those next to a `seq`. For the person;
     /// an agent has its inbox.
     pub fn messages(&self, who: &Caller, p: &Page) -> R<Value> {

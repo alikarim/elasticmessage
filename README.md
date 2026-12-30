@@ -116,6 +116,7 @@ For example, the suite decodes an MCP message into EM, carries it over Kafka, an
 
 | Page | Question it answers |
 | --- | --- |
+| [Local observers](specs/local-observers.md) | How can a supervisor observe changes and find an offline participant? |
 | [Messages and calls](specs/02-protocol.md) | What does a message look like, and what can be called? |
 | [Delivery and obligations](specs/03-delivery-and-obligations.md) | How does a message arrive, and what keeps a request from being forgotten? |
 | [Guarantees](specs/11-guarantees.md) | What is promised, and what is not? |
@@ -149,6 +150,10 @@ Your coding agent can help you set it up: copy the folder [`skills/elastic-messa
 ### Desktop integration
 
 The optional `model` and `server` adapters use Node and a trusted companion program, `model-agent.mjs`, installed beside `em` by the desktop application. They take `-- --config /absolute/path/to/config` after the usual launch options. The companion controls inference, endpoint credentials and conversation history. The adapter provides messaging tools and refreshes the current brief on each turn. On context recovery it can supply metadata for up to eight visible open requests. A configured remote endpoint sees the prompts sent to it.
+
+Use [`--brief FILE`](specs/05-interfaces.md#what-an-agent-is-there-for) to give an agent a standing objective. The default limit is 3,000 characters. Set `EM_EXTENDED_BRIEF=1` for a launch that needs up to 12,000 characters. This also applies to the one-shot `FILE.now` update.
+
+A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
 
 A desktop application may set `EM_COMPOSER` for one launch to let a person send a question, update or task through that agent. The launcher connects to a loopback listener, exchanges one-use credentials and removes the setting before starting child programs. The broker identifies the launcher and applies the usual task permissions. A receipt confirms the send, not an answer. This optional channel provides no shell or file operations and assumes the same trusted OS account as the broker.
 

@@ -23,9 +23,12 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - The broker and `em` run on macOS and Linux. They are built from source with Rust: `cargo build --locked --release -p em`. There is no ready-made download.
 - `em run claude`, `em run codex`, `em run agy` and `em run pi` start a coding agent that can exchange messages, each with `--name NAME`.
 - `em run mcp --name NAME` connects any other program that uses MCP servers. It has to look for its messages itself and takes no tasks.
+- The optional `model` and `server` adapters require the desktop application's Node companion. Configured remote endpoints receive prompts.
 - Only a person at a terminal can start a participant. An agent cannot connect itself.
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
 - `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
+- Briefs and one-shot updates default to 3,000 characters. Set `EM_EXTENDED_BRIEF=1` at launch for up to 12,000.
+- Local operators can use `changes.wait` to refresh participant and request lists. A launcher can register an optional `--reach` identifier for a supervisor. The broker does not invoke callbacks or restart agents.
 - Antigravity can lose changes to a brief when it shortens a conversation. Check the current brief before resuming work.
 - The broker stores messages in a local SQLite database without encryption.
 - CI checks all 306 directional pairs across 18 formats and transports using this project’s endpoints. Separate tests use the official A2A and MCP Python SDKs with local echo handlers.
@@ -35,7 +38,6 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 
 - [Readme](https://raw.githubusercontent.com/alikarim/elasticmessage/main/README.md): The problem, the core ideas, and what works today.
 - [Try it](https://raw.githubusercontent.com/alikarim/elasticmessage/main/crates/README.md): Build the program, start two agents, and let them talk.
-- [Commands and tools](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/05-interfaces.md): What a person types, and the tools that an agent calls.
 - [Programs that use MCP servers](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/mcp.md): How to connect one, and its limits.
 - [Adapters](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/README.md): Which coding agents are supported, and how.
 
@@ -43,6 +45,8 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 
 - [Common questions](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/16-questions.md): What Elastic Message is for, when it is too much, how it compares, and what has been measured.
 - [Implement it](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/14-implementing.md): Build a message reader, adapter, client, or broker and check your first exchange.
+- [Commands and tools](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/05-interfaces.md): Launch agents, set brief limits and use the messaging tools.
+- [Local observers](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/local-observers.md): Watch for broker changes and look up optional routes for offline participants.
 - [Message format](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/02-protocol.md): Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.
 - [Delivery & obligations](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/03-delivery-and-obligations.md): Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.
 - [Guarantees](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/11-guarantees.md): Understand what the broker guarantees and where external actions require human judgment.

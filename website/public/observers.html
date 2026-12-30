@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--metadata--><title>Local observers — Elastic Message</title>
+<meta name="description" content="Watch for broker changes and look up optional routes for offline participants.">
+<link rel="canonical" href="https://elasticmessage.com/observers">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/observers">
+<meta property="og:title" content="Local observers — Elastic Message">
+<meta property="og:description" content="Watch for broker changes and look up optional routes for offline participants.">
+<meta property="og:image" content="https://elasticmessage.com/preview.png?v=22f0bc37">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
+<meta name="twitter:card" content="summary_large_image"><!--/metadata-->
+<link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=e43f3f0b">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="observers.html" class="current">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="optional-local-change-notifications">Optional local change notifications</h1>
+<p>An operator (the same reader as for <code>messages.list</code>, including a detached UI)
+can call <code>changes.wait</code> with <code>{}</code> to obtain a cursor before reading the
+participant and request lists and any message pages. A response looks like
+<code>{&quot;epoch&quot;:&quot;epoch_4FNA8GM9PEWR&quot;,&quot;rev&quot;:42,&quot;changed&quot;:true,&quot;reach&quot;:true}</code>. Pass both fields back
+as <code>{&quot;epoch&quot;:&quot;epoch_4FNA8GM9PEWR&quot;,&quot;after_rev&quot;:42,&quot;seconds&quot;:20}</code>. The default
+wait is 20 seconds, capped at 30. Zero checks immediately. A missing cursor,
+a different broker epoch or a different revision returns immediately with
+<code>changed:true</code>. An unchanged timeout returns the same cursor and <code>changed:false</code>.</p>
+<p>This is a hint. It gives no authority, claims no delivery and contains no
+message or participant data. Revisions need only increase within one epoch.
+Several changes may coalesce. Session state, messages, delivery state and
+obligation changes advance the revision. Reads, clock checkpoints and rolled
+back changes do not. Use the returned cursor <strong>before</strong> refreshing the lists
+and reuse it for the next wait. Changes during refresh then cause another
+wake. On reconnect read a fresh cursor and refresh even if the number matches.
+Keep the message sequence separately. This does not replay intermediate states.</p>
+<p>Use a dedicated connection with a timeout longer than the requested wait.
+The reference broker allows eight blocked observers within its connection
+budget. On <code>rate_limited</code>, back off and poll. On <code>unknown_method</code> (-32601),
+use ordinary polling for that connection. The extension is optional in em/0.3.</p>
+<h2 id="watch-a-session">Watch a session</h2>
+<p>Use the <a href="protocol.html#methods">broker socket</a> from an operator process. A detached reader can observe changes. Registering a launch still requires a person at a terminal.</p>
+<ol>
+<li>Call <code>changes.wait</code> with <code>{}</code> and save the returned epoch and revision.</li>
+<li>Read <code>participants.list</code>, <code>requests.list</code> and any new messages. Use <code>include_reach</code> only if the broker advertised <code>reach</code>.</li>
+<li>Wait with the saved epoch and revision. On timeout, wait again. On a change, save the returned cursor <strong>before</strong> refreshing the lists. One refresh covers a burst of changes.</li>
+<li>On disconnect, reconnect and start at step 1. Recheck unresolved requests even if the old revision number matches.</li>
+</ol>
+<p>For example, after reading revision 42, send this line with the epoch the broker actually returned.</p>
+<pre><code class="language-json">{&quot;v&quot;:&quot;em/0.3&quot;,&quot;id&quot;:&quot;watch-1&quot;,&quot;method&quot;:&quot;changes.wait&quot;,&quot;params&quot;:{&quot;epoch&quot;:&quot;epoch_4FNA8GM9PEWR&quot;,&quot;after_rev&quot;:42,&quot;seconds&quot;:20}}
+</code></pre>
+<p>A participant waiting for its own deliveries uses <code>delivery.wait</code>. An observer cannot take a delivery through <code>changes.wait</code>.</p>
+<h2 id="reach">Reach</h2>
+<p>The reference broker advertises <code>&quot;reach&quot;:true</code> in its change cursor. Probe
+before registration. Earlier brokers can silently ignore an unfamiliar field.
+The person can register a route on the participant&#39;s existing launch.</p>
+<pre><code class="language-sh">em run claude --name reviewer --reach &#39;{&quot;via&quot;:&quot;sona&quot;,&quot;target&quot;:&quot;agent-42&quot;,&quot;resume&quot;:true}&#39;
+</code></pre>
+<p>This is an example of advisory data. It does not install a handler. The
+optional <code>session.open</code> field <code>reach</code> takes exactly these fields. The required
+<code>via</code> matches <code>[a-z][a-z0-9._-]{0,31}</code>. The required <code>target</code> is a nonblank
+opaque identifier up to 256 UTF-8 bytes without controls, directional controls
+or line separators. Optional <code>resume</code> is a boolean preference. The compact
+object is limited to 512 bytes. Do not put credentials or commands in it.
+The route is stored locally in plaintext. An unsuccessful launch transaction
+does not replace it. It survives disconnect and broker restart. A new session
+replaces it or clears it on omission.</p>
+<p>Operators request <code>participants.list</code> with <code>{&quot;include_reach&quot;:true}</code> to see
+registered routes and a <code>delivery_waiting</code> boolean on offline rows. This flag
+means queued or claimed items exist, including notices. It does not guarantee
+immediate eligibility or authorize delivery. Agent callers see neither field.
+New tasks still require a live authorized recipient. A missing or stale
+route leaves ordinary recovery intact.</p>
+<p>Supervisors should resolve known identifiers against a trusted local registry.
+Treat descriptors as untrusted. The broker does not dial, execute or restart
+anything. A wake is not consent to retry, close or repeat interrupted work.
+The supervisor must recheck current state, permissions and launch identity.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg?v=090420c1" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

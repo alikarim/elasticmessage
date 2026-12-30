@@ -12,6 +12,8 @@ if(createHash('sha256').update(readFileSync('preview.html')).digest('hex')!==rea
 const docs=[
  ['questions','Common questions','specs/16-questions.md','What Elastic Message is for, when it is too much, how it compares, and what has been measured.'],
  ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
+ ['interfaces','Commands and tools','specs/05-interfaces.md','Launch agents, set brief limits and use the messaging tools.'],
+ ['observers','Local observers','specs/local-observers.md','Watch for broker changes and look up optional routes for offline participants.'],
  ['protocol','Message format','specs/02-protocol.md','Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.'],
  ['delivery','Delivery & obligations','specs/03-delivery-and-obligations.md','Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.'],
  ['guarantees','Guarantees','specs/11-guarantees.md','Understand what the broker guarantees and where external actions require human judgment.'],
@@ -65,7 +67,7 @@ writeFileSync('public/llms.txt',readFileSync('llms.md','utf8').trimEnd()+`
 
 ## Start here
 
-${[['Readme','README.md','The problem, the core ideas, and what works today.'],['Try it','crates/README.md','Build the program, start two agents, and let them talk.'],['Commands and tools','specs/05-interfaces.md','What a person types, and the tools that an agent calls.'],['Programs that use MCP servers','specs/adapters/mcp.md','How to connect one, and its limits.'],['Adapters','specs/adapters/README.md','Which coding agents are supported, and how.']].map(entry).join('\n')}
+${[['Readme','README.md','The problem, the core ideas, and what works today.'],['Try it','crates/README.md','Build the program, start two agents, and let them talk.'],['Programs that use MCP servers','specs/adapters/mcp.md','How to connect one, and its limits.'],['Adapters','specs/adapters/README.md','Which coding agents are supported, and how.']].map(entry).join('\n')}
 
 ## Documentation
 

@@ -148,7 +148,7 @@ One JSON object per line over the Unix socket: `{"v","id","method","params"}` in
 
 ## What the calls take and answer
 
-Labels such as S2 are rules of [12](12-broker.md).
+Labels such as S2 are rules of [12](12-broker.md). The reference broker also supports optional [local observers](local-observers.md) through `changes.wait`, `session.open` with `reach` and `participants.list` with `include_reach`.
 
 | Call | Takes | Answers |
 |---|---|---|
