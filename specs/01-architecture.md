@@ -17,13 +17,15 @@
 
 **The protocol is the only thing that all of them share.** It names no product, vendor, editor, model or programming language. Each part can be replaced alone.
 
-Client applications and adapters are independent participants. Each speaks the protocol directly to the broker, and neither goes through the other.
+Client applications and adapters talk directly to the broker. A **participant** is a named agent or program that exchanges messages. Its launcher binds the name to a process. An **operator** outside participant launchers can inspect the broker. Starting a session, retrying or closing a request also requires a terminal.
+
+An **observer** is an operator client that reads state. A **supervisor** can combine those observations with its own notification policy. These are client roles. The broker retains authority over requests. [Local observers](local-observers.md) describes the optional change cursor and launch routes.
 
 | Part | Decides | Holds |
 |---|---|---|
 | **Broker** | *Whether* and *what*: identity, permission, order, obligations, limits | The only lasting state |
 | **Adapter** | *How* and *when*, for one kind of program | Nothing |
-| **Client application** | Nothing; it passes the person's decisions on | Nothing |
+| **Client application** | What to show and when to notify the person | Local settings and refresh cursors |
 
 | Part | Pages |
 |---|---|

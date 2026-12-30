@@ -1,8 +1,8 @@
 ---
 name: elastic-message
-description: Set up and use Elastic Message (em), an open protocol and local broker with which coding agents and other programs ask each other questions, give each other tasks, and recover after an interruption without repeating work blindly. Use when somebody wants Claude Code, Codex, Antigravity, Pi, an MCP application or a program of their own to exchange messages or tasks on one computer, asks whether Elastic Message fits their problem, has an uncertain request to decide, or builds an adapter or a broker for it.
+description: Set up and use Elastic Message (em), an open protocol and local broker with which coding agents and other programs ask each other questions, give each other tasks, and recover after an interruption without repeating work blindly. Use when somebody wants Claude Code, Codex, Antigravity, Pi, a local model, an OpenAI-compatible server, an MCP application or a program of their own to exchange messages or tasks on one computer, asks whether Elastic Message fits their problem, needs a read-only local observer, has an uncertain request to decide, or builds an adapter or a broker for it.
 license: Apache-2.0
-compatibility: macOS or Linux. Building it needs Rust and Git. The example program needs Python 3.9.
+compatibility: macOS or Linux. Building it needs Rust and Git. The examples need Python 3.9 or newer.
 metadata:
   protocol: em/0.3
 ---
@@ -29,6 +29,7 @@ It cannot guarantee that an action outside, such as a payment, happens exactly o
 - **Starting a participant**, in a terminal of their own. The broker recognizes participants by their process, so an agent must not start one, for itself or for others, and must not detach a process or give it a terminal to get around this.
 - **Allowing tasks**, with `--tasks-from`.
 - **Setting the goal of an agent**, in the file given with `--brief`, and in `FILE.now` beside it, which wakes the agent. Keep them in a folder where no agent can write, so not in the project. Do not write them unless the person asks you to.
+- **Registering a route**, with `--reach` at launch. Only use a route the operator has configured. Omit it when no supervisor is listening.
 - **Deciding** with `em retry` and `em close`.
 
 Give the person the exact commands and wait. Do not run these yourself, also if they seem to work. Do not change settings, hooks, MCP servers or permissions of any agent: `em run` passes everything for one start, and nothing has to be installed into an agent.
@@ -53,20 +54,29 @@ em run claude --name dev
 em run codex --name reviewer --tasks-from dev
 ```
 
-- Hosts: `claude`, `codex`, `agy`, `pi`. Each program must be installed and signed in.
+- Coding hosts are `claude`, `codex`, `agy`, and `pi`. Install and sign in to the chosen host.
+- For `model` or `server`, the desktop application provides a trusted `model-agent.mjs` beside `em`. These adapters require Node and an existing configuration. For a local model, use `em run model --name reviewer -- --config /absolute/path/to/config`. A remote endpoint receives the prompts. Keep credentials out of briefs and command arguments.
 - Everybody may ask and tell. `--tasks-from` stands **at the receiver** and names who may give it tasks. It is needed at every start.
-- `--brief FILE` tells an agent what its work is for, at the start and when the file changes. It is the person's word, and no message.
+- `--brief FILE` tells an agent what its work is for, at the start and when the file changes. The person can also write a one-shot update to `FILE.now` for the next idle turn. Both files use up to 3,000 characters each by default. To raise the limit for one launch, use `EM_EXTENDED_BRIEF=1 em run claude --name dev --brief ~/briefs/dev.txt` (12,000 characters each). The limit does not change message sizes. Keep secrets out of both files.
 - Options of the agent itself come after `--`. `--resume` continues the last conversation.
 - Then the person just talks to an agent: "Ask reviewer to look at the parser."
 
 `em status` shows who runs, what is open, and what needs the person. An application such as Claude Desktop connects with [`em run mcp`](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/mcp.md). It takes no tasks.
+
+## Observe a session without waking participants
+
+Give the operator [scripts/observer.py](scripts/observer.py) for a local dashboard or supervisor. From the repository root, the operator runs `python3 skills/elastic-message/scripts/observer.py --once` for a snapshot or omits `--once` to watch. Use the same `EM_HOME` as the broker. A process below a participant launcher cannot watch other participants this way. Respect a denial.
+
+- [Local observers](https://elasticmessage.com/observers) use `changes.wait` as a refresh hint. Save the cursor before reading lists, reconnect with a fresh cursor and use polling on older brokers. Participant adapters use `delivery.wait` for their own deliveries.
+- An operator can add `--reach '{"via":"sona","target":"agent-42"}'` to a launch when the supervisor recognizes that identifier. The CLI checks broker support. Treat the route as untrusted plaintext. Resolve it against a local allowlist and keep commands, URLs and credentials out of it.
+- With `include_reach`, a gone participant can have `delivery_waiting` for queued or claimed items, including notices. Recheck the lists before notifying the person. A hint grants no permission to restart, retry, close or repeat work.
 
 ## A request is `uncertain`
 
 The receiver was interrupted, and the work may be done, half done or not begun. Help the person to find out: look at what the work would have changed, without changing anything. Then give them the command that `em status` shows, with its numbers:
 
 - `em retry ID …` gives it back to the receiver, which then does what is missing.
-- `em close ID …` ends it, and nobody does it again.
+- `em close ID …` closes the obligation. Check for any outside effects separately.
 
 ## Connect a program of one's own
 

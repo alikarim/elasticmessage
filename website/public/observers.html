@@ -47,6 +47,7 @@ The reference broker allows eight blocked observers within its connection
 budget. On <code>rate_limited</code>, back off and poll. On <code>unknown_method</code> (-32601),
 use ordinary polling for that connection. The extension is optional in em/0.3.</p>
 <h2 id="watch-a-session">Watch a session</h2>
+<p>For a working example, run <code>python3 skills/elastic-message/scripts/observer.py</code> from the repository root with the broker&#39;s <code>EM_HOME</code>. The <a href="https://github.com/alikarim/elasticmessage/blob/main/skills/elastic-message/scripts/observer.py">observer</a> prints a snapshot and reports subsequent changes to the displayed fields. Add <code>--once</code> to read a single snapshot. The example reads no conversation history and omits routes and message text from its output.</p>
 <p>Use the <a href="protocol.html#methods">broker socket</a> from an operator process. A detached reader can observe changes. Registering a launch still requires a person at a terminal.</p>
 <ol>
 <li>Call <code>changes.wait</code> with <code>{}</code> and save the returned epoch and revision.</li>

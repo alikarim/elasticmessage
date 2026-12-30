@@ -9,10 +9,10 @@ Each stage ends with a measurement. If a stage misses its bar, the cause becomes
 | **2. Native core** | Broker, tools, Claude Code and Codex adapters, obligations, recovery | Built; first measurements in [NATIVE.md](../probes/NATIVE.md) |
 | **3. Measure properly** | Nothing | First part done: [STAGE3.md](../probes/STAGE3.md). Then [hardening without a model](../probes/HARDENING.md) and a [second broker from the specification](../probes/SECOND-BROKER.md). Prepared: the [long benchmark](../probes/long/README.md), privacy, compaction. Left after them: larger models, enough trials for the bars of [07](07-evaluation.md) |
 | **4. More agents** | Antigravity (`agy`), Pi, Kiro, Linux | Antigravity and Pi are [built](adapters/README.md). The broker runs on Linux; the adapters were not tried there with live agents. Kiro not started |
-| **5. A screen** | First a [view](13-view.md) that only shows; chat and decisions later | Not in this repository. A separate application has built one. Chat and decisions not started |
-| **6. Reach** | Other protocols, other machines | Not started; needs a design for identity between machines. Messages were [translated and carried](10-conformance.md) through other protocols in tests only |
+| **5. A screen** | [View](13-view.md), messaging and decisions | [Sona](https://github.com/alikarim/sona-ide) shows conversations and lets the person compose messages through a participant. Retry and close remain terminal decisions |
+| **6. Cross-machine communication** | Other protocols, other machines | Not started; needs a design for identity between machines. Messages were [translated and carried](10-conformance.md) through other protocols in tests only |
 
-The rest of stage 4, and stage 6, wait for the result of stage 3. The view does not change the protocol and may come earlier.
+The rest of stage 4, and stage 6, wait for the result of stage 3. The optional [Reach descriptor](local-observers.md#reach) helps a local supervisor identify a participant on the same computer. It provides no network transport.
 
 ## Next: an implementation by somebody else
 

@@ -16,8 +16,8 @@ const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --reach JSON  optional operator routing metadata (via, target, optional resume), not a command
-    --brief FILE  what you have written for this agent: it is told at the start, and again if you change it. What you write
-                  to FILE.now it is told once, when it rests, and that file is deleted. Keep them where no agent can write
+    --brief FILE  read at launch and on change. FILE.now wakes an idle agent once. Keep both out of agent-writable folders.
+                  Each uses up to 3,000 characters by default. Set EM_EXTENDED_BRIEF=1 at launch for 12,000.
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
 em status [--all] [--json]   agents and open requests

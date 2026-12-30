@@ -8,7 +8,7 @@
 | **[docs]** | Stated in the vendor's documentation |
 | **[untested]** | Inferred, or the sources disagree |
 
-Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.md)), Antigravity (`agy`) and Pi ([results](https://github.com/alikarim/elasticmessage/pull/8)). Everything about the other hosts is from documents.
+Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.md)), Antigravity (`agy`) and Pi ([results](https://github.com/alikarim/elasticmessage/pull/8)). The optional model adapters use a desktop companion and have [scripted integration tests](../../crates/em/tests/world/composer.rs). The unbuilt entries below describe research only.
 
 | Host | Working | End of turn | Idle | State |
 |---|---|---|---|---|
@@ -16,9 +16,16 @@ Built and confirmed live: Claude Code and Codex ([results](../../probes/NATIVE.m
 | [Codex](codex.md) 0.178.0 | steer | new turn | new turn | **built** |
 | [agy](agy.md) 1.6.4 | `PreInvocation` hook before each model call | `Stop` hook | background waiter (`em hook agy wait`) wakes idle session | **built** |
 | [Pi](pi.md) 1.11.0 | `sendMessage` (`steer`) | `agent_before_settle` | `sendMessage` (`triggerTurn`) | **built** |
+| [Local model and OpenAI-compatible server](../../crates/adapter-model/src/lib.rs) | companion reports state | companion takes pending deliveries | broker wait hook | **built**, requires the desktop companion |
 | [Any program that uses MCP servers](mcp.md) | – | – | – | **built**, with limits: it looks for its messages itself and takes no tasks |
 | [Kiro](kiro.md) 2.36.0 | unclear | sources disagree | ACP | not built |
 | [Gemini, OpenCode](others.md) | see page | see page | see page | not built |
+
+## Model adapters
+
+Use `em run model` for local inference or `em run server` for a configured endpoint. Both require Node on PATH and a trusted `model-agent.mjs` beside the executable. Pass `-- --config /absolute/path/to/config` after the [launch options](../05-interfaces.md#for-the-person). The configuration file must exist. A remote endpoint receives prompts.
+
+The companion reads the current brief each turn. On context recovery it can request metadata for up to eight open or accepted requests already visible to the agent. Those records carry no message text. The broker still owns delivery and request state.
 
 ## What an adapter does
 

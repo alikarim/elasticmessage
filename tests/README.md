@@ -4,7 +4,7 @@ Run each example from the repository root on macOS or Linux. See [Contributing](
 
 ## Standard suite
 
-Check broker behavior, process recovery, and local interoperability.
+Check broker behavior, process recovery, and local interoperability. The `changes` suite also runs the [read-only observer](../skills/elastic-message/scripts/observer.py) with Python 3 against a temporary broker. It checks that a pending question stays pending and that neither the route target nor the message body appears in the output.
 
 ```sh
 cargo test --locked

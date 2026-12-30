@@ -932,7 +932,7 @@ break-rust = [["crates/broker/src/server.rs", "\"request.close\" => { person()?;
 [EM-IDN-005]
 rule = "A reused process number is not taken for the old process"
 method = "platform"
-says = ["04: There are no tokens to leak"]
+says = ["04: Broker identity uses the process tree and start time"]
 code = "peer/lib.rs:alive"
 negative = ["rust:identity_comes_from_the_process_tree"]
 break-rust = [["crates/broker/src/broker.rs", "WHERE pid=? AND pid_start=? ORDER", "WHERE pid=? AND (1 OR pid_start=?) ORDER"]]

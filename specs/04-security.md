@@ -17,7 +17,7 @@ A **launcher** is the program that opened an agent's session and below which the
 | runs below none, and has a terminal | the person |
 | runs below none, without a terminal | nobody: it may look, also at whole conversations, not act |
 
-There are no tokens to leak, copy or renew. A reused process id is not mistaken for the old process, because its start time is compared too.
+Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes `EM_COMPOSER` before starting the host.
 
 ## Rules
 
@@ -51,6 +51,6 @@ In short: this is **local process attribution, as long as the hosts keep their a
 
 ## Data
 
-`$EM_HOME` is mode `0700`, its files `0600`. Bodies are stored as plain text; send file references, not secrets. Nothing is deleted yet: retention is *later*. No telemetry.
+`$EM_HOME` is mode `0700`, its files `0600`. Messages are stored in plaintext. Keep secrets out of them. Messages have no automatic retention policy. The broker sends no telemetry. [Reach routes](local-observers.md#reach) are also stored in plaintext. Only operator readers can request them. Use opaque identifiers without secrets, validate them against a trusted local registry and keep them out of shell commands. Registering a route confers no permission to retry a request.
 
 What an agent is told at its start, the brief included, is in `$EM_HOME/run/NAME.txt` and on the command line of its program, where other programs of this computer can read it while the agent runs; for Antigravity in a file in `$EM_HOME/run` instead. A long text that an agent is still reading in parts is in `$EM_HOME/run/NAME.held`. The latest brief is in `$EM_HOME/run/NAME.brief`.

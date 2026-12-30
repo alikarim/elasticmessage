@@ -185,3 +185,33 @@ fn reach_is_private_and_scoped_to_the_last_launch() {
             .is_none()
     );
 }
+
+#[test]
+fn observer_example_reads_metadata_without_claiming_or_exposing_content() {
+    let mut w = World::new();
+    w.start("a", &[]);
+    w.start(
+        "b",
+        &["--reach", r#"{"via":"local","target":"private-route"}"#],
+    );
+    w.tool("a", "ask", json!({"to":"b","text":"private-question"}));
+    let before = cursor(&w);
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../skills/elastic-message/scripts/observer.py");
+    let result = std::process::Command::new("python3")
+        .arg(script)
+        .arg("--once")
+        .env("EM_HOME", w.home())
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["participants"].as_array().unwrap().len(), 2);
+    assert_eq!(report["requests"][0]["to"], "b");
+    assert!(!report.to_string().contains("private-"));
+    assert_eq!(rpc(&w, "changes.wait", after(&before, 0))["changed"], false);
+}
