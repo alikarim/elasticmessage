@@ -1,0 +1,5 @@
+Contact: https://github.com/alikarim/elasticmessage/security/advisories/new
+Expires: 2027-12-01T00:00:00Z
+Canonical: https://elasticmessage.com/.well-known/security.txt
+Policy: https://github.com/alikarim/elasticmessage/security/policy
+Preferred-Languages: en
