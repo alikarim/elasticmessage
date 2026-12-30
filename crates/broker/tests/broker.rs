@@ -465,3 +465,71 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     let t = w.b.take(&b.0, Point::Working, 4).unwrap().unwrap(); assert_eq!(t.items.iter().map(|i| i.left).collect::<Vec<_>>(), [None, Some(5), Some(16), Some(2), Some(3)]);
     assert_eq!(t.items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n\n"), t.text);
 }
+
+// Baseline for specs/app-endpoints.md. These exercise the current broker without an app grant.
+#[test]
+fn app_baseline_observer_can_read_but_cannot_send() {
+    let (w, a, _) = pair();
+    w.b.send(&a.1, draft(Kind::Inform, "b", "hello", None), 0)
+        .unwrap();
+    let reader = w.b.caller(&[(900, 1)]).unwrap();
+    let page = Page {
+        after: None,
+        before: None,
+        limit: None,
+    };
+    assert_eq!(
+        w.b.messages(&reader, &page).unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    for kind in [Kind::Inform, Kind::Ask] {
+        assert_eq!(
+            code(w.b.send(&reader, draft(kind, "b", "hello", None), 1)),
+            "denied"
+        );
+    }
+    assert_eq!(code(w.b.messages(&a.1, &page)), "denied");
+}
+
+#[test]
+fn app_baseline_turn_end_still_wakes_an_idle_recipient() {
+    let (w, a, b) = pair();
+    let mut notice = draft(Kind::Inform, "b", "minutes", None);
+    notice.timing = Timing::TurnEnd;
+    w.b.set_state(&b.0, "working").unwrap();
+    w.b.send(&a.1, notice, 0).unwrap();
+    assert_eq!(w.b.pending(&b.0, false, 0).unwrap(), None);
+    w.b.set_state(&b.0, "idle").unwrap();
+    assert_eq!(w.b.pending(&b.0, true, 1).unwrap(), Some(Point::Idle));
+}
+
+#[test]
+fn app_baseline_cancel_after_claim_is_not_silent() {
+    let (w, a, b) = pair();
+    let id =
+        w.b.send(&a.1, draft(Kind::Ask, "b", "status?", None), 0)
+            .unwrap()
+            .id;
+    let claimed = w.b.take(&b.0, Point::Idle, 1).unwrap().unwrap();
+    assert!(claimed.text.contains("status?"));
+    w.b.send(&a.1, draft(Kind::Cancel, "", "stop now", Some(&id)), 2)
+        .unwrap();
+    assert_eq!(w.state(&id), "cancelled");
+    w.b.tick(10, |_, _| true).unwrap();
+    assert!(w.hand(&b.0, Point::Idle, 10).unwrap().contains("stop now"));
+    assert_eq!(w.state(&id), "cancelled");
+}
+
+#[test]
+fn app_baseline_use_the_returned_id_for_identical_open_asks() {
+    let (w, a, _) = pair();
+    let mut ask = draft(Kind::Ask, "b", "status?", None);
+    let first = w.b.send(&a.1, ask.clone(), 0).unwrap();
+    ask.id = Some(new_id("msg_"));
+    let second = w.b.send(&a.1, ask, 1).unwrap();
+    assert!(second.repeat);
+    assert_eq!(first.id, second.id);
+}
