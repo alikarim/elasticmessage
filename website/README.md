@@ -27,3 +27,9 @@ The sitemap and canonical links use the extensionless URLs served by Cloudflare 
 ## Preview image
 
 `public/preview.png` is what a shared link shows. After changing `preview.html`, open it at 1200 × 630 pixels and save a screenshot there. The build does not draw it, but stops if `preview.html` has changed since. After making the picture, run `shasum -a 256 preview.html | cut -d' ' -f1 > preview.sha256`.
+
+## Security checks
+
+Use relative links, fragments or HTTPS in reference Markdown. The generator checks links and images before rewriting repository paths and permits only line breaks as raw HTML. Keep styles in `public/site.css` so the homepage, reference pages and error page work with `style-src 'self'`.
+
+After a deployment, check the HTTP redirect and inspect the HTTPS headers on both the homepage and `/message.schema.json`. The schema must remain readable across origins. HSTS covers the current host for one year. Check the private reporting link and renew the expiry in `public/.well-known/security.txt` before it expires.

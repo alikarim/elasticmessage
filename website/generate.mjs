@@ -26,6 +26,19 @@ const docs=[
  ['traces','Conformance traces','tests/behaviour/README.md','Replay the shared broker traces to check behavior across implementations.'],
  ['messages','Message cases','tests/messages/README.md','Validate message parsing and rejection against the shared examples.']
 ];
+// Check destinations before converting repository-relative links to site URLs.
+marked.use({walkTokens(token){
+ if(token.type==='html' && !/^<br *\/?>(?:\s*)$/i.test(token.raw)) throw Error('Use Markdown instead of raw HTML: '+token.raw.slice(0,60));
+ if(token.type!=='link' && token.type!=='image') return;
+ const href=token.href;
+ // Permit relative paths, fragments and explicit HTTPS URLs. Reject encoded
+ // scheme delimiters and browser-normalized network paths.
+ if(href!==href.trim() || /[\x00-\x1f\x7f\\]|^\/\/|&(?:#|[a-z]+;)/i.test(href)
+    || (/^[^/?#]*:/.test(href) && !href.startsWith('https://'))){
+  throw Error('Unsupported link destination: '+href);
+ }
+ if(href.startsWith('https://')) new URL(href);
+}});
 const origin='https://elasticmessage.com';
 const pages=['',...docs.map(([page])=>page)];
 function metadata(page,title,description){
@@ -48,9 +61,13 @@ function metadata(page,title,description){
 const assets=['404.html','Inter-LICENSE.txt','LICENSE.txt','_headers','coverage.json','em-conform',
  'architecture.svg','demo.mp4','demo.png','inter.woff2','llms.txt','mark.svg','message.schema.json','messages.jsonl','preview.png','protocols.svg','robots.txt','site.css','site.js','sitemap.xml','vectors.zip'];
 function checkPublicFiles(complete){
-const expected=new Set([...assets,...pages.map(page=>(page||'index')+'.html')]);
+const expected=new Set([...assets,...pages.map(page=>(page||'index')+'.html'),'.well-known/security.txt']);
 for(const entry of readdirSync('public',{withFileTypes:true})){
- if(!entry.isFile() || !expected.delete(entry.name)) throw Error('Unexpected public entry: '+entry.name);
+ if(entry.name==='.well-known' && entry.isDirectory()){
+  for(const child of readdirSync('public/.well-known',{withFileTypes:true})){
+   if(!child.isFile() || !expected.delete('.well-known/'+child.name)) throw Error('Unexpected .well-known entry: '+child.name);
+  }
+ }else if(!entry.isFile() || !expected.delete(entry.name)) throw Error('Unexpected public entry: '+entry.name);
 }
 if(complete && expected.size) throw Error('Missing public files: '+[...expected].join(', '));
 }
