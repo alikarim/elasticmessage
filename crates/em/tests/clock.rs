@@ -2,13 +2,20 @@
 //! other, so a sleeping computer, a restart and a corrected clock can be played exactly, whatever the speed of the computer.
 //!     cargo test -p em --features test-clock --test clock
 mod world;
-#[path = "world/application.rs"]
-mod application;
+#[path = "world/pairing.rs"]
+mod pairing;
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use world::*;
 
-struct Timed { w: World, file: PathBuf, wall: i64, passed: i64, awake: i64, boot: i64 }
+struct Timed {
+    w: World,
+    file: PathBuf,
+    wall: i64,
+    passed: i64,
+    awake: i64,
+    boot: i64,
+}
 impl Timed {
     fn empty() -> Self {
         let mut w = World::new();
@@ -269,22 +276,22 @@ fn queued_tasks_survive_throttling_and_cancel_individually() {
 
 #[test]
 fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
-    use application::{Link, approve, scope};
+    use pairing::{Link, approve, scope};
     let mut t = Timed::empty();
     t.w.status();
     let mut s = Link::new(&t.w);
     let p = scope(&t.w);
-    let pending = s.ok("app.open", p.clone());
+    let pending = s.ok("client.open", p.clone());
     t.pass(45);
-    assert_eq!(s.ok("app.open", p.clone())["expires_in_s"], 15);
+    assert_eq!(s.ok("client.open", p.clone())["expires_in_s"], 15);
     t.pass(15);
-    assert_ne!(s.ok("app.open", p.clone())["request"], pending["request"]);
+    assert_ne!(s.ok("client.open", p.clone())["request"], pending["request"]);
     approve(&t.w, &mut s, &p);
     s.disconnect();
     t.pass(65);
     let mut s = Link::new(&t.w);
-    assert_eq!(s.ok("app.open", p)["state"], "open");
-    s.ok("app.close", json!({}));
+    assert_eq!(s.ok("client.open", p)["state"], "open");
+    s.ok("client.close", json!({}));
     drop(s);
     t.pass(1);
     // The next tick exits, so there will be no settled signal.
@@ -294,18 +301,18 @@ fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
     t.write();
     assert!(until(10, || !t.w.file("h/broker.sock").exists()));
     // Revoking the offline route starts a fresh broker on the same test clock.
-    application::operator(&t.w, &["revoke", "sona", t.w.file("proj").to_str().unwrap()]);
+    pairing::operator(&t.w, &["revoke", "sona", t.w.file("proj").to_str().unwrap()]);
     t.pass(1);
 }
 
 #[test]
-fn an_application_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
-    use application::{Link, approve, scope};
+fn a_client_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
+    use pairing::{Link, approve, scope};
     let mut t = Timed::new();
     let mut s = Link::new(&t.w);
     approve(&t.w, &mut s, &scope(&t.w));
     let note = s.ok(
-        "app.send",
+        "message.send",
         json!({
             "id":em_broker::new_id("msg_"), "kind":"inform", "to":["b"],
             "parts":[{"type":"text","text":"A short-lived note"}], "deliver_within_s":1
@@ -321,7 +328,7 @@ fn an_application_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
         )
         .unwrap();
     s.ok(
-        "app.send",
+        "message.send",
         json!({
             "id":em_broker::new_id("msg_"),"kind":"ask","to":["b"],"reply_to":notice,
             "parts":[{"type":"text","text":"Did the build start?"}]

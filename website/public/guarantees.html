@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c">
+<link rel="stylesheet" href="site.css?v=d549f441">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="applications.html" class="">Application endpoints</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="current">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="11-guarantees">Guarantees</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html">Architecture</a><a href="protocol.html">Message format</a><a href="delivery.html">Delivery & obligations</a><a href="guarantees.html" class="current" aria-current="page">Guarantees</a><a href="broker.html">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="11-guarantees">Guarantees</h1>
 <p>What a broker does at each call is in <a href="broker.html">Broker behavior</a>. What a broker promises, whatever it is written in, whichever participants it serves and on whatever system. The words MUST and MUST NOT bind an implementation. The last column names the test here that fails when the rule is removed. Labels with one letter, such as S2, are rules of <a href="broker.html">Broker behavior</a>.</p>
 <p><strong>In one sentence:</strong> Elastic Message keeps track of who still owes what, durably, until it is closed or a person has been given it. <strong>It does not make an operation outside the broker happen exactly once.</strong> No message system can: a push, a payment or a deletion may have happened just before the crash that hid it.</p>
 <h2 id="three-levels-of-trust">Three levels of trust</h2>
@@ -54,7 +54,7 @@
 </tr>
 </tbody></table>
 <h2 id="terms">Terms</h2>
-<p>A <strong>participant</strong> is any program that sends or receives: a service, a tool, an application or an AI agent. The rules are the same for all.</p>
+<p>A <strong>participant</strong> is the named identity a service, tool, application or agent uses to send or receive messages. The same rules apply to any program using the same <a href="delivery.html#receipt-modes">receipt mode</a>.</p>
 <table>
 <thead>
 <tr>
@@ -91,7 +91,7 @@
 </tbody></table>
 <ul>
 <li><strong>Message:</strong> has an <code>id</code>, a <code>kind</code>, a sender and receivers. It never changes.</li>
-<li><strong>Delivery:</strong> one message for one receiver. It is handed over by a <strong>claim</strong>, which has a number and ends after 5 seconds.</li>
+<li><strong>Delivery:</strong> one message for one receiver using acknowledged delivery. History recipients have a durable message and no delivery. It is handed over by a <strong>claim</strong>, which has a number and ends after 5 seconds.</li>
 <li><strong>Request:</strong> an <code>ask</code> or <code>task</code>. Its one receiver, the <strong>debtor</strong>, owes an answer.</li>
 <li><strong>Attempt:</strong> each asking for the same request, numbered from 1. The sending is the first, and each time the person gives it back is another (A1).</li>
 <li><strong>Limit:</strong> a time that the sender sets for the delivery, the start or the outcome. It counts from the last asking, and nobody but the person can renew it.</li>

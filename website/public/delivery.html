@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c">
+<link rel="stylesheet" href="site.css?v=d549f441">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="applications.html" class="">Application endpoints</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="current">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="03-delivery-and-obligations">Delivery and obligations</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html">Architecture</a><a href="protocol.html">Message format</a><a href="delivery.html" class="current" aria-current="page">Delivery & obligations</a><a href="guarantees.html">Guarantees</a><a href="broker.html">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="03-delivery-and-obligations">Delivery and obligations</h1>
 <p>How it works and why. The exact rules are in <a href="guarantees.html">Guarantees</a> and <a href="broker.html">Broker behavior</a>; this page explains, except for the two tables of limits, which bind.</p>
 <p>Two records, kept apart. A message can be delivered and still owed an answer. Each rule here has a test in <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">broker.rs</a> or <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">processes.rs</a>.</p>
 <h2 id="consent-comes-first">Consent comes first</h2>
@@ -37,7 +37,40 @@
 <li>Where a host shows our text as its own notice, the adapter sends only a signal: &quot;messages are waiting&quot;. It does not lend the host&#39;s authority to a peer&#39;s words.</li>
 <li>A refusal stands. <code>em</code> does not rephrase or reroute a request that was declined.</li>
 </ul>
-<h2 id="delivery-one-per-message-and-recipient">Delivery (one per message and recipient)</h2>
+<h2 id="receipt-modes">Receipt modes</h2>
+<p>The sender uses <code>message.send</code> in both modes. A send result means the broker
+accepted the message. It does not establish that a recipient read it.</p>
+<table>
+<thead>
+<tr>
+<th>Recipient</th>
+<th>What the broker records</th>
+<th>What the recipient can receive</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Acknowledged</td>
+<td>A delivery for this recipient. The receiver claims the message and confirms when shown.</td>
+<td>Notes, requests subject to permission, answers and notices</td>
+</tr>
+<tr>
+<td>History</td>
+<td>The message in durable history, with no claim, confirmation, reminder or read receipt</td>
+<td>Notes, answers to its own questions and broker notices</td>
+</tr>
+</tbody></table>
+<p>History receipt is optional. Where supported, the server determines the
+mode from the authorized participant. A message cannot choose it. A history
+participant may send <code>ask</code>, <code>inform</code> and cancellation of its own questions.
+It cannot take an obligation. Refuse an incoming <code>ask</code> or <code>task</code> with
+<code>denied</code>. Refuse an <code>inform</code> carrying <code>deliver_within_s</code> with <code>invalid</code> if
+any recipient reads history only. Reject the whole send before storing
+anything. Without a deadline a mixed note creates deliveries only for the
+acknowledged recipients. A history sender can still set a delivery limit
+when all recipients confirm delivery.</p>
+<p>An answer and closure of the request commit together even if the requester
+is offline. Reading the answer changes neither the request nor the message.</p>
+<h2 id="acknowledged-delivery">Acknowledged delivery</h2>
 <pre><code>queued ──take──▶ claimed ──confirm──▶ injected
                  ▲     │
    5 s passed, or released unshown:         failed: 5 attempts; the sender is told,

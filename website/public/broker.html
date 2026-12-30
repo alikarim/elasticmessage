@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c">
+<link rel="stylesheet" href="site.css?v=d549f441">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,8 +25,8 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="applications.html" class="">Application endpoints</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="current">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="12-what-a-broker-does-at-each-call">What a broker does at each call</h1>
-<p><a href="guarantees.html">Guarantees</a> says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>). The reference broker also offers optional <a href="observers.html">change notifications and launch routes</a> and <a href="applications.html">application endpoints</a>. These extensions are outside the required em/0.3 calls.</p>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html">Architecture</a><a href="protocol.html">Message format</a><a href="delivery.html">Delivery & obligations</a><a href="guarantees.html">Guarantees</a><a href="broker.html" class="current" aria-current="page">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="12-what-a-broker-does-at-each-call">What a broker does at each call</h1>
+<p><a href="guarantees.html">Guarantees</a> says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places (<a href="https://github.com/alikarim/elasticmessage/blob/main/probes/SECOND-BROKER.md">result</a>). Where the optional <a href="delivery.html#receipt-modes">history mode</a> is supported, the delivery state machine applies only to acknowledged recipients. The same request and settlement rules apply to questions from either mode.</p>
 <p><strong>How to read this.</strong> Everything here binds, unless it says that it explains. &quot;Is refused&quot;, &quot;is not handed over&quot; and the like mean MUST and MUST NOT. Rules with a label, such as D3, are named by it on other pages.</p>
 <table>
 <thead>
@@ -492,7 +492,7 @@
 <h2 id="reading-conversations">Reading conversations</h2>
 <p><code>messages.list</code> takes <code>limit</code>, and <code>after</code> or <code>before</code>, each a <code>seq</code>. It answers <code>{&quot;messages&quot;: […], &quot;more&quot;: …}</code>.</p>
 <ul>
-<li><strong>Only for the person.</strong> A participant is refused with <code>denied</code>; it has its inbox.</li>
+<li><strong>Only for the person.</strong> A session participant is refused with <code>denied</code> and uses its inbox. A client that sends as a history participant reads through its separate operator access. Pairing alone grants no access to conversations.</li>
 <li>Messages are given whole and always in the order of <code>seq</code>, notices and answers included, also those that were never delivered.</li>
 <li>With <code>after</code>: the oldest <code>limit</code> messages after it. With <code>before</code>: the newest <code>limit</code> before it. With neither: the newest <code>limit</code>.</li>
 <li><code>more</code> says whether there are others further on in that direction; with neither, whether there are older ones.</li>
@@ -501,7 +501,7 @@
 <li>Reading changes nothing by itself: no delivery, no reminder, no state. Limits that are over act first all the same (T1).</li>
 </ul>
 <p><code>requests.list</code> also names the open question that a paused request waits for (<code>waits_for</code>), also while that question is with the person. Who sees what in it: D4 and C5.</p>
-<p>&quot;The person&quot; is here any program of this user that never ran below a <a href="security.html#who-is-calling">launcher</a> with a session. For reading, no terminal is needed: whoever could connect could also read the store&#39;s file.</p>
+<p>&quot;The person&quot; is here any program authorized to read the full history by the server. In the <a href="security.html#who-is-calling">local server</a>, a process outside agent launchers can read the store without a terminal. Authorization to send is a separate check.</p>
 <h2 id="keeping-records">Keeping records</h2>
 <ul>
 <li><strong>K1.</strong> What is live or with the person is not deleted.</li>

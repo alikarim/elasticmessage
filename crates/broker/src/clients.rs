@@ -1,7 +1,7 @@
-//! Optional local application calls. Approval belongs to one direct process
+//! Optional local client calls. Approval belongs to one direct process
 //! and project, never to the name, a descendant, or an on-disk route.
 use super::{State, hung_up, peer, read};
-use crate::{Broker, Caller, Draft};
+use crate::{Broker, Caller};
 use em_protocol::{Refusal, new_id, refuse};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -67,7 +67,7 @@ pub(super) struct Link {
     grant: Weak<Grant>,
 }
 #[derive(Default)]
-pub(super) struct Apps {
+pub(super) struct Clients {
     pending: Vec<Pending>,
     grants: Vec<Arc<Grant>>,
 }
@@ -81,10 +81,33 @@ fn direct(socket: &UnixStream, process: Process, b: &Broker) -> Result<peer::Pee
     }
     refuse(
         "denied",
-        "applications require a live direct non-agent connection",
+        "clients require a live direct non-agent connection",
     )
 }
-impl Apps {
+impl Link {
+    // Pairing changes the sender on this connection only. Other calls keep
+    // their original access checks, including the separate terminal check.
+    pub(super) fn sender(
+        &self,
+        socket: &UnixStream,
+        process: Process,
+        b: &Broker,
+    ) -> Result<Caller> {
+        let Some(grant) = self.grant.upgrade().filter(|g| g.process == process) else {
+            return refuse(
+                "denied",
+                "open an approved client connection before sending",
+            );
+        };
+        direct(socket, process, b)?;
+        Ok(Caller::History {
+            name: grant.scope.name.clone(),
+            project: grant.scope.project.clone(),
+        })
+    }
+}
+
+impl Clients {
     pub(super) fn prune(&mut self, now: Duration) -> bool {
         self.pending.retain(|p| {
             now < p.expires
@@ -131,13 +154,13 @@ impl Apps {
                 return refuse("denied", "use a separate connection per project");
             }
             link.grant = Arc::downgrade(g);
-            return Ok(json!({"state":"open","endpoint":scope.name,"project":scope.project}));
+            return Ok(json!({"state":"open","name":scope.name,"project":scope.project}));
         }
         if link.grant.upgrade().is_some() {
             return refuse("denied", "use a separate connection per project");
         }
         if self.pending.len() >= MAX_PENDING || self.grants.len() >= MAX_GRANTS {
-            return refuse("rate_limited", "too many application pairings");
+            return refuse("rate_limited", "too many client pairings");
         }
         let request = new_id("pair_");
         let response = json!({"state":"pending","request":request,"expires_in_s":WINDOW.as_secs()});
@@ -164,17 +187,17 @@ impl Apps {
         else {
             return refuse(
                 "denied",
-                "pairing expired or unknown. Start again in the application",
+                "pairing expired or unknown. Start again in the client",
             );
         };
         let p = &self.pending[i];
         let Some(socket) = p.socket.upgrade() else {
-            return refuse("denied", "application disconnected");
+            return refuse("denied", "client disconnected");
         };
         if operator == p.process || hung_up(&socket) {
             return refuse(
                 "denied",
-                "confirm a live application from a separate operator terminal",
+                "confirm a live client from a separate operator terminal",
             );
         }
         direct(&socket, p.process, b)?;
@@ -183,11 +206,11 @@ impl Apps {
                 peer::program(p.process.0).map(|s| peer::program_label(&s.to_string_lossy()));
             return Ok(json!({
                 "name":p.scope.name, "project":p.scope.project, "pid":p.process.0,
-                "program":program, "existing":b.is_app(&p.scope.name)?
+                "program":program, "existing":b.is_history(&p.scope.name)?
             }));
         }
         if self.grants.len() >= MAX_GRANTS {
-            return refuse("rate_limited", "too many application grants");
+            return refuse("rate_limited", "too many client grants");
         }
         b.register_endpoint(&p.scope.name, &p.scope.project)?;
         let p = self.pending.swap_remove(i);
@@ -216,7 +239,7 @@ impl Apps {
         } else {
             Value::Null
         };
-        let applications: Vec<_> = rows
+        let clients: Vec<_> = rows
             .into_iter()
             .take(PAGE)
             .map(|(name, project)| {
@@ -228,7 +251,7 @@ impl Apps {
                 json!({"name":name,"project":project,"pid":pid})
             })
             .collect();
-        Ok(json!({"applications":applications,"next":next}))
+        Ok(json!({"clients":clients,"next":next}))
     }
 
     fn drop_access(&mut self, scope: &Scope) -> bool {
@@ -240,37 +263,36 @@ impl Apps {
 }
 
 impl State {
-    pub(super) fn application(
+    pub(super) fn client_admin(
         &mut self,
         peer: &peer::Peer,
         socket: &Arc<UnixStream>,
         link: &mut Link,
         method: &str,
         p: Value,
-        now: i64,
     ) -> Result<Value> {
         let process = peer.chain[0];
         let current = direct(socket, process, &self.b)?;
-        // Sending only needs the direct peer check and the live grant on
-        // this socket. Avoid probing all other applications on every post.
         let elapsed = em_clock::elapsed();
         if matches!(
             method,
-            "app.open" | "app.inspect" | "app.allow" | "app.revoke" | "app.list"
+            "client.open" | "client.inspect" | "client.allow" | "client.revoke" | "client.list"
         ) {
-            self.apps.prune(elapsed);
+            self.clients.prune(elapsed);
         }
         match method {
-            "app.list" => self.apps.list(&self.b, p),
-            "app.open" => self.apps.open(&self.b, process, socket, link, p, elapsed),
-            "app.inspect" | "app.allow" | "app.revoke" => {
+            "client.list" => self.clients.list(&self.b, p),
+            "client.open" => self
+                .clients
+                .open(&self.b, process, socket, link, p, elapsed),
+            "client.inspect" | "client.allow" | "client.revoke" => {
                 if !peer.tty || !current.tty {
                     return refuse("denied", "approve or revoke in your own terminal");
                 }
-                if method == "app.revoke" {
+                if method == "client.revoke" {
                     let scope = Scope::parse(p)?;
                     let removed = self.b.remove_route(&scope.name, &scope.project)?;
-                    if !self.apps.drop_access(&scope) && !removed {
+                    if !self.clients.drop_access(&scope) && !removed {
                         return refuse(
                             "denied",
                             "no route, pairing or grant matches that name and project",
@@ -278,43 +300,20 @@ impl State {
                     }
                     return Ok(Value::Null);
                 }
-                self.apps
-                    .approval(&self.b, process, read(p)?, method == "app.allow")
+                self.clients
+                    .approval(&self.b, process, read(p)?, method == "client.allow")
             }
-            "app.send" | "app.close" => {
+            "client.close" => {
                 let Some(grant) = link.grant.upgrade().filter(|g| g.process == process) else {
-                    return refuse("denied", "open an approved endpoint on this connection");
+                    return refuse("denied", "open an approved client connection first");
                 };
-                if method == "app.close" {
-                    if p != json!({}) {
-                        return refuse("invalid", "app.close takes an empty object");
-                    }
-                    self.apps.drop_access(&grant.scope);
-                    return Ok(Value::Null);
+                if p != json!({}) {
+                    return refuse("invalid", "client.close takes an empty object");
                 }
-                if !p.as_object().is_some_and(|obj| {
-                    obj.keys().all(|k| {
-                        matches!(
-                            k.as_str(),
-                            "id" | "kind"
-                                | "to"
-                                | "parts"
-                                | "reply_to"
-                                | "timing"
-                                | "deliver_within_s"
-                                | "expires_in_s"
-                        )
-                    })
-                }) {
-                    return refuse("invalid", "unsupported field in app.send");
-                }
-                let draft: Draft = read(p)?;
-                let m = self
-                    .b
-                    .app_send(&grant.scope.name, &grant.scope.project, draft, now)?;
-                Ok(super::sent(m, self.time.last))
+                self.clients.drop_access(&grant.scope);
+                Ok(Value::Null)
             }
-            _ => refuse("unknown_method", "no such application method"),
+            _ => refuse("unknown_method", "no such client method"),
         }
     }
 }
@@ -337,14 +336,14 @@ mod tests {
     #[test]
     fn same_pid_and_different_start_does_not_keep_a_grant_alive() {
         let p = peer::process(std::process::id().into()).unwrap();
-        let mut apps = Apps::default();
-        apps.grants.push(Arc::new(Grant {
+        let mut clients = Clients::default();
+        clients.grants.push(Arc::new(Grant {
             process: (p.pid, p.start.wrapping_add(1)),
             scope: Scope {
                 name: "desktop".into(),
                 project: "/p".into(),
             },
         }));
-        assert!(!apps.prune(Duration::ZERO));
+        assert!(!clients.prune(Duration::ZERO));
     }
 }

@@ -14,7 +14,7 @@ What a broker does at each call is in [12](12-broker.md). What a broker promises
 
 ## Terms
 
-A **participant** is any program that sends or receives: a service, a tool, an application or an AI agent. The rules are the same for all.
+A **participant** is the named identity a service, tool, application or agent uses to send or receive messages. The same rules apply to any program using the same [receipt mode](03-delivery-and-obligations.md#receipt-modes).
 
 | Word | For any participant | For an AI agent |
 |---|---|---|
@@ -25,7 +25,7 @@ A **participant** is any program that sends or receives: a service, a tool, an a
 | **Person** | Whoever may decide what is stuck. How that is established is outside this document | The same |
 
 - **Message:** has an `id`, a `kind`, a sender and receivers. It never changes.
-- **Delivery:** one message for one receiver. It is handed over by a **claim**, which has a number and ends after 5 seconds.
+- **Delivery:** one message for one receiver using acknowledged delivery. History recipients have a durable message and no delivery. It is handed over by a **claim**, which has a number and ends after 5 seconds.
 - **Request:** an `ask` or `task`. Its one receiver, the **debtor**, owes an answer.
 - **Attempt:** each asking for the same request, numbered from 1. The sending is the first, and each time the person gives it back is another (A1).
 - **Limit:** a time that the sender sets for the delivery, the start or the outcome. It counts from the last asking, and nobody but the person can renew it.

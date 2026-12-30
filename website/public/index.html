@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c"><script defer src="site.js?v=014849cc"></script>
+<link rel="stylesheet" href="site.css?v=d549f441"><script defer src="site.js?v=014849cc"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -63,20 +63,20 @@
 <article><small>03 / Recovery</small><h3>Is it safe to continue?</h3><p>A question can return to the same conversation. A task interrupted after handoff becomes uncertain. The receiver is asked to check what was done, and a person decides whether to give it back. External actions can happen more than once.</p><a class="more" href="broker.html">Broker behavior →</a></article></div></section>
 <section class="block wrap" id="architecture">
   <div class="label">Architecture</div>
-  <h2>One protocol, two ways in.</h2>
+  <h2>Clients, protocol and server.</h2>
   <div class="architecture">
     <div>
-      <p>Client applications and adapters speak directly to the broker. A dashboard can <a href="observers.html">watch for changes</a> while an adapter delivers a request to a service.</p>
-      <p>The broker checks permissions, orders messages, and tracks outstanding replies. It chooses how to store that state.</p>
-      <a class="more" href="broker.html">Explore broker behavior →</a>
+      <p>A client can <a href="observers.html">observe changes</a> or <a href="clients.html">send under an approved name</a>. The protocol defines how messages arrive and who owes an answer.</p>
+      <p>The server authenticates clients, checks permissions and stores messages. Its broker tracks each request until it is settled.</p>
+      <a class="more" href="architecture.html">Explore the architecture →</a>
       <a class="more" href="interfaces.html">Browse commands and tools →</a>
       <a class="more" href="#protocols">See all 18 tested integrations ↓</a>
     </div>
-    <figure class="layers" aria-label="Client applications and adapters each communicate through em/0.3 with the broker, which persists state in storage.">
+    <figure class="layers" aria-label="Clients and adapters speak em/0.3 to the server. Its broker tracks obligations in durable storage.">
       <div class="participant">Client applications<small>CLI · IDE · Dashboard</small></div>
       <div class="participant">Adapters<small>Services · Tools · Agents</small></div>
       <a href="protocol.html"><img src="mark.svg?v=090420c1" width="32" height="32" alt="">Elastic Message <code>em/0.3</code></a>
-      <div class="layer">Broker</div>
+      <div class="layer">Server · Broker</div>
       <div class="layer">Storage</div>
     </figure>
   </div>

@@ -8,7 +8,7 @@ What a person sees of the participants that work for them. **It answers one ques
 |---|---|---|
 | **Needs You**, first in the side bar | Requests that are `uncertain` or `escalated`, and why each stopped | `requests.list` |
 | Participants | Name, host, state, how much each owes; the project only if it is another one. `blocked` stands first: its terminal waits for the person. One whose request needs a decision has a mark beside its state | `participants.list`, `requests.list` |
-| Applications, when supported | Name, project and approved process ID. An offline route still receives notes. | [`app.list`](app-endpoints.md#seeing-and-withdrawing-access) |
+| Paired clients, when supported | Name, project and approved process ID. An offline route still receives notes. | [`client.list`](client-participants.md#seeing-and-withdrawing-access) |
 | Open Requests | Who owes whom what, since when, and whom it waits for | `requests.list` |
 | Conversations | Every thread, the latest first | `messages.list` |
 | A conversation, below the terminals | All messages of a thread, notes and notices included | `messages.list` |
@@ -44,13 +44,13 @@ When the broker advertises `reach`, the operator can request `include_reach` on 
 | A message contains HTML, a link or a fake button | Peer text is shown as plain text under the name of its sender. Nothing in it can be clicked |
 | A message imitates "Needs You" | That list is made from states, never from the text of messages |
 
-## Application access
+## Client access
 
-A live application grant can keep the broker running even after the last agent exits.
-Show enough detail for the person to use `em app revoke NAME PROJECT`.
+A live client grant can keep the broker running even after the last agent exits.
+Show enough detail for the person to use `em client revoke NAME PROJECT`.
 Only the person should confirm a pairing. A program able to create a terminal
 can appear to the broker as the person. Hiding that terminal does not close
-the gap. See [what the broker cannot verify](app-endpoints.md#what-this-does-not-stop).
+the gap. See [what the broker cannot verify](client-participants.md#what-this-does-not-stop).
 
 ## Composing a message
 

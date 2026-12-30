@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--metadata--><title>Architecture — Elastic Message</title>
+<meta name="description" content="See what the protocol defines, the server enforces and the client controls.">
+<link rel="canonical" href="https://elasticmessage.com/architecture">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://elasticmessage.com/architecture">
+<meta property="og:title" content="Architecture — Elastic Message">
+<meta property="og:description" content="See what the protocol defines, the server enforces and the client controls.">
+<meta property="og:image" content="https://elasticmessage.com/preview.png?v=22f0bc37">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
+<meta name="twitter:card" content="summary_large_image"><!--/metadata-->
+<link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=d549f441">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+
+</defs></svg>
+<header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
+<a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html" class="current" aria-current="page">Architecture</a><a href="protocol.html">Message format</a><a href="delivery.html">Delivery & obligations</a><a href="guarantees.html">Guarantees</a><a href="broker.html">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="01-architecture">Architecture</h1>
+<p>A <strong>client</strong> connects to a server. A <strong>participant</strong> is a named identity
+that sends or receives messages. The <strong>user</strong> controls who may act.
+The rules call the operator who authorizes work and resolves an
+interruption <strong>the person</strong>. A message conveys no operator authority.</p>
+<pre><code>           Clients, including adapters
+                       │
+           Elastic Message protocol
+                       │
+             Server with a broker
+                       │
+                    Storage
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Protocol</td>
+<td>Message format, sender and recipient, delivery, obligations, limits and recovery. It specifies what other participants can observe.</td>
+</tr>
+<tr>
+<td>Server</td>
+<td>Authenticate clients, authorize each operation, enforce the rules and persist the results. The server chooses how to manage accounts, permissions and storage.</td>
+</tr>
+<tr>
+<td>Client</td>
+<td>Connect, present messages and decide how to use them. An adapter connects a program to its host&#39;s inbox or running conversation.</td>
+</tr>
+</tbody></table>
+<p><strong>The protocol is the only thing that all of them share.</strong> It names no product, vendor, editor, model or programming language. Each part can be replaced alone.</p>
+<p>A client may observe without a name or represent authorized participants.
+Each send has one authenticated sender. The broker checks the sender&#39;s
+authority in the relevant scope. The message body cannot choose an identity.
+Both <a href="delivery.html#receipt-modes">receipt modes</a> use
+<code>message.send</code>. Only participants using acknowledged delivery can take on an obligation.</p>
+<h2 id="the-reference-local-server">The reference local server</h2>
+<p>The local server uses the operating system account and a private socket.
+It needs no account database. It attributes a session to a launcher and
+can also <a href="clients.html">pair a client process</a> with one name in
+one project. These are local authorization mechanisms. Other servers can
+establish authority differently while enforcing the same message rules.</p>
+<p>An <a href="observers.html">observer</a> reads state. A supervisor can combine
+observations with notification policy. Both are client roles.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Pages</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Protocol</td>
+<td><a href="protocol.html">Messages and calls</a>, <a href="delivery.html">delivery and obligations</a>, <a href="guarantees.html">guarantees</a>, <a href="versions.html">versions</a></td>
+</tr>
+<tr>
+<td>Broker</td>
+<td><a href="broker.html">What it does at each call</a>, <a href="security.html">security</a></td>
+</tr>
+<tr>
+<td>Adapter</td>
+<td><a href="https://github.com/alikarim/elasticmessage/blob/main/specs/adapters/README.md#what-an-adapter-does">What it does</a>, <a href="implement.html">how it is tested</a></td>
+</tr>
+<tr>
+<td>Client application</td>
+<td><a href="https://github.com/alikarim/elasticmessage/blob/main/specs/13-view.md">What a person sees</a></td>
+</tr>
+</tbody></table>
+<h2 id="broker">Broker</h2>
+<p>The broker is the part of the server that decides who owes what. It applies permission checks, commits messages and obligations together, and enforces recovery rules. The reference server runs one broker per local home.</p>
+<h2 id="adapter">Adapter</h2>
+<p>It connects one kind of program. It reports whether that program is working, idle or blocked, and asks at the right moments: <em>is there something to put in now?</em> An adapter that cannot reach the broker stays silent: a broken bus must not break someone&#39;s work.</p>
+<h2 id="a-request-end-to-end">A request, end to end</h2>
+<p>Both participants in this example confirm delivery.</p>
+<ol>
+<li><code>a</code> sends an <code>ask</code> to <code>b</code>.</li>
+<li>The broker recognizes the caller as <code>a</code> and stores the message, a delivery and an open obligation, all together.</li>
+<li><code>b</code> is working. Its adapter is told that something is pending, takes the text and puts it into the running work.</li>
+<li><code>b</code> finishes its own work and forgets the question. The obligation is open, so its adapter gives it the question again.</li>
+<li><code>b</code> answers. The obligation closes.</li>
+<li><code>a</code> is idle. Its adapter wakes it, and it reads the answer.</li>
+</ol>
+<h2 id="existing-programs">Existing programs</h2>
+<p>How our own are built: <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/README.md">the reference implementation</a>. What works with the protocol today: <a href="https://github.com/alikarim/elasticmessage/blob/main/ECOSYSTEM.md">ecosystem</a>.</p>
+</article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg?v=090420c1" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
+</body></html>

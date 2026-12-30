@@ -1,9 +1,9 @@
 //! Endpoint names and routes outlive the process, including while a reply is in flight.
-//! A route confers no right to send. Only the server can use the application entry point.
+//! A route confers no right to send. The server authenticates the sender.
 use super::*;
 
 impl Broker {
-    pub(crate) fn is_app(&self, name: &str) -> R<bool> {
+    pub(crate) fn is_history(&self, name: &str) -> R<bool> {
         Ok(self
             .one("SELECT 1 FROM app_endpoints WHERE name=?", [name], |_| {
                 Ok(())
@@ -72,14 +72,20 @@ impl Broker {
         Ok(())
     }
 
-    pub(super) fn app_recipient(&self, name: &str, project: &str, k: Kind) -> R<()> {
+    pub(super) fn check_history_recipient(&self, name: &str, project: &str, d: &Draft) -> R<()> {
         self.check_route(name, project)?;
-        if k != Kind::Inform {
+        if d.kind != Kind::Inform {
             return refuse(
                 "denied",
                 format!(
-                    "{name} is an application. Use `tell` to leave a note or `answer` to reply to its question."
+                    "{name} reads history only. Use `tell` to leave a note or `answer` to reply to its question."
                 ),
+            );
+        }
+        if d.deliver_within_s.is_some() {
+            return refuse(
+                "invalid",
+                format!("{name} reads history and cannot confirm delivery. Omit deliver_within_s."),
             );
         }
         Ok(())
@@ -87,7 +93,7 @@ impl Broker {
 
     // Agent names are permanently bound to a project. Check that binding before
     // the repeat path too, including when looking up an earlier cancellation.
-    pub(crate) fn app_send(&self, from: &str, project: &str, d: Draft, now: i64) -> R<Sent> {
+    pub(super) fn check_history_sender(&self, from: &str, project: &str, d: &Draft) -> R<()> {
         self.check_route(from, project)?;
         if !d.id.as_deref().is_some_and(|id| id_ok(id, "msg_")) || d.attempt.is_some() {
             return refuse("invalid", "give a stable message id and omit attempt");
@@ -126,11 +132,11 @@ impl Broker {
             _ => {
                 return refuse(
                     "denied",
-                    "applications may only ask, inform or cancel their own questions",
+                    "history participants may only ask, inform or cancel their own questions",
                 );
             }
         }
-        self.send_as(from, None, d, now)
+        Ok(())
     }
 
     // An endpoint can span projects. Membership alone is insufficient.
@@ -159,7 +165,7 @@ impl Broker {
         };
         let mut anchored = false;
         for name in std::iter::once(&source.from).chain(&source.to) {
-            if name == from || self.is_app(name)? {
+            if name == from || self.is_history(name)? {
                 continue;
             }
             if !self.in_project(name, project)? {

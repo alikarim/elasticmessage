@@ -24,11 +24,11 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - `em run claude`, `em run codex`, `em run agy` and `em run pi` start a coding agent that can exchange messages, each with `--name NAME`.
 - `em run mcp --name NAME` connects any other program that uses MCP servers. It has to look for its messages itself and takes no tasks.
 - The optional `model` and `server` adapters require the desktop application's Node companion. Configured remote endpoints receive prompts.
-- Only a person at a terminal can start a participant. An agent cannot connect itself.
+- The local server requires terminal approval to start an agent or grant a client permission to send. An agent cannot connect itself.
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
 - `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
 - Briefs and one-shot updates default to 3,000 characters. Set `EM_EXTENDED_BRIEF=1` at launch for up to 12,000.
-- [Application endpoints](https://elasticmessage.com/applications) let an explicitly approved process ask, inform and cancel its own questions in one project. An application cannot grant permission or assign a task.
+- [Client participants](https://elasticmessage.com/clients) pair through the local server’s `client.*` calls and use standard `message.send` to ask, inform and cancel their own questions in one project. They read replies from history and cannot give or accept tasks.
 - Local operators can use `changes.wait` to refresh participant and request lists. A launcher can register an optional `--reach` identifier for a supervisor. The broker does not invoke callbacks or restart agents.
 - Antigravity can lose changes to a brief when it shortens a conversation. Check the current brief before resuming work.
 - [Read-only Python observer](https://raw.githubusercontent.com/alikarim/elasticmessage/main/skills/elastic-message/scripts/observer.py) prints participant and request metadata from a running broker. Use `--once` for one snapshot.
@@ -43,20 +43,30 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - [Programs that use MCP servers](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/mcp.md): How to connect one, and its limits.
 - [Adapters](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/adapters/README.md): Which coding agents are supported, and how.
 
-## Documentation
+## Overview
 
 - [Common questions](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/16-questions.md): What Elastic Message is for, when it is too much, how it compares, and what has been measured.
 - [Implement it](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/14-implementing.md): Build a message reader, adapter, client, or broker and check your first exchange.
-- [Commands and tools](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/05-interfaces.md): Launch agents, set brief limits and use the messaging tools.
-- [Application endpoints](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/app-endpoints.md): Pair a local application, ask questions and read replies without borrowing an agent.
-- [Local observers](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/local-observers.md): Watch for broker changes and look up optional routes for offline participants.
+
+## Protocol specification
+
+- [Architecture](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/01-architecture.md): See what the protocol defines, the server enforces and the client controls.
 - [Message format](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/02-protocol.md): Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.
 - [Delivery & obligations](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/03-delivery-and-obligations.md): Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.
 - [Guarantees](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/11-guarantees.md): Understand what the broker guarantees and where external actions require human judgment.
 - [Broker behavior](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/12-broker.md): Implement broker calls and state transitions consistently across programs.
-- [Security](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/04-security.md): Review the trust model, permissions, and limits of local agent identity.
 - [Versions](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/15-versioning.md): Check version compatibility and how a change becomes part of the protocol.
 - [Interoperability tests](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/10-conformance.md): Explore the 18 tested formats and transports and what a matching message hash establishes.
+
+## Reference local server
+
+- [Security](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/04-security.md): Review the trust model, permissions, and limits of local agent identity.
+- [Commands and tools](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/05-interfaces.md): Launch agents, set brief limits and use the messaging tools.
+- [Client participants](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/client-participants.md): Pair a local process, send under its own name and read replies in history.
+- [Local observers](https://raw.githubusercontent.com/alikarim/elasticmessage/main/specs/local-observers.md): Watch for broker changes and look up optional routes for offline participants.
+
+## Tests and coverage
+
 - [Conformance coverage](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/coverage/REPORT.md): Compare reference and portable test coverage for each protocol requirement.
 - [Test your program](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/conform/README.md): Run em-conform against a broker and interpret the results.
 - [Conformance traces](https://raw.githubusercontent.com/alikarim/elasticmessage/main/tests/behaviour/README.md): Replay the shared broker traces to check behavior across implementations.

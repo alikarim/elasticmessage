@@ -118,13 +118,16 @@ h1{letter-spacing:-.068em;word-spacing:.045em}
 .reader h1>code{font:inherit;letter-spacing:inherit;background:none;padding:0}
 .reader{min-width:0;overflow-wrap:anywhere}
 .manual{display:grid;grid-template-columns:220px minmax(0,1fr);gap:6%;padding:64px 0;max-width:1110px}
-.chapters{display:flex;flex-direction:column;align-self:start;gap:18px;position:sticky;top:30px;font-size:14px}
+.chapters{display:flex;flex-direction:column;align-self:start;gap:10px;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;font-size:14px}
+.chapters .label{font-size:11px;line-height:1.5}
+.chapters .label:not(:first-child){margin-top:12px}
 @media(max-width:800px){
 .console{height:auto}
 .explorer,.manual{display:block}
 .explorer pre{margin-top:25px;padding:18px 12px}
 .explorer code{font-size:12px}
-.chapters{position:static;flex-direction:row;flex-wrap:wrap;margin-bottom:36px}
+.chapters{position:static;max-height:none;flex-direction:row;flex-wrap:wrap;gap:8px 16px;margin-bottom:36px}
+.chapters .label{flex-basis:100%}
 .manual{padding:32px 0}
 .reader h1{font-size:32px}
 #conformance .actions{flex-wrap:wrap}

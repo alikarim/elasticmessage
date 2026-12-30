@@ -9,24 +9,34 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 // The build does not draw preview.png. If its source has changed since the picture was made, it has to be made again.
 if(createHash('sha256').update(readFileSync('preview.html')).digest('hex')!==readFileSync('preview.sha256','utf8').trim())
  throw Error('preview.html has changed: make public/preview.png again and store the new hash, as website/README.md says');
-const docs=[
- ['questions','Common questions','specs/16-questions.md','What Elastic Message is for, when it is too much, how it compares, and what has been measured.'],
- ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
- ['interfaces','Commands and tools','specs/05-interfaces.md','Launch agents, set brief limits and use the messaging tools.'],
- ['applications','Application endpoints','specs/app-endpoints.md','Pair a local application, ask questions and read replies without borrowing an agent.'],
- ['observers','Local observers','specs/local-observers.md','Watch for broker changes and look up optional routes for offline participants.'],
- ['protocol','Message format','specs/02-protocol.md','Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.'],
- ['delivery','Delivery & obligations','specs/03-delivery-and-obligations.md','Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.'],
- ['guarantees','Guarantees','specs/11-guarantees.md','Understand what the broker guarantees and where external actions require human judgment.'],
- ['broker','Broker behavior','specs/12-broker.md','Implement broker calls and state transitions consistently across programs.'],
- ['security','Security','specs/04-security.md','Review the trust model, permissions, and limits of local agent identity.'],
- ['versions','Versions','specs/15-versioning.md','Check version compatibility and how a change becomes part of the protocol.'],
- ['interop','Interoperability tests','specs/10-conformance.md','Explore the 18 tested formats and transports and what a matching message hash establishes.'],
- ['coverage','Conformance coverage','tests/coverage/REPORT.md','Compare reference and portable test coverage for each protocol requirement.'],
- ['conform','Test your program','tests/conform/README.md','Run em-conform against a broker and interpret the results.'],
- ['traces','Conformance traces','tests/behaviour/README.md','Replay the shared broker traces to check behavior across implementations.'],
- ['messages','Message cases','tests/messages/README.md','Validate message parsing and rejection against the shared examples.']
+const sections=[
+ ['Start here',[
+   ['questions','Common questions','specs/16-questions.md','What Elastic Message is for, when it is too much, how it compares, and what has been measured.'],
+   ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.']
+ ]],
+ ['Protocol specification',[
+   ['architecture','Architecture','specs/01-architecture.md','See what the protocol defines, the server enforces and the client controls.'],
+   ['protocol','Message format','specs/02-protocol.md','Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.'],
+   ['delivery','Delivery & obligations','specs/03-delivery-and-obligations.md','Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.'],
+   ['guarantees','Guarantees','specs/11-guarantees.md','Understand what the broker guarantees and where external actions require human judgment.'],
+   ['broker','Broker behavior','specs/12-broker.md','Implement broker calls and state transitions consistently across programs.'],
+   ['versions','Versions','specs/15-versioning.md','Check version compatibility and how a change becomes part of the protocol.'],
+   ['interop','Interoperability tests','specs/10-conformance.md','Explore the 18 tested formats and transports and what a matching message hash establishes.']
+ ]],
+ ['Reference local server',[
+   ['security','Security','specs/04-security.md','Review the trust model, permissions, and limits of local agent identity.'],
+   ['interfaces','Commands and tools','specs/05-interfaces.md','Launch agents, set brief limits and use the messaging tools.'],
+   ['clients','Client participants','specs/client-participants.md','Pair a local process, send under its own name and read replies in history.'],
+   ['observers','Local observers','specs/local-observers.md','Watch for broker changes and look up optional routes for offline participants.']
+ ]],
+ ['Tests and coverage',[
+   ['coverage','Conformance coverage','tests/coverage/REPORT.md','Compare reference and portable test coverage for each protocol requirement.'],
+   ['conform','Test your program','tests/conform/README.md','Run em-conform against a broker and interpret the results.'],
+   ['traces','Conformance traces','tests/behaviour/README.md','Replay the shared broker traces to check behavior across implementations.'],
+   ['messages','Message cases','tests/messages/README.md','Validate message parsing and rejection against the shared examples.']
+ ]]
 ];
+const docs=sections.flatMap(([,entries])=>entries);
 // Check destinations before converting repository-relative links to site URLs.
 marked.use({walkTokens(token){
  if(token.type==='html' && !/^<br *\/?>(?:\s*)$/i.test(token.raw)) throw Error('Use Markdown instead of raw HTML: '+token.raw.slice(0,60));
@@ -87,9 +97,7 @@ writeFileSync('public/llms.txt',readFileSync('llms.md','utf8').trimEnd()+`
 
 ${[['Readme','README.md','The problem, the core ideas, and what works today.'],['Try it','crates/README.md','Build the program, start two agents, and let them talk.'],['Programs that use MCP servers','specs/adapters/mcp.md','How to connect one, and its limits.'],['Adapters','specs/adapters/README.md','Which coding agents are supported, and how.']].map(entry).join('\n')}
 
-## Documentation
-
-${docs.map(([,name,file,text])=>entry([name,file,text])).join('\n')}
+${sections.map(([heading,entries])=>'## '+(heading==='Start here'?'Overview':heading)+'\n\n'+entries.map(([,name,file,text])=>entry([name,file,text])).join('\n')).join('\n\n')}
 
 ## Optional
 
@@ -109,7 +117,8 @@ const start=home.slice(0,home.indexOf('<main')).replace('<script defer src="site
 const end=home.slice(home.indexOf('<footer')).replace('href="#top"','href="index.html"');
 const headingId=s=>s.replace(/<[^>]+>/g,'').replace(/&[^;]+;/g,'').toLowerCase().replace(/[^\w\- ]/g,'').replaceAll(' ','-');
 for(const [page,title,file,description] of docs){
- const nav=docs.map(([key,name])=>`<a href="${key}.html" class="${page===key?'current':''}">${name}</a>`).join('');
+ const nav=sections.map(([heading,entries])=>`<div class="label">${heading}</div>`+
+  entries.map(([key,name])=>`<a href="${key}.html"${page===key?' class="current" aria-current="page"':''}>${name}</a>`).join('')).join('');
  const source=readFileSync('../'+file,'utf8');
  const body=marked.parse(source.replace(/^# \d+\. /,'# ')
  .replace(/^# Conformance$/m, page==='interop'?'# '+title:'$&')
@@ -128,7 +137,7 @@ for(const [page,title,file,description] of docs){
  const target=ref?ref[0]+'.html':loc==='schemas/message.schema.json'||loc==='schemas'?'message.schema.json':'https://github.com/alikarim/elasticmessage/blob/main/'+loc;
  return 'href="'+target+(hash?'#'+hash:'')+'"';
  });
- writeFileSync('public/'+page+'.html',start.replace(homeMetadata,metadata(page,title+' — Elastic Message',description))+`<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div>${nav}<a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader">${body}</article></main>`+end);
+ writeFileSync('public/'+page+'.html',start.replace(homeMetadata,metadata(page,title+' — Elastic Message',description))+`<main class="wrap manual" id="top"><aside class="chapters">${nav}<a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader">${body}</article></main>`+end);
 }
 copyFileSync('../schemas/message.schema.json','public/message.schema.json');
 execFileSync('python3',['../tests/conform/build.py','public/em-conform']);

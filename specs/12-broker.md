@@ -1,6 +1,6 @@
 # 12. What a broker does at each call
 
-[11](11-guarantees.md) says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places ([result](../probes/SECOND-BROKER.md)). The reference broker also offers optional [change notifications and launch routes](local-observers.md) and [application endpoints](app-endpoints.md). These extensions are outside the required em/0.3 calls.
+[11](11-guarantees.md) says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places ([result](../probes/SECOND-BROKER.md)). Where the optional [history mode](03-delivery-and-obligations.md#receipt-modes) is supported, the delivery state machine applies only to acknowledged recipients. The same request and settlement rules apply to questions from either mode.
 
 **How to read this.** Everything here binds, unless it says that it explains. "Is refused", "is not handed over" and the like mean MUST and MUST NOT. Rules with a label, such as D3, are named by it on other pages.
 
@@ -240,7 +240,7 @@ Besides:
 
 `messages.list` takes `limit`, and `after` or `before`, each a `seq`. It answers `{"messages": […], "more": …}`.
 
-- **Only for the person.** A participant is refused with `denied`; it has its inbox.
+- **Only for the person.** A session participant is refused with `denied` and uses its inbox. A client that sends as a history participant reads through its separate operator access. Pairing alone grants no access to conversations.
 - Messages are given whole and always in the order of `seq`, notices and answers included, also those that were never delivered.
 - With `after`: the oldest `limit` messages after it. With `before`: the newest `limit` before it. With neither: the newest `limit`.
 - `more` says whether there are others further on in that direction; with neither, whether there are older ones.
@@ -250,7 +250,7 @@ Besides:
 
 `requests.list` also names the open question that a paused request waits for (`waits_for`), also while that question is with the person. Who sees what in it: D4 and C5.
 
-"The person" is here any program of this user that never ran below a [launcher](04-security.md#who-is-calling) with a session. For reading, no terminal is needed: whoever could connect could also read the store's file.
+"The person" is here any program authorized to read the full history by the server. In the [local server](04-security.md#who-is-calling), a process outside agent launchers can read the store without a terminal. Authorization to send is a separate check.
 
 ## Keeping records
 

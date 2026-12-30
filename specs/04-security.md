@@ -15,9 +15,9 @@ A **launcher** is the program that opened an agent's session and below which the
 | runs below a launcher with a live session | that agent |
 | runs below a launcher whose session has ended | nobody: it is refused everything, or an agent could end its session to become the person |
 | runs below none, and has a terminal | the person |
-| runs below none, without a terminal | nobody: it may look, also at whole conversations, not act |
+| runs below none, without a terminal | operator reader, including whole conversations. It cannot act as the person. A separate grant permits participant sends only |
 
-Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. A person can separately authorize a [local application endpoint](app-endpoints.md) for one project. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes `EM_COMPOSER` before starting the host.
+Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. A person can separately authorize a [local client](client-participants.md) for one project. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes `EM_COMPOSER` before starting the host.
 
 ## Rules
 
@@ -55,8 +55,8 @@ In short: this is **local process attribution, as long as the hosts keep their a
 
 What an agent is told at its start, the brief included, is in `$EM_HOME/run/NAME.txt` and on the command line of its program, where other programs of this computer can read it while the agent runs; for Antigravity in a file in `$EM_HOME/run` instead. A long text that an agent is still reading in parts is in `$EM_HOME/run/NAME.held`. The latest brief is in `$EM_HOME/run/NAME.brief`.
 
-## Optional local applications
+## Optional local clients
 
-A person can approve a [local program](app-endpoints.md) to ask questions, send notices and cancel its own questions in one project. Its messages cannot approve work. The grant ends on close, exit, revocation or broker restart. The route accepts new notes until the person revokes it. Check both with `em status`.
+A person can approve a [local program](client-participants.md) to ask questions, send notices and cancel its own questions in one project. Its messages cannot approve work. The grant ends on close, exit, revocation or broker restart. The route accepts new notes until the person revokes it. Check both with `em status`.
 
 Inspection and approval require a separate non-agent process at a controlling terminal. A program able to allocate a pseudo-terminal under the same account can satisfy this check. The broker cannot tell whether a person typed the confirmation. See [the limits of terminal identity](13-view.md). Keep connected sockets private.

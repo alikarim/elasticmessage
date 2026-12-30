@@ -466,7 +466,7 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     assert_eq!(t.items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n\n"), t.text);
 }
 
-// Baseline for specs/app-endpoints.md. These exercise the current broker without an app grant.
+// Baseline for specs/client-participants.md. These exercise the broker without a client grant.
 #[test]
 fn app_baseline_observer_can_read_but_cannot_send() {
     let (w, a, _) = pair();

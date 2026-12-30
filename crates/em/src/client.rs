@@ -1,4 +1,4 @@
-//! Explicit local pairing. The application never receives the operator's connection.
+//! Explicit local pairing. The client never receives the operator's connection.
 use em_client::Client;
 use serde_json::{Value, json};
 use std::io::{self, IsTerminal, Write};
@@ -12,7 +12,7 @@ pub(super) fn command(client: &Client, args: &[String]) -> anyhow::Result<()> {
                 "confirm in your own terminal"
             );
             let key = json!({"request":request});
-            let v = client.call("app.inspect", key.clone())?;
+            let v = client.call("client.inspect", key.clone())?;
             let project = v["project"]
                 .as_str()
                 .ok_or_else(|| anyhow::anyhow!("missing project"))?;
@@ -26,7 +26,7 @@ pub(super) fn command(client: &Client, args: &[String]) -> anyhow::Result<()> {
                 return Err(io::Error::last_os_error().into());
             }
             eprintln!(
-                "Request {request:?}\nApplication {:?} (PID {})\nEndpoint {:?} ({})\nProject {project:?}\nAllow this process to send questions and notices and cancel its own questions?\nCheck the request in the application. Type yes to allow.",
+                "Request {request:?}\nClient {:?} (PID {})\nParticipant {:?} ({})\nProject {project:?}\nAllow this process to send questions and notices and cancel its own questions?\nCheck the request in the client. Type yes to allow.",
                 em_broker::peer::program_label(v["program"].as_str().unwrap_or("unknown")),
                 v["pid"],
                 v["name"].as_str().unwrap_or("unknown"),
@@ -39,9 +39,9 @@ pub(super) fn command(client: &Client, args: &[String]) -> anyhow::Result<()> {
             io::stderr().flush()?;
             let mut answer = String::new();
             io::stdin().read_line(&mut answer)?;
-            anyhow::ensure!(answer.trim() == "yes", "application not approved");
-            client.call("app.allow", key)?;
-            println!("Application approved for this broker lifetime.");
+            anyhow::ensure!(answer.trim() == "yes", "client not approved");
+            client.call("client.allow", key)?;
+            println!("Client approved for this broker lifetime.");
         }
         [op, name, project] if op == "revoke" => {
             let path = Path::new(project);
@@ -56,10 +56,10 @@ pub(super) fn command(client: &Client, args: &[String]) -> anyhow::Result<()> {
                 .to_str()
                 .ok_or_else(|| anyhow::anyhow!("project must be UTF-8"))?;
             client.ensure()?;
-            client.call("app.revoke", json!({"name":name,"project":project}))?;
+            client.call("client.revoke", json!({"name":name,"project":project}))?;
             println!("Revoked.");
         }
-        _ => anyhow::bail!("use em app allow REQUEST or em app revoke NAME PROJECT"),
+        _ => anyhow::bail!("use em client allow REQUEST or em client revoke NAME PROJECT"),
     }
     Ok(())
 }
@@ -68,10 +68,10 @@ pub(super) fn list(client: &Client) -> anyhow::Result<Vec<Value>> {
     let mut rows = Vec::new();
     let mut params = json!({});
     loop {
-        let page = match client.call("app.list", params.clone()) {
+        let page = match client.call("client.list", params.clone()) {
             Ok(page) => page,
             // Agents still get their normal status. Pre-extension brokers
-            // cannot report application grants.
+            // cannot report client grants.
             Err(e)
                 if rows.is_empty()
                     && e.downcast_ref::<em_client::BrokerRefusal>()
@@ -81,9 +81,9 @@ pub(super) fn list(client: &Client) -> anyhow::Result<Vec<Value>> {
             }
             Err(e) => return Err(e),
         };
-        let items = page["applications"]
+        let items = page["clients"]
             .as_array()
-            .ok_or_else(|| anyhow::anyhow!("invalid application list"))?;
+            .ok_or_else(|| anyhow::anyhow!("invalid client list"))?;
         rows.extend_from_slice(items);
         if page["next"].is_null() {
             return Ok(rows);
@@ -96,7 +96,7 @@ pub(super) fn list(client: &Client) -> anyhow::Result<Vec<Value>> {
         };
         anyhow::ensure!(
             !items.is_empty() && key(&page["next"]) > key(&params["after"]),
-            "application cursor did not advance"
+            "client cursor did not advance"
         );
         params = json!({"after":page["next"]});
     }
@@ -106,7 +106,7 @@ pub(super) fn print_status(rows: &[Value]) {
     if rows.is_empty() {
         return;
     }
-    println!("\nApplications");
+    println!("\nClients");
     for row in rows {
         let state = row["pid"]
             .as_i64()

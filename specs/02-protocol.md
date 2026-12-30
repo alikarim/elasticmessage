@@ -127,28 +127,28 @@ Fragments let people watch. They are separate from messages:
 
 ## Methods
 
-One JSON object per line over the Unix socket: `{"v","id","method","params"}` in, `{"id","result"}` or `{"id","error"}` out. A line ends at a line feed (`\n`) and nowhere else: some libraries also split at U+2028, which a text may contain.
+One JSON object per line on the local server’s Unix socket: `{"v","id","method","params"}` in, `{"id","result"}` or `{"id","error"}` out. A line ends at a line feed (`\n`) and nowhere else: some libraries also split at U+2028, which a text may contain.
 
 | Method | Called by | Purpose |
 |---|---|---|
 | `session.open` | person | Create a session and bind it to a name and to the calling process |
 | `session.last` | anyone | The program's own id of a participant's last conversation, for resuming |
 | `session.ref`, `session.state`, `session.end` | adapter | Report the program's conversation id, the state, the end |
-| `message.send` | participant | Send any kind of message |
+| `message.send` | participant | Send a message allowed for this sender and recipient |
 | `delivery.wait` | adapter | Block until something is pending. A signal only; it changes nothing |
 | `delivery.take` | adapter, participant | Take what is to be shown now. `point` is `working`, `turn_end`, `idle` or `inbox` |
 | `delivery.confirm` | adapter, participant | These were shown. Without this they are offered again |
 | `delivery.release` | adapter, participant | These were not shown, and may be offered again |
-| `participants.list`, `requests.list` | participant, person | A participant sees its own project and its own requests. The person also gets `pid`, the [launcher](04-security.md#who-is-calling) of each one, to find its terminal |
+| `participants.list`, `requests.list` | participant, person | A session sees its own project and requests. A client reading as the operator retains operator visibility. The person also gets `pid`, the [launcher](04-security.md#who-is-calling) of each one, to find its terminal |
 | `messages.list` | person, also without a terminal | What participants said to each other: [how it is read](12-broker.md#reading-conversations) |
 | `request.checked` | participant | Say what was found after an interruption |
 | `request.retry`, `request.close` | person | Give a request back that is with the person, or close one |
 
-"Adapter" and "participant" are both programs running below a [launcher](04-security.md#who-is-calling); the broker does not tell them apart. HTTP and WebSocket bindings are *later*; a loopback port can be reached by any web page, so they will need their own authentication.
+"Adapter" and "participant" are roles. The [architecture](01-architecture.md) explains how a client represents a participant. The two [receipt modes](03-delivery-and-obligations.md#receipt-modes) share one send call. Delivery calls apply to acknowledged recipients.
 
 ## What the calls take and answer
 
-Labels such as S2 are rules of [12](12-broker.md). The reference broker also supports optional [local observers](local-observers.md) through `changes.wait`, `session.open` with `reach` and `participants.list` with `include_reach`. The optional [application calls](app-endpoints.md) pair a local process with one project and let it send under its own name.
+Labels such as S2 are rules of [12](12-broker.md). The [local server](01-architecture.md#the-reference-local-server) documents its own pairing and observation calls separately.
 
 | Call | Takes | Answers |
 |---|---|---|

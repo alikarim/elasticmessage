@@ -921,7 +921,7 @@ negative = ["rust:an_agent_cannot_act_as_the_person_or_as_another_agent"]
 break-rust = [["crates/broker/src/server.rs", "if peer.tty { Ok(()) }", "if true { Ok(()) }"], ["crates/broker/src/server.rs", "if peer.tty { Ok(()) }", "if false { Ok(()) }"]]
 
 [EM-IDN-004]
-rule = "A program without a terminal, outside any launcher, may look but not act"
+rule = "Outside launchers, a program without a terminal may read but cannot act as the person"
 method = "platform"
 says = ["04: | runs below none, without a terminal", "12: \"The person\" is here any program"]
 code = "broker/server.rs:call"

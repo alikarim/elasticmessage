@@ -82,16 +82,15 @@ It fits requests that take time, can be interrupted, and must not be repeated bl
 
 ## Architecture
 
-![Client applications and adapters each speak em/0.3 directly to the broker, which keeps the state in its storage.](website/public/architecture.svg)
+![Clients and adapters speak em/0.3 to the server. Its broker tracks obligations in durable storage.](website/public/architecture.svg)
 
-Client applications and adapters are independent participants. Each speaks the protocol directly to the broker, and neither goes through the other.
+A **client** connects to the server. A **participant** is the identity under which a client sends and receives messages. An observer needs no participant name.
 
-| Part | What it does |
+| Layer | What it does |
 | --- | --- |
-| **Protocol** | Defines messages, who owes what, and what happens after an interruption |
-| **Broker** | Keeps the rules and stores the state |
-| **Adapter** | Connects one kind of program: delivers its messages and reports whether it is working or idle |
-| **Client application** | Lets a person start participants, see open requests, and retry or close them |
+| **Protocol** | Defines messages, delivery, who owes what and what happens after an interruption |
+| **Server** | Authenticates callers and enforces permissions. Its broker tracks obligations and persists the results |
+| **Client** | Shows state or acts for an authorized participant. An adapter brings messages into a program and confirms delivery |
 
 [More about the architecture](specs/01-architecture.md)
 
@@ -114,16 +113,26 @@ For example, the suite decodes an MCP message into EM, carries it over Kafka, an
 
 ## Protocol specification
 
+The protocol defines messages, receipt and obligations. The server authenticates clients and enforces permissions. A client can observe without a name or send under an authorized participant name.
+
 | Page | Question it answers |
 | --- | --- |
-| [Application endpoints](specs/app-endpoints.md) | How can a local app ask a question under its own name? |
-| [Local observers](specs/local-observers.md) | How can a supervisor observe changes and find an offline participant? |
+| [Architecture](specs/01-architecture.md) | What belongs to the protocol, server and client? |
 | [Messages and calls](specs/02-protocol.md) | What does a message look like, and what can be called? |
-| [Delivery and obligations](specs/03-delivery-and-obligations.md) | How does a message arrive, and what keeps a request from being forgotten? |
+| [Delivery and obligations](specs/03-delivery-and-obligations.md) | Who confirms delivery, who reads history, and who owes an answer? |
 | [Guarantees](specs/11-guarantees.md) | What is promised, and what is not? |
 | [Broker behavior](specs/12-broker.md) | What happens at each call? |
-| [Security](specs/04-security.md) | Who may do what? |
 | [Versions](specs/15-versioning.md) | Which versions understand each other? |
+| [Conformance](specs/10-conformance.md) | What do the interoperability tests check? |
+
+## Reference local server (`em`)
+
+| Page | Question it answers |
+| --- | --- |
+| [Security](specs/04-security.md) | How does the local server identify callers? |
+| [Commands and tools](specs/05-interfaces.md) | How do I start a session or connect an adapter? |
+| [Client participants](specs/client-participants.md) | How can a program send under its own name with `message.send`? |
+| [Local observers](specs/local-observers.md) | How can a supervisor observe changes and find an offline participant? |
 
 ## Implementing the protocol
 
@@ -156,7 +165,7 @@ Use [`--brief FILE`](specs/05-interfaces.md#what-an-agent-is-there-for) to give 
 
 A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. Try the [read-only Python observer](skills/elastic-message/scripts/observer.py) with `--once` to inspect an existing broker. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
 
-A local app can [pair with the broker](specs/app-endpoints.md) to ask questions, send notices and cancel its own questions in one project. Check the process and project in your terminal before approving. The app reads replies from history. It cannot issue tasks or approve work. `em status` shows its PID or an offline route. Use `em app revoke NAME PROJECT` to withdraw access and stop new notes.
+A local client can [pair with the broker](specs/client-participants.md) to ask questions, send notices and cancel its own questions in one project. Check the process and project in your terminal before approving. The client reads replies from history. It cannot issue tasks or approve work. `em status` shows its PID or an offline route. Use `em client revoke NAME PROJECT` to withdraw access and stop new notes.
 
 A desktop application may set `EM_COMPOSER` for one launch to let a person send a question, update or task through that agent. The launcher connects to a loopback listener, exchanges one-use credentials and removes the setting before starting child programs. The broker identifies the launcher and applies the usual task permissions. A receipt confirms the send, not an answer. This optional channel provides no shell or file operations and assumes the same trusted OS account as the broker.
 

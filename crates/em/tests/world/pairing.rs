@@ -40,7 +40,7 @@ pub(super) fn scope(w: &World) -> Value {
     json!({"name":"sona","project":w.file("proj").canonicalize().unwrap()})
 }
 pub(super) fn terminal(w: &World, args: &[&str], answer: &[u8]) -> std::process::Output {
-    let mut child = in_terminal(&[&["--home", &w.home(), "app"], args].concat())
+    let mut child = in_terminal(&[&["--home", &w.home(), "client"], args].concat())
         .envs(w.vars.iter().cloned())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -79,9 +79,21 @@ pub(super) fn operator(w: &World, args: &[&str]) {
     assert!(o.status.success(), "{o:?}");
 }
 pub(super) fn approve(w: &World, s: &mut Link, p: &Value) {
-    let pending = s.ok("app.open", p.clone());
+    let pending = s.ok("client.open", p.clone());
     assert_eq!(pending["state"], "pending");
-    assert_eq!(s.ok("app.open", p.clone())["request"], pending["request"]);
+    assert_eq!(
+        s.ok("client.open", p.clone())["request"],
+        pending["request"]
+    );
     operator(w, &["allow", pending["request"].as_str().unwrap()]);
-    assert_eq!(s.ok("app.open", p.clone())["state"], "open");
+    // Approval alone does not turn an operator socket into a sender.
+    let draft = json!({"kind":"inform","id":"msg_UNOPENED1234","to":["b"],"parts":[{"type":"text","text":"Hello"}]});
+    assert_eq!(
+        s.rpc("message.send", draft)["error"]["data"]["name"],
+        "denied"
+    );
+    assert_eq!(
+        s.ok("client.open", p.clone()),
+        json!({"state":"open","name":p["name"],"project":p["project"]})
+    );
 }
