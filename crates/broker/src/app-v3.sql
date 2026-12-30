@@ -1,4 +1,4 @@
--- Proposed compatibility guards only. No process grants are stored here.
+-- Durable routing only. Process grants exist only in memory.
 CREATE TABLE IF NOT EXISTS app_endpoints (
     name TEXT PRIMARY KEY NOT NULL CHECK (name NOT IN ('broker', 'user'))
 );
@@ -11,3 +11,8 @@ BEGIN SELECT RAISE(IGNORE); END;
 CREATE TRIGGER IF NOT EXISTS app_name_free BEFORE INSERT ON app_endpoints
 WHEN EXISTS (SELECT 1 FROM agents WHERE name = NEW.name)
 BEGIN SELECT RAISE(ABORT, 'name belongs to an agent'); END;
+CREATE TABLE IF NOT EXISTS app_projects (
+    name TEXT NOT NULL REFERENCES app_endpoints(name),
+    project TEXT NOT NULL,
+    PRIMARY KEY(name, project)
+) WITHOUT ROWID;

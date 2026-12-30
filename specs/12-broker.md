@@ -1,6 +1,6 @@
 # 12. What a broker does at each call
 
-[11](11-guarantees.md) says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places ([result](../probes/SECOND-BROKER.md)). The reference broker also offers optional [change notifications and launch routes](local-observers.md). These extensions are outside the required em/0.3 calls.
+[11](11-guarantees.md) says what must hold. This page says what a broker does, so that two of them behave alike. It was first written after a second broker had been made from the specification alone, and had to guess in 88 places ([result](../probes/SECOND-BROKER.md)). The reference broker also offers optional [change notifications and launch routes](local-observers.md) and [application endpoints](app-endpoints.md). These extensions are outside the required em/0.3 calls.
 
 **How to read this.** Everything here binds, unless it says that it explains. "Is refused", "is not handed over" and the like mean MUST and MUST NOT. Rules with a label, such as D3, are named by it on other pages.
 

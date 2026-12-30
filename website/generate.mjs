@@ -13,6 +13,7 @@ const docs=[
  ['questions','Common questions','specs/16-questions.md','What Elastic Message is for, when it is too much, how it compares, and what has been measured.'],
  ['implement','Implement it','specs/14-implementing.md','Build a message reader, adapter, client, or broker and check your first exchange.'],
  ['interfaces','Commands and tools','specs/05-interfaces.md','Launch agents, set brief limits and use the messaging tools.'],
+ ['applications','Application endpoints','specs/app-endpoints.md','Pair a local application, ask questions and read replies without borrowing an agent.'],
  ['observers','Local observers','specs/local-observers.md','Watch for broker changes and look up optional routes for offline participants.'],
  ['protocol','Message format','specs/02-protocol.md','Inspect the EM envelope, message kinds, parts, identifiers, and broker calls.'],
  ['delivery','Delivery & obligations','specs/03-delivery-and-obligations.md','Follow delivery, acknowledgment, outstanding replies, and recovery after an interruption.'],

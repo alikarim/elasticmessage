@@ -36,6 +36,10 @@ For a new standalone `task` without time limits, the MCP server can retry a send
 
 `em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.
 
+### Pair a local application
+
+When you choose to pair an [application](app-endpoints.md), compare its request with the one shown by `em app allow REQUEST`. Check the executable, PID, name and project before typing `yes`. Use the same `--home` as the application. To withdraw approval run `em app revoke NAME PROJECT` with the exact project path. The app loses permission to send. Existing questions keep their deadlines and replies remain in history.
+
 ### How a supervisor finds an offline participant
 
 With [`--reach JSON`](local-observers.md#reach), the launcher registers a local routing hint. The CLI checks that the broker advertises support before registering it. If an older broker lacks support, omit the option to launch without a route. Choose a short opaque identifier. The broker stores it in plaintext and does not run a command or contact a service.

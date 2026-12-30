@@ -7,7 +7,10 @@ use std::{collections::HashMap, io::{BufReader, Write}, os::{fd::AsRawFd, unix::
 
 #[path = "changes.rs"]
 pub(crate) mod changes;
+#[path = "apps.rs"]
+mod apps;
 struct State {
+    apps: apps::Apps,
     epoch: String,
     observers: limits::Slots,
     b: Broker,
@@ -60,6 +63,7 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     let slots = limits::Slots::default();
     let s: Shared = Arc::new((
         Mutex::new(State {
+            apps: apps::Apps::default(),
             epoch: new_id("epoch_"),
             observers: limits::Slots::default(),
             b,
@@ -81,7 +85,7 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
         // Somebody deleted or replaced the socket. Nobody can reach this broker, and its lock would keep out the next one.
         if file(&sock) != mine { eprintln!("the socket is gone; leaving"); std::process::exit(0); }
         if let Err(e) = g.b.tick(now, peer::alive) { eprintln!("tick: {e}"); }
-        if g.connections.active() || g.b.live_sessions().unwrap_or(1) > 0 { quiet = em_clock::elapsed(); }
+        if g.apps.prune(em_clock::elapsed()) || g.connections.active() || g.b.live_sessions().unwrap_or(1) > 0 { quiet = em_clock::elapsed(); }
         if em_clock::elapsed() - quiet > LINGER { let _ = std::fs::remove_file(&sock); std::process::exit(0); }
         drop(g); t.1.notify_all();
     } });
@@ -106,23 +110,79 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     }
     Ok(())
 }
-fn connection(mut c: UnixStream, s: &Shared) -> std::io::Result<()> {
-    let Some(peer) = peer::of(&c) else { return Ok(()) };
+fn connection(c: UnixStream, s: &Shared) -> std::io::Result<()> {
+    let Some(peer) = peer::of(&c) else {
+        return Ok(());
+    };
     c.set_write_timeout(Some(limits::IO_TIME))?;
+    let mut link = apps::Link::default();
+    let socket = Arc::new(c);
+    let mut c = &*socket;
     let mut r = BufReader::new(c.try_clone()?);
     let mut bytes = Vec::new();
     while limits::frame(&mut r, &mut bytes, limits::IO_TIME)? {
         let line = std::str::from_utf8(&bytes).map_err(|_| std::io::ErrorKind::InvalidData)?;
         let q: Value = serde_json::from_str(line).unwrap_or_default();
-        let a = match em_protocol::read(line).and_then(|_| call(s, &peer, &c, q["v"].as_str().unwrap_or(""), q["method"].as_str().unwrap_or(""), q["params"].clone())) { Ok(v) => json!({"id": q["id"], "result": v}), Err(e) => json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}}) };
+        let a = match em_protocol::read(line).and_then(|_| {
+            call(
+                s,
+                &peer,
+                &socket,
+                &mut link,
+                q["v"].as_str().unwrap_or(""),
+                q["method"].as_str().unwrap_or(""),
+                q["params"].clone(),
+            )
+        }) {
+            Ok(v) => json!({"id": q["id"], "result": v}),
+            Err(e) => {
+                json!({"id": q["id"], "error": {"code": number(e.code), "message": e.why, "data": {"name": e.code}}})
+            }
+        };
         c.write_all((a.to_string() + "\n").as_bytes())?;
     }
     Ok(())
 }
-fn read<T: serde::de::DeserializeOwned>(p: Value) -> Result<T, Refusal> { serde_json::from_value(p).map_err(|e| Refusal { code: "invalid", why: e.to_string() }) }
-fn hung_up(c: &UnixStream) -> bool { let mut b = 0u8; unsafe { libc::recv(c.as_raw_fd(), (&raw mut b).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) == 0 } }
+fn read<T: serde::de::DeserializeOwned>(p: Value) -> Result<T, Refusal> {
+    serde_json::from_value(p).map_err(|e| Refusal {
+        code: "invalid",
+        why: e.to_string(),
+    })
+}
+fn hung_up(c: &UnixStream) -> bool {
+    let mut byte = 0u8;
+    // Probe without consuming a pipelined request or waiting under the broker lock.
+    let n = unsafe {
+        libc::recv(
+            c.as_raw_fd(),
+            (&raw mut byte).cast(),
+            1,
+            libc::MSG_PEEK | libc::MSG_DONTWAIT,
+        )
+    };
+    n == 0
+        || (n < 0
+            && !matches!(
+                std::io::Error::last_os_error().kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+            ))
+}
 
-fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p: Value) -> Result<Value, Refusal> {
+fn sent(m: Sent, elapsed: Duration) -> Value {
+    let mut v = json!({"id": m.id, "repeat": m.repeat, "note": m.note});
+    if let Some(Value::Object(f)) = m.facts {
+        v.as_object_mut().unwrap().extend(f);
+    }
+    if let Some(l) = v.as_object_mut().unwrap().remove("left") {
+        v["left_ms"] = json!(
+            l.as_i64()
+                .map(|s| (s * 1000 - i64::from(elapsed.subsec_millis())).max(0))
+        );
+    }
+    v
+}
+
+fn call(s: &Shared, peer: &peer::Peer, c: &Arc<UnixStream>, link: &mut apps::Link, v: &str, method: &str, p: Value) -> Result<Value, Refusal> {
     // While the major is 0 a minor version may change what something means.
     if v != VERSION { return refuse("invalid", format!("this broker speaks {VERSION}, not {v:?}. Use the same version on both sides")); }
     if method == "changes.wait" {
@@ -138,13 +198,17 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
     let seen = || match &p["findings"] { Value::Null => Ok(None), n => n.as_u64().map(Some).ok_or(Refusal { code: "invalid", why: "findings is the number of findings that were shown".into() }) };
     let attempt = || match &p["attempt"] { Value::Null => Ok(None), n => n.as_u64().filter(|n| *n > 0).map(Some).ok_or(Refusal { code: "invalid", why: "attempt is a whole number from 1".into() }) };
     let r = match method {
+        method if method.starts_with("app.") => {
+            // Check the original ancestry as well as the current one in application().
+            if who != Caller::Operator { return refuse("denied", "an agent cannot act as an application"); }
+            g.application(peer, c, link, method, p, now)?
+        }
         "session.open" => { person()?; let first = peer.chain[0]; g.b.open_with_reach(&who, &read(p.clone())?, first, now, p.get("reach"))? }
         "session.last" => json!(g.b.last_ref(p["name"].as_str().unwrap_or(""), p["host"].as_str().unwrap_or(""))?),
         "session.ref" => { g.b.set_ref(&sid()?, p["ref"].as_str().filter(|r| !r.is_empty()).ok_or(Refusal { code: "invalid", why: "`ref` is missing".into() })?, now)?; Value::Null }
         "session.state" => { g.b.set_state(&sid()?, p["state"].as_str().unwrap_or(""))?; Value::Null }
         "session.end" => { g.b.end_session(&sid()?, now)?; Value::Null }
-        "message.send" => { // Of the present second of the broker's time, what has passed is no longer left.
-            let part = i64::from(g.time.last.subsec_millis()); let m = g.b.send(&who, read(p)?, now)?; let mut v = json!({"id": m.id, "repeat": m.repeat, "note": m.note}); if let Some(Value::Object(f)) = m.facts { v.as_object_mut().unwrap().extend(f); } if let Some(l) = v.as_object_mut().unwrap().remove("left") { v["left_ms"] = json!(l.as_i64().map(|s| (s * 1000 - part).max(0))); } v }
+        "message.send" => sent(g.b.send(&who, read(p)?, now)?, g.time.last),
         "delivery.take" => {
             let sid = sid()?;
             let point = read(p["point"].clone())?;

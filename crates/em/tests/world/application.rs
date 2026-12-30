@@ -1,0 +1,56 @@
+use crate::world::*;
+use serde_json::{Value, json};
+use std::{
+    io::{BufRead, BufReader, Write},
+    os::unix::net::UnixStream,
+    process::Stdio,
+    time::Duration,
+};
+
+pub(super) struct Link(BufReader<UnixStream>);
+impl Link {
+    pub(super) fn new(w: &World) -> Self {
+        let s = UnixStream::connect(w.file("h/broker.sock")).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        Self(BufReader::new(s))
+    }
+    pub(super) fn rpc(&mut self, method: &str, params: Value) -> Value {
+        let q = json!({"v":"em/0.3","id":1,"method":method,"params":params});
+        writeln!(self.0.get_mut(), "{q}").unwrap();
+        let mut line = String::new();
+        self.0.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+    pub(super) fn ok(&mut self, method: &str, params: Value) -> Value {
+        let v = self.rpc(method, params);
+        assert!(v.get("result").is_some(), "{method}: {v}");
+        v["result"].clone()
+    }
+}
+pub(super) fn scope(w: &World) -> Value {
+    json!({"name":"sona","project":w.file("proj").canonicalize().unwrap()})
+}
+pub(super) fn terminal(w: &World, args: &[&str], answer: &[u8]) -> std::process::Output {
+    let mut child = in_terminal(&[&["--home", &w.home(), "app"], args].concat())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    if args[0] == "allow" {
+        input.write_all(answer).unwrap();
+    }
+    child.wait_with_output().unwrap()
+}
+pub(super) fn operator(w: &World, args: &[&str]) {
+    let o = terminal(w, args, b"yes\n");
+    assert!(o.status.success(), "{o:?}");
+}
+pub(super) fn approve(w: &World, s: &mut Link, p: &Value) {
+    let pending = s.ok("app.open", p.clone());
+    assert_eq!(pending["state"], "pending");
+    assert_eq!(s.ok("app.open", p.clone())["request"], pending["request"]);
+    operator(w, &["allow", pending["request"].as_str().unwrap()]);
+    assert_eq!(s.ok("app.open", p.clone())["state"], "open");
+}

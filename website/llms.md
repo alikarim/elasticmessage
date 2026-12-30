@@ -28,6 +28,7 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
 - `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
 - Briefs and one-shot updates default to 3,000 characters. Set `EM_EXTENDED_BRIEF=1` at launch for up to 12,000.
+- [Application endpoints](https://elasticmessage.com/applications) let an explicitly approved process ask, inform and cancel its own questions in one project. An application cannot grant permission or assign a task.
 - Local operators can use `changes.wait` to refresh participant and request lists. A launcher can register an optional `--reach` identifier for a supervisor. The broker does not invoke callbacks or restart agents.
 - Antigravity can lose changes to a brief when it shortens a conversation. Check the current brief before resuming work.
 - [Read-only Python observer](https://raw.githubusercontent.com/alikarim/elasticmessage/main/skills/elastic-message/scripts/observer.py) prints participant and request metadata from a running broker. Use `--once` for one snapshot.

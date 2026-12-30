@@ -17,7 +17,7 @@ A **launcher** is the program that opened an agent's session and below which the
 | runs below none, and has a terminal | the person |
 | runs below none, without a terminal | nobody: it may look, also at whole conversations, not act |
 
-Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes `EM_COMPOSER` before starting the host.
+Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. A person can separately authorize a [local application endpoint](app-endpoints.md) for one project. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes `EM_COMPOSER` before starting the host.
 
 ## Rules
 
@@ -54,3 +54,7 @@ In short: this is **local process attribution, as long as the hosts keep their a
 `$EM_HOME` is mode `0700`, its files `0600`. Messages are stored in plaintext. Keep secrets out of them. Messages have no automatic retention policy. The broker sends no telemetry. [Reach routes](local-observers.md#reach) are also stored in plaintext. Only operator readers can request them. Use opaque identifiers without secrets, validate them against a trusted local registry and keep them out of shell commands. Registering a route confers no permission to retry a request.
 
 What an agent is told at its start, the brief included, is in `$EM_HOME/run/NAME.txt` and on the command line of its program, where other programs of this computer can read it while the agent runs; for Antigravity in a file in `$EM_HOME/run` instead. A long text that an agent is still reading in parts is in `$EM_HOME/run/NAME.held`. The latest brief is in `$EM_HOME/run/NAME.brief`.
+
+## Optional local applications
+
+The reference broker also supports [local application endpoints](app-endpoints.md). Only an explicit terminal grant enables the direct process to send questions, notices and cancellations as that endpoint in one project. The grant expires on process exit, revocation or broker restart. Application messages cannot approve work. Keep connected sockets private.

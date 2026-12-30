@@ -862,7 +862,7 @@ method = "platform"
 says = ["11: | R6 | A message, its deliveries"]
 code = "broker/broker.rs:tx"
 recovery = ["rust:a_write_that_fails_at_any_step_leaves_nothing"]
-break-rust = [["crates/broker/src/broker.rs", "for t in to { self.run(\"INSERT INTO deliveries", "self.db.execute_batch(\"COMMIT; BEGIN IMMEDIATE\").map_err(db)?;\n        for t in to { self.run(\"INSERT INTO deliveries"]]
+break-rust = [["crates/broker/src/broker.rs", "for t in to {", "self.db.execute_batch(\"COMMIT; BEGIN IMMEDIATE\").map_err(db)?;\n        for t in to {"]]
 note = "Killing the process at random moments is tested too"
 
 [EM-REC-014]

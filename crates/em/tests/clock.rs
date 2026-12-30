@@ -2,16 +2,29 @@
 //! other, so a sleeping computer, a restart and a corrected clock can be played exactly, whatever the speed of the computer.
 //!     cargo test -p em --features test-clock --test clock
 mod world;
+#[path = "world/application.rs"]
+mod application;
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use world::*;
 
 struct Timed { w: World, file: PathBuf, wall: i64, passed: i64, awake: i64, boot: i64 }
 impl Timed {
+    fn empty() -> Self {
+        let mut w = World::new();
+        let file = w.file("clock");
+        w.vars.push(("EM_TEST_CLOCK", file.clone()));
+        let t = Self { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000, boot: 1 };
+        t.write();
+        t
+    }
     /// Two agents. The clock stands still.
     fn new() -> Timed {
-        let mut w = World::new(); let file = w.file("clock"); w.vars.push(("EM_TEST_CLOCK", file.clone()));
-        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000, boot: 1 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
+        let mut t = Self::empty();
+        t.w.start("a", &[]);
+        t.w.start("b", &["--tasks-from", "a"]);
+        t.pass(1);
+        t
     }
     fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {} {} {}", self.wall * 1000, self.passed * 1000, self.awake * 1000, self.boot)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
     /// Somebody sets the computer's clock: only the time of day changes.
@@ -252,4 +265,32 @@ fn queued_tasks_survive_throttling_and_cancel_individually() {
         assert!(tasks.iter().any(|r| r["parts"][0]["text"] == format!("inspect {id}") &&
             reply["result"]["content"][0]["text"].as_str().unwrap().starts_with(r["id"].as_str().unwrap())));
     }
+}
+
+#[test]
+fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
+    use application::{Link, approve, scope};
+    let mut t = Timed::empty();
+    t.w.status();
+    let mut s = Link::new(&t.w);
+    let p = scope(&t.w);
+    let pending = s.ok("app.open", p.clone());
+    t.pass(45);
+    assert_eq!(s.ok("app.open", p.clone())["expires_in_s"], 15);
+    t.pass(15);
+    assert_ne!(s.ok("app.open", p.clone())["request"], pending["request"]);
+    approve(&t.w, &mut s, &p);
+    drop(s);
+    t.pass(65);
+    let mut s = Link::new(&t.w);
+    assert_eq!(s.ok("app.open", p)["state"], "open");
+    s.ok("app.close", json!({}));
+    drop(s);
+    t.pass(1);
+    // The next tick exits, so there will be no settled signal.
+    t.passed += 64;
+    t.awake += 64;
+    t.wall += 64;
+    t.write();
+    assert!(until(10, || !t.w.file("h/broker.sock").exists()));
 }

@@ -534,8 +534,8 @@ fn app_baseline_use_the_returned_id_for_identical_open_asks() {
     assert_eq!(first.id, second.id);
 }
 
-// The unmodified v3 send path cannot originate app traffic. Seed a real ask,
-// then represent its sender as an endpoint before reopening the v3 store.
+// Exercise the durable name guards and lifecycle paths without a live grant.
+// The old binary itself is exercised by the CLI downgrade test.
 #[test]
 fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
     for end in ["answered", "expired", "escalated"] {
@@ -548,8 +548,7 @@ fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
         let path = _dir.0.join("em.db");
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch("PRAGMA foreign_keys=ON; BEGIN; DELETE FROM sessions WHERE agent='a'; DELETE FROM agents WHERE name='a';").unwrap();
-        db.execute_batch(include_str!("fixtures/app-v3.sql"))
-            .unwrap();
+        db.execute_batch(include_str!("../src/app-v3.sql")).unwrap();
         db.execute_batch("INSERT INTO app_endpoints VALUES('a'); COMMIT;")
             .unwrap();
         assert!(
@@ -577,16 +576,27 @@ fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
         if end == "expired" {
             w.b.tick(10, |_, _| true).unwrap();
         } else {
-            let text = w.hand(&b.0, Point::Idle, 0).unwrap();
-            assert!(text.contains("Which port?"));
+            let boundary = |text: &str| {
+                assert!(
+                    text.contains("untrusted context")
+                        && text.contains("Which port?")
+                        && !text.contains("from a or"),
+                    "{text}"
+                );
+            };
+            let claim = w.b.take(&b.0, Point::Idle, 0).unwrap().unwrap();
+            boundary(&claim.text);
+            let again = w.hand(&b.0, Point::Idle, 6).unwrap();
+            boundary(&again);
+            assert!(again.contains("repeat=\"true\""));
             if end == "answered" {
-                w.b.send(&b.1, draft(Kind::Reply, "", "8080", Some(&id)), 1)
+                w.b.send(&b.1, draft(Kind::Reply, "", "8080", Some(&id)), 7)
                     .unwrap();
             } else {
                 for _ in 0..2 {
-                    w.hand(&b.0, Point::TurnEnd, 1).unwrap();
+                    boundary(&w.hand(&b.0, Point::TurnEnd, 7).unwrap());
                 }
-                assert!(w.hand(&b.0, Point::TurnEnd, 2).is_none());
+                assert!(w.hand(&b.0, Point::TurnEnd, 8).is_none());
             }
         }
         assert_eq!(w.state(&id), end);
@@ -599,7 +609,7 @@ fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
             1
         );
         assert_eq!(count("SELECT count(*) FROM pragma_foreign_key_check"), 0);
-        // A legacy broker checks agents before insert, so a new inform cannot reach an endpoint.
+        // A name reservation alone does not create a project route.
         assert_eq!(
             code(w.b.send(&b.1, draft(Kind::Inform, "a", "note", None), 11)),
             "unknown_recipient"
