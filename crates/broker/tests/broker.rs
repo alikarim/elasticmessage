@@ -533,3 +533,76 @@ fn app_baseline_use_the_returned_id_for_identical_open_asks() {
     assert!(second.repeat);
     assert_eq!(first.id, second.id);
 }
+
+// The unmodified v3 send path cannot originate app traffic. Seed a real ask,
+// then represent its sender as an endpoint before reopening the v3 store.
+#[test]
+fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
+    for end in ["answered", "expired", "escalated"] {
+        let (w, a, b) = pair();
+        let mut ask = draft(Kind::Ask, "b", "Which port?", None);
+        ask.expires_in_s = Some(10);
+        let id = w.b.send(&a.1, ask, 0).unwrap().id;
+        let World { b: broker, _dir } = w;
+        drop(broker);
+        let path = _dir.0.join("em.db");
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch("PRAGMA foreign_keys=ON; BEGIN; DELETE FROM sessions WHERE agent='a'; DELETE FROM agents WHERE name='a';").unwrap();
+        db.execute_batch(include_str!("fixtures/app-v3.sql"))
+            .unwrap();
+        db.execute_batch("INSERT INTO app_endpoints VALUES('a'); COMMIT;")
+            .unwrap();
+        assert!(
+            db.execute("INSERT OR IGNORE INTO app_endpoints VALUES('b')", [])
+                .is_err()
+        );
+        let w = World {
+            b: Broker::open(&path).unwrap(),
+            _dir,
+        };
+        let open = Open {
+            name: "a".into(),
+            host: "test".into(),
+            project: "/p".into(),
+            host_ref: None,
+            tasks_from: vec![],
+        };
+        assert!(
+            w.b.open_session(&Caller::Operator, &open, (3, 30), 0)
+                .is_err()
+        );
+        let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(count("SELECT count(*) FROM agents WHERE name='a'"), 0);
+        assert_eq!(count("PRAGMA user_version"), 3);
+        if end == "expired" {
+            w.b.tick(10, |_, _| true).unwrap();
+        } else {
+            let text = w.hand(&b.0, Point::Idle, 0).unwrap();
+            assert!(text.contains("Which port?"));
+            if end == "answered" {
+                w.b.send(&b.1, draft(Kind::Reply, "", "8080", Some(&id)), 1)
+                    .unwrap();
+            } else {
+                for _ in 0..2 {
+                    w.hand(&b.0, Point::TurnEnd, 1).unwrap();
+                }
+                assert!(w.hand(&b.0, Point::TurnEnd, 2).is_none());
+            }
+        }
+        assert_eq!(w.state(&id), end);
+        assert_eq!(
+            count("SELECT count(*) FROM deliveries WHERE recipient='a'"),
+            0
+        );
+        assert_eq!(
+            count("SELECT count(*) FROM messages WHERE json_extract(body,'$.to[0]')='a'"),
+            1
+        );
+        assert_eq!(count("SELECT count(*) FROM pragma_foreign_key_check"), 0);
+        // A legacy broker checks agents before insert, so a new inform cannot reach an endpoint.
+        assert_eq!(
+            code(w.b.send(&b.1, draft(Kind::Inform, "a", "note", None), 11)),
+            "unknown_recipient"
+        );
+    }
+}
