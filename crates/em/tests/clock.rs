@@ -293,6 +293,9 @@ fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
     t.wall += 64;
     t.write();
     assert!(until(10, || !t.w.file("h/broker.sock").exists()));
+    // Revoking the offline route starts a fresh broker on the same test clock.
+    application::operator(&t.w, &["revoke", "sona", t.w.file("proj").to_str().unwrap()]);
+    t.pass(1);
 }
 
 #[test]

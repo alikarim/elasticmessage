@@ -41,6 +41,7 @@ pub(super) fn scope(w: &World) -> Value {
 }
 pub(super) fn terminal(w: &World, args: &[&str], answer: &[u8]) -> std::process::Output {
     let mut child = in_terminal(&[&["--home", &w.home(), "app"], args].concat())
+        .envs(w.vars.iter().cloned())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
