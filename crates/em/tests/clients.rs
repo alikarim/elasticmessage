@@ -494,7 +494,7 @@ fn followups_keep_the_thread_and_obey_the_hop_limit() {
     let db = rusqlite::Connection::open(w.file("h/em.db")).unwrap();
     for n in 1..=9 {
         let mut d = ask();
-        d["id"] = json!(em_broker::new_id("msg_"));
+        d["id"] = json!(em_protocol::new_id("msg_"));
         d["reply_to"] = parent;
         if n % 2 == 1 {
             d["kind"] = json!("inform");
@@ -540,7 +540,7 @@ fn operator_sees_all_pages_and_can_revoke_from_a_repository_subfolder() {
     let db = rusqlite::Connection::open(w.file("h/em.db")).unwrap();
     db.execute_batch(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<70)
-        INSERT INTO app_projects SELECT 'sona','/p/'||i FROM n;",
+        INSERT INTO client_projects SELECT 'sona','/p/'||i FROM n;",
     )
     .unwrap();
     let page = s.ok("client.list", json!({}));

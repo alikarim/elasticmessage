@@ -1,7 +1,7 @@
 //! Optional local client calls. Approval belongs to one direct process
 //! and project, never to the name, a descendant, or an on-disk route.
 use super::{State, hung_up, peer, read};
-use crate::{Broker, Caller};
+use em_broker::{Broker, Caller};
 use em_protocol::{Refusal, new_id, refuse};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -151,13 +151,19 @@ impl Clients {
                 .upgrade()
                 .is_some_and(|prior| !Arc::ptr_eq(&prior, g))
             {
-                return refuse("denied", "use a separate connection per project");
+                return refuse(
+                    "denied",
+                    "use a separate connection per participant and project",
+                );
             }
             link.grant = Arc::downgrade(g);
             return Ok(json!({"state":"open","name":scope.name,"project":scope.project}));
         }
         if link.grant.upgrade().is_some() {
-            return refuse("denied", "use a separate connection per project");
+            return refuse(
+                "denied",
+                "use a separate connection per participant and project",
+            );
         }
         if self.pending.len() >= MAX_PENDING || self.grants.len() >= MAX_GRANTS {
             return refuse("rate_limited", "too many client pairings");

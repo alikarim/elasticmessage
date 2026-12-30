@@ -79,7 +79,7 @@ fn main() {
     }
     let r = match a.first().map(String::as_str) {
         Some("client") => client::command(&c, &a[1..]),
-        Some("broker") => em_broker::server::serve(&c.home),
+        Some("broker") => em_server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
         Some(em_client::taken::IN_TIME) => std::process::exit(match em_client::taken::begin(&a[1..], &em_client::taken::records()) { May::Begin => 0, May::Begun => { eprintln!("Not run again: the work of this attempt was begun before, with this same check. If that was you, look at what it has done; then go on, or repeat what failed, without the check. If you do not know of it, do nothing."); 1 } May::TooLate => { eprintln!("Too late: the time in which you may begin is over, and the command after this check was not run. Do not begin. Use the em tool `answer` with outcome `failed`, and say that you did not begin."); 1 } }),
         Some("mcp") => match (a.get(1).map(String::as_str), a.get(2)) { (Some("--as"), Some(n)) => em_tools::through::serve(&c, n), (Some("--page"), Some(n)) => em_tools::serve(&c, n.parse().ok()), _ => em_tools::serve(&c, None) },

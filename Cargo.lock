@@ -1067,8 +1067,10 @@ dependencies = [
  "em-adapter-mcp",
  "em-adapter-model",
  "em-adapter-pi",
- "em-broker",
  "em-client",
+ "em-peer",
+ "em-protocol",
+ "em-server",
  "em-tools",
  "libc",
  "rusqlite",
@@ -1141,8 +1143,6 @@ name = "em-broker"
 version = "0.3.0"
 dependencies = [
  "anyhow",
- "em-clock",
- "em-peer",
  "em-protocol",
  "libc",
  "rusqlite",
@@ -1225,6 +1225,20 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "em-server"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "em-broker",
+ "em-clock",
+ "em-peer",
+ "em-protocol",
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -34,7 +34,7 @@ impl World {
     pub fn new() -> World {
         use std::os::unix::fs::PermissionsExt;
         // A folder in memory shows our program and not a busy disk. The path has to be short, for the socket.
-        let dir = PathBuf::from(std::env::var("EM_TEST_DIR").unwrap_or("/tmp".into())).join(em_broker::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
+        let dir = PathBuf::from(std::env::var("EM_TEST_DIR").unwrap_or("/tmp".into())).join(em_protocol::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
         // The stand-in runs commands from a pipe, as the host would run hooks and tools.
         let stand_in = "#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n";
         for host in ["claude", "agy", "pi"] {
@@ -90,13 +90,13 @@ impl World {
         );
     }
     pub fn run(&self, name: &str, cmd: &str) -> String {
-        let id = em_broker::new_id("r"); let out = self.file(&id);
+        let id = em_protocol::new_id("r"); let out = self.file(&id);
         std::fs::write(self.file(&format!("{name}.do")), format!("({cmd}) > {0}.t 2>&1; mv {0}.t {0}\n", out.display())).unwrap();
         assert!(until(10, || out.exists()), "no result: {cmd}"); std::fs::read_to_string(out).unwrap()
     }
     pub fn hook(&self, name: &str, event: &str) -> String { self.hook_on(name, "claude", event, json!({})) }
     pub fn hook_on(&self, name: &str, host: &str, event: &str, payload: Value) -> String {
-        let f = self.file(&em_broker::new_id("hi")); std::fs::write(&f, payload.to_string()).unwrap();
+        let f = self.file(&em_protocol::new_id("hi")); std::fs::write(&f, payload.to_string()).unwrap();
         self.run(name, &format!("{EM} --home {} hook {host} {event} < {}", self.home(), f.display()))
     }
     pub fn tool(&self, name: &str, tool: &str, args: Value) -> String {

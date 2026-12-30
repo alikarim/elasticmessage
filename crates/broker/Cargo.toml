@@ -7,22 +7,17 @@ publish = false
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "The reference broker of Elastic Message: its rules, its store and its socket"
-
-[features]
-test-clock = ["em-clock/test-clock"]
+description = "Elastic Message rules, obligations and SQLite store"
 
 [dependencies]
-em-peer = { path = "../peer" }
-em-clock = { path = "../clock" }
 em-protocol = { path = "../protocol" }
 anyhow = "1.0.105"
-libc = "0.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 
 [dev-dependencies]
+libc = "0.2"
 rusqlite = { version = "0.44", features = ["bundled", "trace"] }
 
 [lints]

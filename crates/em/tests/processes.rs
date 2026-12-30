@@ -142,13 +142,13 @@ use world::*;
 }
 #[test] fn the_guard_ends_a_server_that_ignores_being_asked() {
     let mut g = Command::new(EM).args(["guard", "sh", "-c", "trap '' TERM; echo $$; while :; do sleep 0.2; done"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
-    let mut l = String::new(); BufReader::new(g.stdout.take().unwrap()).read_line(&mut l).unwrap(); let pid: i64 = l.trim().parse().unwrap(); assert!(em_broker::peer::process(pid).is_some());
-    drop(g.stdin.take()); let ended = until(4, || em_broker::peer::process(pid).is_none()); unsafe { libc::kill(pid as i32, libc::SIGKILL); } g.wait().unwrap(); assert!(ended);
+    let mut l = String::new(); BufReader::new(g.stdout.take().unwrap()).read_line(&mut l).unwrap(); let pid: i64 = l.trim().parse().unwrap(); assert!(em_peer::process(pid).is_some());
+    drop(g.stdin.take()); let ended = until(4, || em_peer::process(pid).is_none()); unsafe { libc::kill(pid as i32, libc::SIGKILL); } g.wait().unwrap(); assert!(ended);
 }
 impl World {
     /// Raw lines on the socket from inside an agent, and the lines that come back.
     fn wire(&self, name: &str, lines: &[Value]) -> Vec<Value> {
-        let f = self.file(&em_broker::new_id("w")); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+        let f = self.file(&em_protocol::new_id("w")); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
         self.run(name, &format!("{NC} {}/broker.sock < {}", self.home(), f.display())).split('\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 }

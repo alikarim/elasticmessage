@@ -3,12 +3,23 @@ use em_broker::*;
 use em_protocol::{Kind, Part, REASONS, Timing};
 use serde_json::Value;
 
-struct World { b: Broker, _dir: Dir }
+struct World {
+    b: Broker,
+    _dir: Dir,
+}
 struct Dir(std::path::PathBuf);
-impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 fn world() -> World {
-    let d = std::env::temp_dir().join(new_id("em-test-")); std::fs::create_dir_all(&d).unwrap();
-    World { b: Broker::open(&d.join("em.db")).unwrap(), _dir: Dir(d) }
+    let d = std::env::temp_dir().join(new_id("em-test-"));
+    std::fs::create_dir_all(&d).unwrap();
+    World {
+        b: Broker::open(&d.join("em.db")).unwrap(),
+        _dir: Dir(d),
+    }
 }
 fn refusal(r: &str) -> Part { Part::Data { data: serde_json::json!({"reason": r}), media_type: None } }
 fn draft(kind: Kind, to: &str, text: &str, reply_to: Option<&str>) -> Draft {
@@ -537,7 +548,7 @@ fn app_baseline_use_the_returned_id_for_identical_open_asks() {
 // Exercise the durable name guards and lifecycle paths without a live grant.
 // The old binary itself is exercised by the CLI downgrade test.
 #[test]
-fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
+fn v3_reopen_routes_replies_and_broker_notices_without_client_deliveries() {
     for end in ["answered", "expired", "escalated"] {
         let (w, a, b) = pair();
         let mut ask = draft(Kind::Ask, "b", "Which port?", None);
@@ -548,11 +559,11 @@ fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
         let path = _dir.0.join("em.db");
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch("PRAGMA foreign_keys=ON; BEGIN; DELETE FROM sessions WHERE agent='a'; DELETE FROM agents WHERE name='a';").unwrap();
-        db.execute_batch(include_str!("../src/app-v3.sql")).unwrap();
-        db.execute_batch("INSERT INTO app_endpoints VALUES('a'); COMMIT;")
+        db.execute_batch(include_str!("../src/history-v3.sql")).unwrap();
+        db.execute_batch("INSERT INTO client_participants VALUES('a'); COMMIT;")
             .unwrap();
         assert!(
-            db.execute("INSERT OR IGNORE INTO app_endpoints VALUES('b')", [])
+            db.execute("INSERT OR IGNORE INTO client_participants VALUES('b')", [])
                 .is_err()
         );
         let w = World {
@@ -615,4 +626,56 @@ fn app_v3_reopen_routes_replies_and_broker_notices_without_app_deliveries() {
             "unknown_recipient"
         );
     }
+}
+
+#[test]
+fn preview_history_names_and_routes_survive_the_server_split() {
+    let _dir = Dir(std::env::temp_dir().join(new_id("em-test-")));
+    std::fs::create_dir_all(&_dir.0).unwrap();
+    let path = _dir.0.join("em.db");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("../../../schemas/broker.sql"))
+        .unwrap();
+    db.execute_batch(include_str!("fixtures/preview-v3.sql"))
+        .unwrap();
+    db.execute_batch(
+        "INSERT INTO app_endpoints VALUES('reader'),('retired');
+         INSERT INTO app_projects VALUES('reader','/one'),('reader','/two');",
+    )
+    .unwrap();
+    drop(db);
+
+    let b = Broker::open(&path).unwrap();
+    assert_eq!(
+        b.routes_after("", "", 8).unwrap(),
+        [
+            ("reader".into(), "/one".into()),
+            ("reader".into(), "/two".into())
+        ]
+    );
+    assert!(b.is_history("retired").unwrap());
+    assert!(b.remove_route("reader", "/one").unwrap());
+    drop(b);
+    let b = Broker::open(&path).unwrap();
+    assert_eq!(
+        b.routes_after("", "", 8).unwrap(),
+        [("reader".into(), "/two".into())]
+    );
+    let db = rusqlite::Connection::open(&path).unwrap();
+    assert!(!db.table_exists(Some("main"), "app_endpoints").unwrap());
+    assert!(
+        db.execute("INSERT OR IGNORE INTO agents VALUES('retired','/one')", [])
+            .is_err()
+    );
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        3
+    );
+    let violations: i64 = db
+        .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(violations, 0);
 }

@@ -58,7 +58,7 @@ impl Timed {
     /// A call as this agent, straight to the broker.
     fn call(&self, who: &str, method: &str, params: Value) -> Value { let r = self.reply(who, method, params); assert!(r["error"].is_null(), "{r}"); r["result"].clone() }
     fn reply(&self, who: &str, method: &str, params: Value) -> Value {
-        let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
+        let f = self.w.file(&em_protocol::new_id("q")); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
         serde_json::from_str(&self.w.run(who, &format!("{NC} {}/broker.sock < {}", self.w.home(), f.display()))).unwrap()
     }
     fn send(&self, kind: &str, text: &str, life: Option<u32>) -> String { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": text}]}); if let Some(l) = life { p["expires_in_s"] = json!(l); } self.call("a", "message.send", p)["id"].as_str().unwrap().into() }
@@ -314,7 +314,7 @@ fn a_client_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
     let note = s.ok(
         "message.send",
         json!({
-            "id":em_broker::new_id("msg_"), "kind":"inform", "to":["b"],
+            "id":em_protocol::new_id("msg_"), "kind":"inform", "to":["b"],
             "parts":[{"type":"text","text":"A short-lived note"}], "deliver_within_s":1
         }),
     );
@@ -330,7 +330,7 @@ fn a_client_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
     s.ok(
         "message.send",
         json!({
-            "id":em_broker::new_id("msg_"),"kind":"ask","to":["b"],"reply_to":notice,
+            "id":em_protocol::new_id("msg_"),"kind":"ask","to":["b"],"reply_to":notice,
             "parts":[{"type":"text","text":"Did the build start?"}]
         }),
     );

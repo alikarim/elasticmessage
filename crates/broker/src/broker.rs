@@ -1,6 +1,5 @@
 //! What the broker decides. No sockets, processes or clocks here: callers pass in who is asking and when.
-#[path = "endpoints.rs"]
-mod endpoints;
+mod history;
 use em_protocol::*;
 pub use em_protocol::new_id;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -159,10 +158,8 @@ impl Broker {
             db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))?;
         }
         db.execute_batch(crate::reach::SCHEMA)?;
-        let routes = db.unchecked_transaction()?;
-        routes.execute_batch(include_str!("app-v3.sql"))?;
-        routes.commit()?;
-        crate::server::changes::install(&db)?;
+        history::install(&db)?;
+        crate::cursor::install(&db)?;
         Ok(Broker {
             db,
             day_ahead: Default::default(),
@@ -176,7 +173,7 @@ impl Broker {
     pub fn latest(&self) -> R<i64> {
         let t = self.one("SELECT MAX(COALESCE((SELECT received_at FROM messages ORDER BY seq DESC LIMIT 1),0),COALESCE((SELECT MAX(lease_until) FROM deliveries WHERE state='claimed' AND state IN ('queued','claimed')),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?; Ok(t.unwrap_or(0).max(0))
     }
-    pub(crate) fn revision(&self) -> R<i64> {
+    pub fn revision(&self) -> R<i64> {
         self.db
             .query_row("SELECT rev FROM temp.change_cursor", [], |r| r.get(0))
             .map_err(db)
@@ -352,7 +349,7 @@ impl Broker {
         self.open_with_reach(who, o, pid, now, None)
     }
 
-    pub(crate) fn open_with_reach(
+    pub fn open_with_reach(
         &self,
         who: &Caller,
         o: &Open,
@@ -978,7 +975,7 @@ impl Broker {
             |r| { let mut v = json!({"name": r.get::<_, String>(0)?, "host": r.get::<_, String>(1)?, "state": r.get::<_, String>(2)?, "project": r.get::<_, String>(3)?, "you": r.get::<_, String>(0)? == me});
                 if me.is_empty() { v["pid"] = r.get::<_, Option<i64>>(4)?.into(); } Ok(v) })?))
     }
-    pub(crate) fn participants(&self, who: &Caller, include: bool) -> R<Value> {
+    pub fn participants(&self, who: &Caller, include: bool) -> R<Value> {
         let mut rows = self.agents(who)?;
         if include && *who == Caller::Operator {
             for row in rows.as_array_mut().into_iter().flatten() {

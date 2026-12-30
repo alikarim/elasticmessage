@@ -212,12 +212,16 @@ of the approved process and its files.
 
 ## Compatibility checks
 
-The [store guards](../crates/broker/src/app-v3.sql) keep SQLite version 3.
+The [store guards](../crates/broker/src/history-v3.sql) keep SQLite version 3.
 They prevent name reuse in both directions and suppress legacy delivery
 inserts for client recipients. An older broker at `bed59ee` can settle
 earlier questions and record expiration and escalation notices. It cannot
 originate client messages or route a new agent note to a client.
 Its older instructions may still suggest asking the sender for clarification.
+
+On first open, the reference server renames the tables from the earlier
+pairing prototype in one transaction. Reserved participant names and
+project routes survive. Process approvals still end when the server stops.
 
 The [socket tests](../crates/em/tests/clients.rs), [clock tests](../crates/em/tests/clock.rs)
 and [broker tests](../crates/broker/tests/broker.rs) exercise these cases.

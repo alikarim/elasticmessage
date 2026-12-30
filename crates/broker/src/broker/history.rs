@@ -2,16 +2,35 @@
 //! A route confers no right to send. The server authenticates the sender.
 use super::*;
 
+pub(super) fn install(db: &Connection) -> rusqlite::Result<()> {
+    let tx = db.unchecked_transaction()?;
+    // Preserve routes and reserved names from the pre-release pairing prototype.
+    // A conflicting destination aborts the transaction rather than merging grants.
+    if tx.table_exists(Some("main"), "app_endpoints")? {
+        tx.execute_batch(
+            "ALTER TABLE app_endpoints RENAME TO client_participants;
+             ALTER TABLE app_projects RENAME TO client_projects;
+             DROP TRIGGER app_name_reserved;
+             DROP TRIGGER app_name_free;
+             DROP TRIGGER app_no_delivery;",
+        )?;
+    }
+    tx.execute_batch(include_str!("../history-v3.sql"))?;
+    tx.commit()
+}
+
 impl Broker {
-    pub(crate) fn is_history(&self, name: &str) -> R<bool> {
+    pub fn is_history(&self, name: &str) -> R<bool> {
         Ok(self
-            .one("SELECT 1 FROM app_endpoints WHERE name=?", [name], |_| {
-                Ok(())
-            })?
+            .one(
+                "SELECT 1 FROM client_participants WHERE name=?",
+                [name],
+                |_| Ok(()),
+            )?
             .is_some())
     }
 
-    pub(crate) fn check_endpoint(&self, name: &str) -> R<()> {
+    pub fn check_endpoint(&self, name: &str) -> R<()> {
         if !name_ok(name) || matches!(name, "broker" | "user") {
             return refuse(
                 "invalid",
@@ -27,41 +46,36 @@ impl Broker {
         Ok(())
     }
 
-    pub(crate) fn register_endpoint(&self, name: &str, project: &str) -> R<()> {
+    pub fn register_endpoint(&self, name: &str, project: &str) -> R<()> {
         self.tx(|| {
             self.check_endpoint(name)?;
             self.run(
-                "INSERT OR IGNORE INTO app_endpoints(name) VALUES(?)",
+                "INSERT OR IGNORE INTO client_participants(name) VALUES(?)",
                 [name],
             )?;
             self.run(
-                "INSERT OR IGNORE INTO app_projects(name,project) VALUES(?,?)",
+                "INSERT OR IGNORE INTO client_projects(name,project) VALUES(?,?)",
                 [name, project],
             )?;
             Ok(())
         })
     }
 
-    pub(crate) fn remove_route(&self, name: &str, project: &str) -> R<bool> {
+    pub fn remove_route(&self, name: &str, project: &str) -> R<bool> {
         Ok(self.run(
-            "DELETE FROM app_projects WHERE name=? AND project=?",
+            "DELETE FROM client_projects WHERE name=? AND project=?",
             [name, project],
         )? > 0)
     }
 
-    pub(crate) fn routes_after(
-        &self,
-        name: &str,
-        project: &str,
-        limit: i64,
-    ) -> R<Vec<(String, String)>> {
-        self.rows("SELECT name,project FROM app_projects WHERE (name,project) > (?,?) ORDER BY name,project LIMIT ?",params![name,project,limit],|r|Ok((r.get(0)?,r.get(1)?)))
+    pub fn routes_after(&self, name: &str, project: &str, limit: i64) -> R<Vec<(String, String)>> {
+        self.rows("SELECT name,project FROM client_projects WHERE (name,project) > (?,?) ORDER BY name,project LIMIT ?",params![name,project,limit],|r|Ok((r.get(0)?,r.get(1)?)))
     }
 
     fn check_route(&self, name: &str, project: &str) -> R<()> {
         if self
             .one(
-                "SELECT 1 FROM app_projects WHERE name=? AND project=?",
+                "SELECT 1 FROM client_projects WHERE name=? AND project=?",
                 [name, project],
                 |_| Ok(()),
             )?

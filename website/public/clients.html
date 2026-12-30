@@ -301,12 +301,15 @@ process that connected. They cannot identify who writes through a passed
 descriptor. The <a href="security.html">local trust boundary</a> includes control
 of the approved process and its files.</p>
 <h2 id="compatibility-checks">Compatibility checks</h2>
-<p>The <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/app-v3.sql">store guards</a> keep SQLite version 3.
+<p>The <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/history-v3.sql">store guards</a> keep SQLite version 3.
 They prevent name reuse in both directions and suppress legacy delivery
 inserts for client recipients. An older broker at <code>bed59ee</code> can settle
 earlier questions and record expiration and escalation notices. It cannot
 originate client messages or route a new agent note to a client.
 Its older instructions may still suggest asking the sender for clarification.</p>
+<p>On first open, the reference server renames the tables from the earlier
+pairing prototype in one transaction. Reserved participant names and
+project routes survive. Process approvals still end when the server stops.</p>
 <p>The <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">socket tests</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clock.rs">clock tests</a>
 and <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">broker tests</a> exercise these cases.
 For the downgrade test, supply an unmodified <code>bed59ee</code> executable.</p>

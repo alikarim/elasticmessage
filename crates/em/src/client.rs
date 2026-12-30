@@ -27,7 +27,7 @@ pub(super) fn command(client: &Client, args: &[String]) -> anyhow::Result<()> {
             }
             eprintln!(
                 "Request {request:?}\nClient {:?} (PID {})\nParticipant {:?} ({})\nProject {project:?}\nAllow this process to send questions and notices and cancel its own questions?\nCheck the request in the client. Type yes to allow.",
-                em_broker::peer::program_label(v["program"].as_str().unwrap_or("unknown")),
+                em_peer::program_label(v["program"].as_str().unwrap_or("unknown")),
                 v["pid"],
                 v["name"].as_str().unwrap_or("unknown"),
                 if v["existing"] == true {
