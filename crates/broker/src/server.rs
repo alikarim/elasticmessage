@@ -138,7 +138,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
     let seen = || match &p["findings"] { Value::Null => Ok(None), n => n.as_u64().map(Some).ok_or(Refusal { code: "invalid", why: "findings is the number of findings that were shown".into() }) };
     let attempt = || match &p["attempt"] { Value::Null => Ok(None), n => n.as_u64().filter(|n| *n > 0).map(Some).ok_or(Refusal { code: "invalid", why: "attempt is a whole number from 1".into() }) };
     let r = match method {
-        "session.open" => { person()?; let first = peer.chain[0]; g.b.open_session(&who, &read(p)?, first, now)? }
+        "session.open" => { person()?; let first = peer.chain[0]; g.b.open_with_reach(&who, &read(p.clone())?, first, now, p.get("reach"))? }
         "session.last" => json!(g.b.last_ref(p["name"].as_str().unwrap_or(""), p["host"].as_str().unwrap_or(""))?),
         "session.ref" => { g.b.set_ref(&sid()?, p["ref"].as_str().filter(|r| !r.is_empty()).ok_or(Refusal { code: "invalid", why: "`ref` is missing".into() })?, now)?; Value::Null }
         "session.state" => { g.b.set_state(&sid()?, p["state"].as_str().unwrap_or(""))?; Value::Null }
@@ -166,7 +166,7 @@ fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p:
                 g = s.1.wait_timeout(g, Duration::from_secs(1)).unwrap_or_else(limits::poisoned).0;
             }
         }
-        "participants.list" => g.b.agents(&who)?,
+        "participants.list" => g.b.participants(&who, p["include_reach"] == true)?,
         "requests.list" => {
             // Counted by the broker, so that a changed clock does not make a request look younger.
             let mut l = g.b.requests(&who, p["all"].as_bool().unwrap_or(false))?;

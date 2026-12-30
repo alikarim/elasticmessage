@@ -116,6 +116,7 @@ For example, the suite decodes an MCP message into EM, carries it over Kafka, an
 
 | Page | Question it answers |
 | --- | --- |
+| [Local observers](specs/local-observers.md) | How can a supervisor observe changes and find an offline participant? |
 | [Messages and calls](specs/02-protocol.md) | What does a message look like, and what can be called? |
 | [Delivery and obligations](specs/03-delivery-and-obligations.md) | How does a message arrive, and what keeps a request from being forgotten? |
 | [Guarantees](specs/11-guarantees.md) | What is promised, and what is not? |

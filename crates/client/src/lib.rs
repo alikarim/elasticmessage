@@ -154,9 +154,33 @@ impl Client {
     /// The last conversation of an agent with this name, as its host knows it.
     pub fn last(&self, name: &str, host: &str) -> anyhow::Result<Option<String>> { Ok(self.call("session.last", json!({"name": name, "host": host}))?.as_str().map(String::from)) }
     /// Makes the calling process, and what it starts, the agent `name`. The answer says how much it still owes.
-    pub fn open(&self, name: &str, host: &str, reference: Option<&str>, tasks_from: &[String]) -> anyhow::Result<Value> {
-        let o = self.call("session.open", json!({"name": name, "host": host, "project": project()?, "host_ref": reference, "tasks_from": tasks_from}))?;
-        self.forget_held(name); Ok(o)
+    pub fn open(
+        &self,
+        name: &str,
+        host: &str,
+        reference: Option<&str>,
+        tasks_from: &[String],
+    ) -> anyhow::Result<Value> {
+        self.open_with_reach(name, host, reference, tasks_from, None)
+    }
+    pub fn open_with_reach(
+        &self,
+        name: &str,
+        host: &str,
+        reference: Option<&str>,
+        tasks_from: &[String],
+        reach: Option<Value>,
+    ) -> anyhow::Result<Value> {
+        let mut params = json!({"name": name, "host": host, "project": project()?, "host_ref": reference, "tasks_from": tasks_from});
+        if let Some(reach) = reach {
+            if self.call("changes.wait", json!({}))?["reach"] != true {
+                anyhow::bail!("this broker does not support reach");
+            }
+            params["reach"] = reach;
+        }
+        let o = self.call("session.open", params)?;
+        self.forget_held(name);
+        Ok(o)
     }
     /// Starts the broker if none answers. It gets its own session, so closing this terminal does not end it.
     pub fn ensure(&self) -> anyhow::Result<()> {

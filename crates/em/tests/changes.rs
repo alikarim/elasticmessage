@@ -100,7 +100,8 @@ fn cap_and_cancel() {
 fn deadline_and_restart() {
     let mut w = World::new();
     w.start("a", &[]);
-    w.start("b", &[]);
+    let route = json!({"via":"local","target":"test"});
+    w.start("b", &["--reach", &route.to_string()]);
     let a = agent(
         &w,
         "a",
@@ -122,4 +123,65 @@ fn deadline_and_restart() {
     let next = rpc(&w, "changes.wait", after(&same, 0));
     assert_ne!(next["epoch"], c["epoch"]);
     assert_eq!(next["changed"], true);
+    let rows = rpc(&w, "participants.list", json!({"include_reach":true}));
+    assert_eq!(rows[1]["reach"], route);
+}
+
+#[test]
+fn reach_is_private_and_scoped_to_the_last_launch() {
+    let mut w = World::new();
+    let route = json!({"via":"sona","target":"agent-42","resume":true});
+    w.start("a", &[]);
+    w.start("b", &["--tasks-from", "a", "--reach", &route.to_string()]);
+    let list = || rpc(&w, "participants.list", json!({"include_reach":true}));
+    assert_eq!(cursor(&w)["reach"], true);
+    assert_eq!(list()[1]["reach"], route);
+    assert!(
+        rpc(&w, "participants.list", json!({}))[1]
+            .get("reach")
+            .is_none()
+    );
+    let peer = agent(&w, "a", "participants.list", json!({"include_reach":true}));
+    assert_eq!(peer["result"][1]["name"], "b");
+    assert!(peer["result"][1].get("reach").is_none());
+    let denied = agent(
+        &w,
+        "a",
+        "session.open",
+        json!({"name":"c","host":"claude","project":"x","reach":route}),
+    );
+    assert_eq!(denied["error"]["data"]["name"], "denied");
+    w.tool("a", "task", json!({"to":"b","text":"build"}));
+    w.hook("b", "stop");
+    let c = cursor(&w);
+    unsafe {
+        libc::kill(w.launcher("b"), libc::SIGKILL);
+    }
+    assert_eq!(rpc(&w, "changes.wait", after(&c, 6))["changed"], true);
+    assert_eq!(list()[1]["state"], "gone");
+    assert_eq!(list()[1]["reach"], route);
+    assert_eq!(list()[1]["delivery_waiting"], true);
+    assert_eq!(w.status()["requests"][0]["state"], "uncertain");
+    let c = cursor(&w);
+    let sent = agent(
+        &w,
+        "a",
+        "message.send",
+        json!({"kind":"ask","to":["b"],"parts":[{"type":"text","text":"offline"}]}),
+    );
+    assert!(sent["result"]["id"].is_string(), "{sent}");
+    assert_eq!(rpc(&w, "changes.wait", after(&c, 0))["changed"], true);
+    let refused = agent(
+        &w,
+        "a",
+        "message.send",
+        json!({"kind":"task","to":["b"],"parts":[{"type":"text","text":"no permission"}]}),
+    );
+    assert_eq!(refused["error"]["data"]["name"], "denied");
+    w.start("b", &["--tasks-from", "a", "--resume"]);
+    assert!(
+        rpc(&w, "participants.list", json!({"include_reach":true}))[1]
+            .get("reach")
+            .is_none()
+    );
 }

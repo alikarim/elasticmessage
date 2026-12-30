@@ -76,7 +76,7 @@ pub(super) fn wait(
         let changed = w.epoch.as_deref() != Some(&guard.epoch) || w.after_rev != Some(rev as u64);
         let left = until.saturating_sub(em_clock::elapsed());
         if changed || left.is_zero() || hung_up(socket) {
-            return Ok(json!({"epoch":guard.epoch,"rev":rev,"changed":changed}));
+            return Ok(json!({"epoch":guard.epoch,"rev":rev,"changed":changed,"reach":true}));
         }
         if permit.is_none() {
             permit = guard.observers.acquire_up_to(8);
