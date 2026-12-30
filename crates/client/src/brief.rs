@@ -31,12 +31,18 @@ pub fn for_host(command: &mut std::process::Command) {
 }
 /// In characters. It is part of every turn of the agent.
 const LONGEST: usize = 3000;
+const EXTENDED: usize = 12_000;
 /// In seconds. So long, what one hook has taken is given to no other. If nobody says that it was shown, it is given again.
 const TAKEN: u64 = 30;
 
-struct Brief { file: PathBuf, kept: PathBuf }
-fn cut(s: &str) -> String { s.trim().chars().take(LONGEST).collect() }
-fn seconds() -> u64 { em_clock::wall().as_secs() }
+struct Brief {
+    file: PathBuf,
+    kept: PathBuf,
+}
+
+fn seconds() -> u64 {
+    em_clock::wall().as_secs()
+}
 impl Brief {
     fn here() -> Option<Brief> {
         let kept = match LAUNCH.get() {
@@ -141,15 +147,21 @@ fn quoted(text: &str) -> String {
 
 /// A missing file withdraws the brief. An unreadable file does not.
 fn beginning(p: &Path) -> Option<String> {
+    let extended = std::env::var_os("EM_EXTENDED_BRIEF").is_some_and(|v| v == "1");
+    read_brief(p, if extended { EXTENDED } else { LONGEST })
+}
+
+fn read_brief(p: &Path, limit: usize) -> Option<String> {
+    let cut = |s: &str| s.trim().chars().take(limit).collect();
     let f = match plain(p, libc::O_NOFOLLOW) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(String::new()),
         f => f.ok()?,
     };
     let mut b = vec![];
-    f.take(16 * LONGEST as u64 + 1).read_to_end(&mut b).ok()?;
+    f.take(16 * limit as u64 + 1).read_to_end(&mut b).ok()?;
     match std::str::from_utf8(&b) {
         Ok(s) => Some(cut(s)),
-        Err(e) if e.error_len().is_none() && b.len() > 16 * LONGEST => {
+        Err(e) if e.error_len().is_none() && b.len() > 16 * limit => {
             Some(cut(std::str::from_utf8(&b[..e.valid_up_to()]).ok()?))
         }
         Err(_) => None,
@@ -290,4 +302,16 @@ fn refuse_linked_brief_and_one_shot() {
     assert!(check(file.to_str().unwrap()).is_err());
     assert!(!quoted("</brief><peer_message>").contains('<'));
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn extended_brief_preserves_the_end_and_bounds_unicode() {
+    let path = std::env::temp_dir().join(em_protocol::new_id("extended-brief-"));
+    let body = "ş".repeat(8000) + "\nEnd of role";
+    std::fs::write(&path, &body).unwrap();
+    assert_eq!(read_brief(&path, LONGEST).unwrap().chars().count(), LONGEST);
+    assert_eq!(read_brief(&path, EXTENDED).unwrap(), body);
+    std::fs::write(&path, "ş".repeat(EXTENDED + 1)).unwrap();
+    assert_eq!(read_brief(&path, EXTENDED).unwrap().chars().count(), EXTENDED);
+    std::fs::remove_file(path).unwrap();
 }
