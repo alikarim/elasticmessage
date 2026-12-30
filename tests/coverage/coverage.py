@@ -12,7 +12,7 @@ HERE = pathlib.Path(__file__).parent; ROOT = HERE.parent.parent; WORK = ROOT / "
 BROKER = ROOT / "tests/behaviour/second/broker.mjs"; READER = ROOT / "tests/messages/reader.mjs"
 KINDS = ["positive", "negative", "boundary", "recovery"]
 # Which parts of the pages set rules. None: the whole page.
-PAGES = {"02": ["Message", "Parts", "Hash", "Kinds", "Refusals", "Methods", "What the calls take and answer", "What a list says", "What an item is", "Errors", "Text the model sees", "Evolution"], "03": ["Consent comes first", "The one rule against forgetting", "Interruption", "Limits", "Limits that the sender sets"],
+PAGES = {"02": ["Message", "Parts", "Hash", "Kinds", "Refusals", "Methods", "What the calls take and answer", "What a list says", "What an item is", "Errors", "Text the model sees", "Evolution"], "03": ["Receipt modes", "Consent comes first", "The one rule against forgetting", "Interruption", "Limits", "Limits that the sender sets"],
          "04": ["Who is calling", "Rules", "Data"], "11": ["Delivery", "Requests", "Reminders and waiting", "Interruption"], "12": None, "14": ["When the participant is an AI agent"], "15": ["Today: `em/0.x`", "From `em/1.0`"]}
 FILES = {p: next((ROOT / "specs").glob(p + "-*.md")) for p in PAGES}
 
@@ -38,7 +38,7 @@ def where(says):
         elif quote in l: hits.append((page, n + 1, head))
     return hits
 def code_at(code):
-    path, _, name = code.partition(":"); crate, file = path.split("/"); p = f"crates/{crate}/src/{file}"
+    path, _, name = code.partition(":"); crate, file = path.split("/", 1); p = f"crates/{crate}/src/{file}"
     if not name: return p, None
     for n, l in enumerate((ROOT / p).read_text().splitlines()):
         if re.search(rf"\b(fn|struct|const) {name}\b", l): return p, n + 1

@@ -385,10 +385,7 @@ fn call(
                 Caller::Operator => link.sender(c, peer.chain[0], &g.b)?,
                 agent => agent,
             };
-            sent(
-                g.b.send(&sender, read_draft(&sender, p)?, now)?,
-                g.time.last,
-            )
+            sent(g.b.send(&sender, read(p)?, now)?, g.time.last)
         }
         "delivery.take" => {
             let sid = sid()?;
@@ -488,30 +485,6 @@ fn call(
     drop(g);
     s.1.notify_all();
     Ok(r)
-}
-
-// A history participant has a restricted draft. Keep the existing session
-// decoder compatible with adapters that supply extra fields.
-fn read_draft(sender: &Caller, p: Value) -> Result<Draft, Refusal> {
-    if matches!(sender, Caller::History { .. })
-        && !p.as_object().is_some_and(|obj| {
-            obj.keys().all(|k| {
-                matches!(
-                    k.as_str(),
-                    "id" | "kind"
-                        | "to"
-                        | "parts"
-                        | "reply_to"
-                        | "timing"
-                        | "deliver_within_s"
-                        | "expires_in_s"
-                )
-            })
-        })
-    {
-        return refuse("invalid", "unsupported field for a history participant");
-    }
-    read(p)
 }
 
 #[cfg(test)]

@@ -467,24 +467,19 @@ impl Broker {
     fn tell(&self, about: &Message, to: &str, what: Says, cause: Option<&str>, debtor: &str, now: i64) -> R<i64> { self.notify(about, to, what.text(cause, debtor, self.attempt_of(&about.id)?.unwrap_or(1)), now) }
 
     pub fn send(&self, who: &Caller, d: Draft, now: i64) -> R<Sent> {
-        let (from, session) = match who {
-            Caller::Agent { name, session } => (name, Some(session.as_str())),
-            Caller::History { name, project } => {
-                self.check_history_sender(name, project, &d)?;
-                (name, None)
-            }
-            Caller::Operator => return refuse("denied", "only a participant can send a message"),
-        };
-        let from = from.as_str();
-        limits(
-            d.kind,
-            d.deliver_within_s,
-            d.start_within_s,
-            d.expires_in_s,
-            d.attempt,
-            d.reply_to.is_some(),
-        )?;
         self.at(now, || {
+            limits(d.kind, d.deliver_within_s, d.start_within_s, d.expires_in_s, d.attempt, d.reply_to.is_some())?;
+            if d.id.as_deref().is_some_and(|id| !id_ok(id, "msg_")) {
+                return refuse("invalid", "use msg_ and 10 to 26 digits or capital letters, or omit the id");
+            }
+            let (from, session) = match who {
+                Caller::Agent { name, session } => (name.as_str(), Some(session.as_str())),
+                Caller::History { name, project } => {
+                    self.check_history_sender(name, project, &d)?;
+                    (name.as_str(), None)
+                }
+                Caller::Operator => return refuse("denied", "only a participant can send a message"),
+            };
             // An answer goes to the other side, whatever `to` says.
             let to: &[String] = if d.kind.needs_target() { &[] } else { &d.to };
             let same = json!([from, to, kind(d.kind), d.parts, d.reply_to, d.timing == Timing::TurnEnd]);
@@ -566,7 +561,8 @@ impl Broker {
                 self.remember(d, from, content, &id)?;
                 // Asked for the present attempt, which waits for nothing yet: it waits for the first question (A4).
                 if let Some(r) = &d.reply_to { self.wait(r, from, d.attempt, "AND waits_for IS NULL", &id)?; }
-                return self.again(id, "You already asked exactly this and it is not over. You will be given the answer when it arrives. The limits of the first sending hold. For a fresh attempt send `cancel` first; that stops nothing that already runs.");
+                let receipt = if session.is_some() { "You will be given the answer when it arrives." } else { "Read the answer in history when it arrives." };
+                return self.again(id, &format!("You already asked exactly this and it is not over. {receipt} The limits of the first sending hold. For a fresh attempt send `cancel` first; that stops nothing that already runs."));
             }
         }
         let project = self.one("SELECT project FROM agents WHERE name=?", [from], |r| r.get::<_, String>(0))?;

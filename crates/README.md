@@ -44,6 +44,8 @@ A [local supervisor](../specs/local-observers.md) can wait for changes with `cha
 
 `em run claude` is a command of the client application, not of the protocol. It starts Claude Code with its adapter; from then on the adapter talks to the broker itself. Another application may start agents in its own way.
 
+The SDK has [persistent connections and paired sessions](../specs/client-participants.md#using-the-rust-client) for programs that need to send under their own name. A one-shot call uses a fresh socket.
+
 ## Packages
 
 | Package | Holds | Uses |

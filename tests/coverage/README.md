@@ -9,9 +9,13 @@ python3 tests/coverage/coverage.py label        writes the identifiers into the 
 python3 tests/coverage/coverage.py breaks ID    what notices when this rule is broken
 ```
 
+## Optional receipt mode
+
+The HST group measures the [history receipt rules](../../specs/03-delivery-and-obligations.md#receipt-modes) on the local server. These rules count in the reference total. The portable suite does not set up a history participant. It reports that group separately as untested. A server can support acknowledged delivery alone. The local approval mechanism is specific to the reference implementation.
+
 ## Identifiers
 
-`EM-DLV-004`: the area and a number. **An identifier keeps its meaning.** Another meaning gets a new one; a withdrawn one goes to `retired` and is not used again. The areas are `MSG` message format, `DLV` delivery, `OBL` obligations, `REC` recovery, `IDN` identity and authority, `CMP` compatibility, `RDG` reading, `LIM` limits and time, `ATT` attempts, `CHK` after an interruption.
+`EM-DLV-004`: the area and a number. **An identifier keeps its meaning.** Another meaning gets a new one; a withdrawn one goes to `retired` and is not used again. The areas are `MSG` message format, `DLV` delivery, `HST` optional history receipt, `OBL` obligations, `REC` recovery, `IDN` identity and authority, `CMP` compatibility, `RDG` reading, `LIM` limits and time, `ATT` attempts, `CHK` after an interruption.
 
 ## Fields
 

@@ -109,14 +109,8 @@ impl Broker {
     // the repeat path too, including when looking up an earlier cancellation.
     pub(super) fn check_history_sender(&self, from: &str, project: &str, d: &Draft) -> R<()> {
         self.check_route(from, project)?;
-        if !d.id.as_deref().is_some_and(|id| id_ok(id, "msg_")) || d.attempt.is_some() {
-            return refuse("invalid", "give a stable message id and omit attempt");
-        }
         match d.kind {
             Kind::Cancel => {
-                if !d.to.is_empty() {
-                    return refuse("invalid", "cancel by reply_to alone");
-                }
                 let Some(o) = self.debt(d.reply_to.as_deref().unwrap_or_default())? else {
                     return refuse("not_open", "no such question");
                 };

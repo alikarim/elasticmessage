@@ -115,9 +115,18 @@ of the agent list, task permissions and wildcard expansion.
 | Program called `client.close`, exited, or broker restarted | After fresh approval | Yes |
 | Person ran `em client revoke NAME PROJECT` | After fresh approval | Only after fresh approval |
 
-For `revoke` the CLI resolves an existing directory to the same project as
-`em run`. Use `.` from the project or the stored absolute path if the
-directory was deleted. Revocation works for an offline route too. It leaves
+Copy the absolute project path from `em status`. An explicit path selects
+that directory, even if it has been deleted or a parent became a repository.
+It never searches parent directories. An alias can name a registered
+directory. If both a former directory and its new link target have routes,
+use `em client revoke --exact NAME PROJECT` with the literal absolute path.
+This form does no filesystem lookup. Success prints the name and path.
+
+From an unregistered subdirectory, `.` can select the current repository
+root. The CLI asks for an explicit path if the current directory itself is
+registered or the repository contains more than one route for this name.
+
+Revocation works for an offline route too. It leaves
 other projects, history and outstanding questions intact. Answers and
 broker notices for those questions still reach history. The name stays
 reserved so an agent cannot assume authorship of earlier messages.
@@ -131,15 +140,17 @@ Use `message.send` on the open connection. It returns the standard
 {"id":"msg_ABCDEF123456","kind":"ask","to":["dev"],"parts":[{"type":"text","text":"Which test covers an empty input?"}]}
 ```
 
-Every draft needs a stable message `id`, `kind` and nonempty `parts`.
-The connection supplies the sender. The only other fields are `to`,
-`reply_to`, `timing`, `deliver_within_s` and `expires_in_s`. The ordinary
-[limits](03-delivery-and-obligations.md) for each kind apply.
+Both sender modes use the same draft decoder. Give a `kind` and nonempty
+`parts`. Supply a stable `id` for retries. If omitted or null the broker
+generates one. A null `reply_to`, attempt or time limit also counts as
+omitted. The broker ignores a supplied `from` and unknown fields. The
+authenticated connection determines the sender.
+The usual [limits and attempt rules](03-delivery-and-obligations.md) apply.
 
 - `ask` goes to exactly one agent. It opens an ordinary read-only question.
 - `inform` goes to one or more named agents and opens no obligation. Even
   `turn_end` can wake an idle recipient.
-- `cancel` names the program's own open question in `reply_to`. Omit `to`.
+- `cancel` names the program's own open question in `reply_to`. Omit `to` or name only the agent asked.
   Before the first claim it removes the queued question silently. After
   a claim, a cancellation notice can wake the agent. It cannot stop work
   already running. If the answer arrived first, the answer stands.
@@ -183,6 +194,33 @@ of its obligation commit together. Client recipients get no delivery
 row, claim lease, reminder or waiting flag. Reading history acknowledges
 nothing. A failed transaction publishes no changes.
 
+## Using the Rust client
+
+The [client SDK](../crates/client/src/connection.rs) offers a persistent
+connection. `Client::call` opens a fresh socket each time. Use that for
+independent reads. For pairing, retain the handle across calls.
+
+```rust
+let mut session = client.pair("tester", "/work/shop");
+match session.open()? {
+    em_client::Pairing::Pending { request, expires_in_s } => {
+        // Display this reference for separate terminal approval.
+        // Repeat open on this handle while waiting.
+        println!("Pairing {request} expires in {expires_in_s} seconds");
+    }
+    em_client::Pairing::Open => {
+        let sent = session.send(draft)?;
+        println!("Use {} to find the answer in history", sent["id"]);
+    }
+}
+```
+
+Before sending, the SDK reopens an idle socket that the server has closed.
+It sends nothing if approval is required again. It does not replay a send
+after an I/O failure. Reconcile the saved ID and the returned ID before
+retrying. Call `session.close()?` to withdraw the live grant. Dropping the
+handle alone disconnects the socket.
+
 ## Refusals
 
 The ordinary [error envelope](02-protocol.md#errors) applies.
@@ -190,7 +228,7 @@ The ordinary [error envelope](02-protocol.md#errors) applies.
 | Code | Name | Examples |
 |---|---|---|
 | -32601 | `unknown_method` | The broker lacks this extension |
-| -32602 | `invalid` | Bad name, path, draft, missing parent or unsupported field |
+| -32602 | `invalid` | Bad name, path, draft, missing parent or mismatched cancellation recipient |
 | -32001 | `unknown_recipient` | No recipient, unknown agent, wrong project or revoked route |
 | -32002 | `ambiguous_recipient` | More than one recipient for an ask |
 | -32003 | `hop_limit` | Follow-up chain too long |

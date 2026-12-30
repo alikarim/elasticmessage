@@ -7,6 +7,7 @@ retired = ["EM-DLV-003", "EM-DLV-016", "EM-OBL-004", "EM-OBL-005", "EM-OBL-010",
 [areas]
 MSG = "Message format"
 DLV = "Delivery"
+HST = "Optional history receipt"
 OBL = "Obligations"
 REC = "Recovery"
 IDN = "Identity and authority"
@@ -503,6 +504,51 @@ says = ["12: | `turn_end`, `idle` |", "12: - **D9. An `accept`", "03: 7. An `acc
 positive = ["an-accept-wakes-nobody-at-rest-and-comes-along-with", "in-work-and-in-the-inbox-an-accept-is-given-as", "a-reminder-that-is-due-is-given-without-the-accept"]
 negative = ["with-a-message-whose-tries-are-used-up-an-accept", "an-accept-whose-own-tries-are-used-up-wakes-nobody"]
 break = [["free(s, 'idle').some((d) => !quiet(d))", "free(s, 'idle').length > 0"], ["ready = ready.filter((d) => !quiet(d)); // D9", "; // D9"], ["!ready.some((d) => !quiet(d) && d.attempts < ATTEMPTS)", "!ready.some((d) => !quiet(d))"], ["  if (rest(point) && !ready.some((d) => !quiet(d) && d.attempts < ATTEMPTS)) ready", "  if (rest(point)) ready"], ["  if (rest(point) && !ready.some(", "  if (!ready.some("]]
+
+# ---------------------------------------------------------------- HST
+
+[EM-HST-001]
+rule = "Both modes use message.send. The server determines the sender and receipt mode. Acceptance alone does not confirm delivery"
+method = "platform"
+says = ["03: The sender uses `message.send` in both modes. A send result", "03: accepted the message. It does not establish that a recipient", "03: History receipt is optional. Where supported, the server", "03: mode from the authorized participant. A message cannot"]
+code = "broker/broker.rs:send"
+positive = ["rust:approved_client_can_ask_and_read_without_becoming_a_worker", "rust:both_sender_modes_use_the_same_draft_and_cancel_rules"]
+negative = ["rust:pairing_is_not_authority_and_other_processes_do_not_inherit_it"]
+break-rust = [["crates/server/src/lib.rs", "Caller::Operator => link.sender(c, peer.chain[0], &g.b)?,", "Caller::Operator => return refuse(\"denied\", \"no client sends\"),"], ["crates/broker/src/broker.rs", "let receipt = if session.is_some()", "let receipt = if true"], ["crates/server/src/clients.rs", "if g.process != process {", "if false {"]]
+
+[EM-HST-002]
+rule = "A mixed note creates deliveries only for acknowledged recipients. A history sender can request a delivery deadline for them"
+method = "platform"
+says = ["03: | Acknowledged | A delivery for this recipient. The receiver", "03: | History | The message in durable history, with no claim,", "03: anything. Without a deadline a mixed note creates deliveries", "03: acknowledged recipients. A history sender can still set a", "03: when all recipients confirm delivery."]
+code = "broker/broker.rs:insert"
+positive = ["rust:history_receipt_refuses_deadlines_for_the_whole_send", "rust:offline_endpoint_gets_answers_and_notices_without_waking_a_worker"]
+break-rust = [["crates/broker/src/broker.rs", "if self.is_history(t)? {\n                continue;", "if self.is_history(t)? {\n                break;"], ["crates/broker/src/broker/history.rs", "if d.to.is_empty() {", "if d.to.is_empty() || d.deliver_within_s.is_some() {"], ["crates/broker/src/broker.rs", "if self.is_history(t)? {\n                continue;", "if self.is_history(t)? {\n                return refuse(\"denied\", \"no history receipt\");"]]
+
+[EM-HST-003]
+rule = "A history sender can ask, inform and cancel only its own questions in scope"
+method = "platform"
+says = ["03: participant may send `ask`, `inform` and cancellation of its"]
+code = "broker/broker/history.rs:check_history_sender"
+positive = ["rust:both_sender_modes_use_the_same_draft_and_cancel_rules", "rust:followups_keep_the_thread_and_obey_the_hop_limit"]
+negative = ["rust:scope_covers_every_recipient_and_the_original_question", "rust:refused_history_send_still_commits_elapsed_limits"]
+break-rust = [["crates/broker/src/broker/history.rs", "if !self.in_project(t, project)? {", "if false {"], ["crates/broker/src/broker/history.rs", "|| !self.in_project(&o.debtor, project)?", ""], ["crates/broker/src/broker/history.rs", "Kind::Ask | Kind::Inform => {", "Kind::Ask | Kind::Inform | Kind::Task => {"], ["crates/broker/src/broker/history.rs", "Kind::Cancel => {", "Kind::Cancel if d.to.is_empty() => {"], ["crates/broker/src/broker/history.rs", "Kind::Ask | Kind::Inform => {", "Kind::Ask => {"]]
+
+[EM-HST-004]
+rule = "Refuse requests to history recipients and reject the whole note if it sets a delivery deadline for one"
+method = "platform"
+says = ["03: It cannot take an obligation. Refuse an incoming `ask` or", "03: `denied`. Refuse an `inform` carrying `deliver_within_s`", "03: any recipient reads history only. Reject the whole send"]
+code = "broker/broker/history.rs:check_history_recipient"
+negative = ["rust:history_receipt_refuses_deadlines_for_the_whole_send"]
+break-rust = [["crates/broker/src/broker/history.rs", "if d.kind != Kind::Inform {", "if false {"], ["crates/broker/src/broker/history.rs", "if d.deliver_within_s.is_some() {", "if false {"]]
+
+[EM-HST-005]
+rule = "A reply closes its question and is readable in durable history even when the client is offline. Reading changes neither"
+method = "platform"
+says = ["03: An answer and closure of the request commit together even if", "03: is offline. Reading the answer changes neither the request"]
+code = "broker/broker.rs:answer"
+recovery = ["rust:offline_endpoint_gets_answers_and_notices_without_waking_a_worker"]
+positive = ["rust:approved_client_can_ask_and_read_without_becoming_a_worker"]
+break-rust = [["crates/broker/src/broker.rs", "let seq = self.insert(&mut m, content, \"\", if unseen", "if self.is_history(&to)? { return refuse(\"denied\", \"offline\"); } let seq = self.insert(&mut m, content, \"\", if unseen"], ["crates/broker/src/broker.rs", "let mut l = self.rows(&format!(\"SELECT body FROM messages WHERE seq", "self.run(\"UPDATE temp.change_cursor SET rev=rev+1\", [])?; let mut l = self.rows(&format!(\"SELECT body FROM messages WHERE seq"]]
 
 # ---------------------------------------------------------------- OBL
 
@@ -1112,10 +1158,11 @@ negative = ["message:version-em-0-1", "message:version-em-0-2", "message:version
 break-reader = [[" && m.v === 'em/0.3'", ""], ["m.v === 'em/0.3'", "m.v?.startsWith('em/0.')"]]
 
 [EM-CMP-003]
+break-rust = [["crates/server/src/lib.rs", "let sender = match who {", "if p.get(\"priority\").is_some() { return refuse(\"invalid\",\"unknown field\"); } let sender = match who {"]]
 rule = "Unknown fields are ignored, also in the hash"
 says = ["02: Unknown fields are ignored", "02: Fields that this version does not know"]
 code = "protocol/lib.rs:Message"
-positive = ["message:unknown-field", "message:unknown-field-in-part", "message-shapes"]
+positive = ["rust:both_sender_modes_use_the_same_draft_and_cancel_rules", "message:unknown-field", "message:unknown-field-in-part", "message-shapes"]
 break = [["  const bad = () => refuse('invalid');\n", "  const bad = () => refuse('invalid');\n  if ('priority' in q) bad();\n"]]
 break-reader = [["  must(object(m) && m.v === 'em/0.3');", "  must(object(m) && m.v === 'em/0.3' && !('priority' in m));"], ["const h = { parts: parts.map(([p]) => p) };", "const h = { ...m, parts: m.parts };"], ["const known = { type: p.type };", "const known = { ...p };"]]
 
@@ -1271,6 +1318,8 @@ break = [["attempt: r.attempt, cause: r.cause, late: r.late, interrupted", "atte
 # ---------------------------------------------------------------- LIM
 
 [EM-LIM-001]
+negative = ["rust:refused_history_send_still_commits_elapsed_limits"]
+break-rust = [["crates/broker/src/broker.rs", "pub fn send(&self, who: &Caller, d: Draft, now: i64) -> R<Sent> {", "pub fn send(&self, who: &Caller, d: Draft, now: i64) -> R<Sent> { if let Caller::History { name, project } = who { self.check_history_sender(name, project, &d)?; }"]]
 rule = "Every limit that is over acts first, in the order of the moments at which each acts, before sessions end and before the call, also if the call only reads or is refused"
 says = ["11: | R11 | A", "12: - **T1.** Limits come", "02: **Milliseconds.** `left_ms` is what"]
 code = "broker/broker.rs:pass"

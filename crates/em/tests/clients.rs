@@ -29,7 +29,10 @@ fn approved_client_can_ask_and_read_without_becoming_a_worker() {
         "{t}"
     );
     w.tool("b", "answer", json!({"id":q["id"],"text":"8080"}));
+    let cursor = s.ok("changes.wait", json!({}));
     let history = s.ok("messages.list", json!({}));
+    assert_eq!(s.ok("messages.list", json!({})), history);
+    assert_eq!(s.ok("changes.wait", json!({})), cursor);
     assert!(history.to_string().contains("8080"), "{history}");
     assert!(
         !s.ok("participants.list", json!({}))
@@ -196,11 +199,10 @@ fn scope_covers_every_recipient_and_the_original_question() {
     refused(other.rpc("message.send", notice.clone()));
     refused(other.rpc("message.send", ask()));
     for (k, v) in [
-        ("from", json!("user")),
         ("kind", json!("task")),
         ("to", json!(["sona"])),
         ("to", json!(["*"])),
-        ("id", Value::Null),
+        ("id", json!("malformed")),
     ] {
         let mut d = ask();
         d[k] = v;
@@ -621,4 +623,140 @@ fn an_answer_typed_before_the_approval_question_is_discarded() {
     tty.get_mut().write_all(b"no\n").unwrap();
     assert!(!child.wait().unwrap().success());
     assert_eq!(s.ok("client.open", p)["state"], "pending");
+}
+
+#[test]
+fn revoke_uses_stored_scope_even_after_a_parent_becomes_a_repository() {
+    let mut w = World::new();
+    w.start("b", &[]);
+    let child = scope(&w);
+    let mut first = Link::new(&w);
+    approve(&w, &mut first, &child);
+    std::fs::create_dir(w.file(".git")).unwrap();
+    let parent = json!({"name":"sona","project":w.dir.canonicalize().unwrap()});
+    let mut second = Link::new(&w);
+    approve(&w, &mut second, &parent);
+    let dot = || {
+        in_terminal(&["--home", &w.home(), "client", "revoke", "sona", "."])
+            .current_dir(w.file("proj"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    assert!(!dot().status.success());
+    assert_eq!(w.status()["clients"].as_array().unwrap().len(), 2);
+    let path = child["project"].as_str().unwrap();
+    let args = ["revoke", "sona", path];
+    let output = terminal(&w, &args, b"");
+    assert!(
+        output.status.success()
+            && String::from_utf8_lossy(&output.stdout)
+                .contains(&format!("Revoked \"sona\" for {path:?}.")),
+        "{output:?}"
+    );
+    assert!(!terminal(&w, &args, b"").status.success());
+    refused(first.rpc("message.send", ask()));
+    assert_eq!(second.ok("client.open", parent.clone())["state"], "open");
+    assert_eq!(w.status()["clients"][0]["project"], parent["project"]);
+}
+
+#[test]
+fn a_replaced_directory_cannot_retarget_repeated_revocation() {
+    let w = World::new();
+    w.status();
+    let child = scope(&w);
+    let mut s = Link::new(&w);
+    approve(&w, &mut s, &child);
+    std::fs::rename(w.file("proj"), w.file("other")).unwrap();
+    std::os::unix::fs::symlink(w.file("other"), w.file("proj")).unwrap();
+    let other = scope(&w);
+    let mut t = Link::new(&w);
+    approve(&w, &mut t, &other);
+    let path = child["project"].as_str().unwrap();
+    assert!(
+        !terminal(&w, &["revoke", "sona", path], b"")
+            .status
+            .success()
+    );
+    let exact = ["revoke", "--exact", "sona", path];
+    operator(&w, &exact);
+    assert!(!terminal(&w, &exact, b"").status.success());
+    assert_eq!(w.status()["clients"][0]["project"], other["project"]);
+}
+
+#[test]
+fn both_sender_modes_use_the_same_draft_and_cancel_rules() {
+    let mut w = World::new();
+    w.start("a", &[]);
+    w.start("b", &[]);
+    let mut s = Link::new(&w);
+    approve(&w, &mut s, &scope(&w));
+    for name in ["a", "sona"] {
+        let mut send = |draft: Value| -> Value {
+            if name == "sona" {
+                return s.rpc("message.send", draft);
+            }
+            let req = json!({"v":"em/0.3","id":1,"method":"message.send","params":draft});
+            serde_json::from_str(&w.run(
+                "a",
+                &format!("echo '{req}' | {NC} {}/broker.sock", w.home()),
+            ))
+            .unwrap()
+        };
+        let mut d = json!({"from":"user","kind":"ask","to":["b"],"priority":1,"start_within_s":null,"attempt":null,"parts":[{"type":"text","text":"Ready?"}]});
+        let first = send(d.clone());
+        let id = first["result"]["id"].as_str().unwrap();
+        assert!(em_protocol::id_ok(id, "msg_"));
+        d["id"] = Value::Null;
+        let duplicate = send(d.clone());
+        assert_eq!(duplicate["result"]["id"], id);
+        assert_eq!(duplicate["result"]["repeat"], true);
+        let note = duplicate["result"]["note"].as_str().unwrap();
+        assert_eq!(note.contains("in history"), name == "sona");
+        assert_eq!(note.contains("will be given"), name == "a");
+        d["id"] = json!("bad");
+        assert_eq!(send(d)["error"]["data"]["name"], "invalid");
+        let mut cancel = json!({"kind":"cancel","to":["wrong"],"reply_to":id,"parts":[{"type":"text","text":"Withdrawn"}]});
+        assert_eq!(send(cancel.clone())["error"]["data"]["name"], "invalid");
+        cancel["to"] = json!(["b"]);
+        assert_eq!(send(cancel)["result"]["repeat"], false);
+        let messages = s.ok("messages.list", json!({}));
+        let original = messages["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == id)
+            .unwrap();
+        assert_eq!(original["from"], name);
+    }
+}
+
+#[test]
+fn paired_sdk_rebinds_an_idle_connection_and_closes_the_grant() {
+    use em_client::Pairing;
+    let mut w = World::new();
+    w.start("b", &[]);
+    let p = scope(&w);
+    let mut session = sdk(&w).pair("sona", p["project"].as_str().unwrap());
+    let Pairing::Pending { request, .. } = session.open().unwrap() else {
+        panic!("expected a new reference")
+    };
+    assert!(
+        matches!(session.open().unwrap(),Pairing::Pending{request:ref key,..} if key==&request)
+    );
+    assert!(session.send(ask()).is_err());
+    operator(&w, &["allow", &request]);
+    assert_eq!(session.open().unwrap(), Pairing::Open);
+    let sent = session.send(ask()).unwrap();
+    assert_eq!(sent["repeat"], false);
+    w.hook("b", "tool");
+    w.tool("b", "answer", json!({"id":sent["id"],"text":"Ready."}));
+    // IO_TIME uses the real socket clock, independent of EM_TEST_CLOCK.
+    std::thread::sleep(std::time::Duration::from_secs(32));
+    let again = session.send(ask()).unwrap();
+    assert_eq!(again["repeat"], true);
+    assert_eq!(again["state"], "answered");
+    session.close().unwrap();
+    assert!(session.send(ask()).is_err());
+    assert_eq!(w.status()["clients"][0]["pid"], Value::Null);
 }

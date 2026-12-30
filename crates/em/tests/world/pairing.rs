@@ -2,33 +2,28 @@ use crate::world::*;
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
-    os::unix::net::UnixStream,
     process::Stdio,
     time::Duration,
 };
 
-pub(super) struct Link(BufReader<UnixStream>);
+pub(super) fn sdk(w: &World) -> em_client::Client {
+    em_client::Client {
+        home: w.file("h"),
+        broker: vec![],
+    }
+}
+pub(super) struct Link(em_client::Connection);
 impl Link {
     pub(super) fn new(w: &World) -> Self {
-        let s = UnixStream::connect(w.file("h/broker.sock")).unwrap();
-        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-        Self(BufReader::new(s))
+        Self(sdk(w).connect().unwrap())
     }
-    // Wait for the server to release the connection before competing for
-    // the same pairing. A local drop alone does not acknowledge peer EOF.
-    pub(super) fn disconnect(mut self) {
-        self.0
-            .get_ref()
-            .shutdown(std::net::Shutdown::Write)
-            .unwrap();
-        assert_eq!(self.0.read_line(&mut String::new()).unwrap(), 0);
+    pub(super) fn disconnect(self) {
+        self.0.disconnect().unwrap();
     }
     pub(super) fn rpc(&mut self, method: &str, params: Value) -> Value {
-        let q = json!({"v":"em/0.3","id":1,"method":method,"params":params});
-        writeln!(self.0.get_mut(), "{q}").unwrap();
-        let mut line = String::new();
-        self.0.read_line(&mut line).unwrap();
-        serde_json::from_str(&line).unwrap()
+        self.0
+            .request(method, params, Duration::from_secs(5))
+            .unwrap()
     }
     pub(super) fn ok(&mut self, method: &str, params: Value) -> Value {
         let v = self.rpc(method, params);

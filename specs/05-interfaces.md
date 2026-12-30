@@ -40,7 +40,7 @@ For a new standalone `task` without time limits, the MCP server can retry a send
 
 A program can [speak under its own name](client-participants.md). Run `em client allow REQUEST` in your terminal with the same `--home`. Compare the reference with the one shown in the program. Check the executable, PID, name and project before typing `yes`.
 
-`em status` lists client routes and shows the approved PID or `offline`. An offline program can still receive notes. Use `em client revoke NAME PROJECT` to stop new notes and withdraw sending permission. From the repository use `.` for the project. For a deleted directory, use the stored absolute path. Earlier questions keep their deadlines and replies remain in history.
+`em status` lists client routes and shows the approved PID or `offline`. An offline program can still receive notes. Use `em client revoke NAME PROJECT` to stop new notes and withdraw sending permission. Copy the project path from status. Explicit paths do not search parent directories. See [revocation](client-participants.md#seeing-and-withdrawing-access) for the `.` shorthand and `--exact`. Earlier questions keep their deadlines and replies remain in history.
 
 ### How a supervisor finds an offline participant
 

@@ -679,3 +679,29 @@ fn preview_history_names_and_routes_survive_the_server_split() {
         .unwrap();
     assert_eq!(violations, 0);
 }
+
+#[test]
+fn refused_history_send_still_commits_elapsed_limits() {
+    let (w, _, _) = pair();
+    w.b.register_endpoint("reader", "/p").unwrap();
+    let who = Caller::History {
+        name: "reader".into(),
+        project: "/p".into(),
+    };
+    let mut q = draft(Kind::Ask, "b", "Still there?", None);
+    q.expires_in_s = Some(5);
+    let id = w.b.send(&who, q, 0).unwrap().id;
+    let rev = w.b.revision().unwrap();
+    assert_eq!(
+        code(w.b.send(&who, draft(Kind::Task, "b", "Do work", None), 5)),
+        "denied"
+    );
+    assert!(w.b.revision().unwrap() > rev);
+    assert_eq!(w.state(&id), "expired");
+    drop(w.b);
+    let reopened = Broker::open(&w._dir.0.join("em.db")).unwrap();
+    assert_eq!(
+        reopened.requests(&Caller::Operator, true).unwrap()[0]["state"],
+        "expired"
+    );
+}

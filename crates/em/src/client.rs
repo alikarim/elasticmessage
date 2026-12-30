@@ -44,43 +44,85 @@ pub(super) fn command(client: &Client, args: &[String]) -> anyhow::Result<()> {
             println!("Client approved for this broker lifetime.");
         }
         [op, name, project] if op == "revoke" => {
-            let path = Path::new(project);
-            let project = match em_client::project_at(path) {
-                Ok(root) => root,
-                Err(e) if e.kind() == io::ErrorKind::NotFound && path.is_absolute() => {
-                    path.to_owned()
-                }
-                Err(e) => return Err(e.into()),
-            };
-            let project = project
-                .to_str()
-                .ok_or_else(|| anyhow::anyhow!("project must be UTF-8"))?;
             client.ensure()?;
-            client.call("client.revoke", json!({"name":name,"project":project}))?;
-            println!("Revoked.");
+            let routes = routes(client)?;
+            let path = revoke_target(name, project, &routes)?;
+            revoke(client, name, &path)?;
         }
-        _ => anyhow::bail!("use em client allow REQUEST or em client revoke NAME PROJECT"),
+        [op, flag, name, project] if op == "revoke" && flag == "--exact" => {
+            client.ensure()?;
+            revoke(client, name, Path::new(project))?;
+        }
+        _ => {
+            anyhow::bail!("use em client allow REQUEST or em client revoke [--exact] NAME PROJECT")
+        }
     }
     Ok(())
 }
 
+fn revoke(client: &Client, name: &str, path: &Path) -> anyhow::Result<()> {
+    let project = path
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("project must be UTF-8"))?;
+    client.call("client.revoke", json!({"name":name,"project":project}))?;
+    println!("Revoked {name:?} for {project:?}.");
+    Ok(())
+}
+
+// An explicit path never selects an ancestor. Repeating a revoke after the
+// route disappeared must not withdraw a second grant.
+fn revoke_target(name: &str, project: &str, rows: &[Value]) -> anyhow::Result<std::path::PathBuf> {
+    let paths = || {
+        rows.iter()
+            .filter(|r| r["name"] == name)
+            .filter_map(|r| r["project"].as_str())
+            .map(Path::new)
+    };
+    if project == "." {
+        let cwd = std::env::current_dir()?.canonicalize()?;
+        let root = em_client::project_at(&cwd)?;
+        anyhow::ensure!(
+            !paths().any(|p| p == cwd) && paths().filter(|p| p.starts_with(&root)).count() <= 1,
+            "use the exact project path from em status instead of ."
+        );
+        return Ok(root);
+    }
+    let path = std::path::absolute(project)?;
+    anyhow::ensure!(!project.is_empty(), "give the project path from em status");
+    let registered = paths().any(|p| p == path);
+    if let Ok(real) = path.canonicalize() {
+        // A former project can now be a symlink to a second registration.
+        // Require an unchanging spelling so a repeated command is safe too.
+        if registered {
+            anyhow::ensure!(
+                real == path || !paths().any(|p| p == real),
+                "two routes match this link. Use em client revoke --exact NAME PROJECT with the absolute path from em status"
+            );
+        } else {
+            return Ok(real);
+        }
+    }
+    Ok(path)
+}
+
 pub(super) fn list(client: &Client) -> anyhow::Result<Vec<Value>> {
+    match routes(client) {
+        // Agent status and older brokers have no client list.
+        Err(e)
+            if e.downcast_ref::<em_client::BrokerRefusal>()
+                .is_some_and(|r| r.is("unknown_method") || r.is("denied")) =>
+        {
+            Ok(vec![])
+        }
+        result => result,
+    }
+}
+
+fn routes(client: &Client) -> anyhow::Result<Vec<Value>> {
     let mut rows = Vec::new();
     let mut params = json!({});
     loop {
-        let page = match client.call("client.list", params.clone()) {
-            Ok(page) => page,
-            // Agents still get their normal status. Pre-extension brokers
-            // cannot report client grants.
-            Err(e)
-                if rows.is_empty()
-                    && e.downcast_ref::<em_client::BrokerRefusal>()
-                        .is_some_and(|r| r.is("unknown_method") || r.is("denied")) =>
-            {
-                return Ok(rows);
-            }
-            Err(e) => return Err(e),
-        };
+        let page = client.call("client.list", params.clone())?;
         let items = page["clients"]
             .as_array()
             .ok_or_else(|| anyhow::anyhow!("invalid client list"))?;

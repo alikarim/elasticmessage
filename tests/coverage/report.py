@@ -5,7 +5,7 @@ import coverage as c
 SAY = {"verified": "Verified", "tested": "Tested", "failing": "Fails", "untested": "Not tested", "behavioural": "Not measured enough", "reviewed": "Not reviewed", "later": "Not in force yet"}
 
 def measure(R):
-    subprocess.run(["cargo", "build", "--offline", "--locked", "-q", "--release", "--example", "trace", "--example", "messages"], cwd=c.ROOT, check=True)
+    subprocess.run(["cargo", "build", "--offline", "--locked", "--target-dir", str(c.ROOT / "target"), "-q", "--release", "--example", "trace", "--example", "messages"], cwd=c.ROOT, check=True)
     ex = c.ROOT / "target/release/examples"
     with c.ThreadPoolExecutor(5) as x:
         jobs = [x.submit(c.failed_traces, [str(ex / "trace")]), x.submit(c.failed_messages, [str(ex / "messages")]), x.submit(c.failed_traces, ["node", str(c.BROKER)]), x.submit(c.failed_messages, ["node", str(c.READER)]), x.submit(c.failed_rust, c.ROOT, None, c.ROOT / "target")]

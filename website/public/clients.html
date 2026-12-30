@@ -175,9 +175,16 @@ of the agent list, task permissions and wildcard expansion.</p>
 <td>Only after fresh approval</td>
 </tr>
 </tbody></table>
-<p>For <code>revoke</code> the CLI resolves an existing directory to the same project as
-<code>em run</code>. Use <code>.</code> from the project or the stored absolute path if the
-directory was deleted. Revocation works for an offline route too. It leaves
+<p>Copy the absolute project path from <code>em status</code>. An explicit path selects
+that directory, even if it has been deleted or a parent became a repository.
+It never searches parent directories. An alias can name a registered
+directory. If both a former directory and its new link target have routes,
+use <code>em client revoke --exact NAME PROJECT</code> with the literal absolute path.
+This form does no filesystem lookup. Success prints the name and path.</p>
+<p>From an unregistered subdirectory, <code>.</code> can select the current repository
+root. The CLI asks for an explicit path if the current directory itself is
+registered or the repository contains more than one route for this name.</p>
+<p>Revocation works for an offline route too. It leaves
 other projects, history and outstanding questions intact. Answers and
 broker notices for those questions still reach history. The name stays
 reserved so an agent cannot assume authorship of earlier messages.</p>
@@ -186,15 +193,17 @@ reserved so an agent cannot assume authorship of earlier messages.</p>
 <code>id</code>, <code>repeat</code>, <code>note</code> and any request facts. Here is a draft.</p>
 <pre><code class="language-json">{&quot;id&quot;:&quot;msg_ABCDEF123456&quot;,&quot;kind&quot;:&quot;ask&quot;,&quot;to&quot;:[&quot;dev&quot;],&quot;parts&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;Which test covers an empty input?&quot;}]}
 </code></pre>
-<p>Every draft needs a stable message <code>id</code>, <code>kind</code> and nonempty <code>parts</code>.
-The connection supplies the sender. The only other fields are <code>to</code>,
-<code>reply_to</code>, <code>timing</code>, <code>deliver_within_s</code> and <code>expires_in_s</code>. The ordinary
-<a href="delivery.html">limits</a> for each kind apply.</p>
+<p>Both sender modes use the same draft decoder. Give a <code>kind</code> and nonempty
+<code>parts</code>. Supply a stable <code>id</code> for retries. If omitted or null the broker
+generates one. A null <code>reply_to</code>, attempt or time limit also counts as
+omitted. The broker ignores a supplied <code>from</code> and unknown fields. The
+authenticated connection determines the sender.
+The usual <a href="delivery.html">limits and attempt rules</a> apply.</p>
 <ul>
 <li><code>ask</code> goes to exactly one agent. It opens an ordinary read-only question.</li>
 <li><code>inform</code> goes to one or more named agents and opens no obligation. Even
 <code>turn_end</code> can wake an idle recipient.</li>
-<li><code>cancel</code> names the program&#39;s own open question in <code>reply_to</code>. Omit <code>to</code>.
+<li><code>cancel</code> names the program&#39;s own open question in <code>reply_to</code>. Omit <code>to</code> or name only the agent asked.
 Before the first claim it removes the queued question silently. After
 a claim, a cancellation notice can wake the agent. It cannot stop work
 already running. If the answer arrived first, the answer stands.</li>
@@ -231,6 +240,28 @@ A pairing does not isolate reads by project.</p>
 of its obligation commit together. Client recipients get no delivery
 row, claim lease, reminder or waiting flag. Reading history acknowledges
 nothing. A failed transaction publishes no changes.</p>
+<h2 id="using-the-rust-client">Using the Rust client</h2>
+<p>The <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/client/src/connection.rs">client SDK</a> offers a persistent
+connection. <code>Client::call</code> opens a fresh socket each time. Use that for
+independent reads. For pairing, retain the handle across calls.</p>
+<pre><code class="language-rust">let mut session = client.pair(&quot;tester&quot;, &quot;/work/shop&quot;);
+match session.open()? {
+    em_client::Pairing::Pending { request, expires_in_s } =&gt; {
+        // Display this reference for separate terminal approval.
+        // Repeat open on this handle while waiting.
+        println!(&quot;Pairing {request} expires in {expires_in_s} seconds&quot;);
+    }
+    em_client::Pairing::Open =&gt; {
+        let sent = session.send(draft)?;
+        println!(&quot;Use {} to find the answer in history&quot;, sent[&quot;id&quot;]);
+    }
+}
+</code></pre>
+<p>Before sending, the SDK reopens an idle socket that the server has closed.
+It sends nothing if approval is required again. It does not replay a send
+after an I/O failure. Reconcile the saved ID and the returned ID before
+retrying. Call <code>session.close()?</code> to withdraw the live grant. Dropping the
+handle alone disconnects the socket.</p>
 <h2 id="refusals">Refusals</h2>
 <p>The ordinary <a href="protocol.html#errors">error envelope</a> applies.</p>
 <table>
@@ -249,7 +280,7 @@ nothing. A failed transaction publishes no changes.</p>
 <tr>
 <td>-32602</td>
 <td><code>invalid</code></td>
-<td>Bad name, path, draft, missing parent or unsupported field</td>
+<td>Bad name, path, draft, missing parent or mismatched cancellation recipient</td>
 </tr>
 <tr>
 <td>-32001</td>
