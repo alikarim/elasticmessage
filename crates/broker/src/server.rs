@@ -5,7 +5,16 @@ use em_protocol::{Refusal, VERSION, number, refuse};
 use serde_json::{Value, json};
 use std::{collections::HashMap, io::{BufReader, Write}, os::{fd::AsRawFd, unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}}}, path::Path, sync::{Arc, Condvar, Mutex}, time::Duration};
 
-struct State { b: Broker, time: Time, waiters: HashMap<String, u64>, connections: limits::Slots }
+#[path = "changes.rs"]
+pub(crate) mod changes;
+struct State {
+    epoch: String,
+    observers: limits::Slots,
+    b: Broker,
+    time: Time,
+    waiters: HashMap<String, u64>,
+    connections: limits::Slots,
+}
 type Shared = Arc<(Mutex<State>, Condvar)>;
 impl State {
     fn now(&mut self) -> i64 {
@@ -49,7 +58,17 @@ pub fn serve(home: &Path) -> anyhow::Result<()> {
     let sock = home.join("broker.sock"); let _ = std::fs::remove_file(&sock);
     let b = Broker::open(&home.join("em.db"))?; let (time, sure) = Time::new(b.latest()?, b.checkpoint()?, em_clock::boot(), em_clock::wall(), em_clock::elapsed());
     let slots = limits::Slots::default();
-    let s: Shared = Arc::new((Mutex::new(State { b, time, waiters: HashMap::new(), connections: slots.clone() }), Condvar::new()));
+    let s: Shared = Arc::new((
+        Mutex::new(State {
+            epoch: new_id("epoch_"),
+            observers: limits::Slots::default(),
+            b,
+            time,
+            waiters: HashMap::new(),
+            connections: slots.clone(),
+        }),
+        Condvar::new(),
+    ));
     // The doubt is stored before the new checkpoint: a broker that stops in between finds the same restart again.
     { let mut g = s.0.lock().unwrap_or_else(limits::poisoned); if !sure { let now = g.time.last.as_secs() as i64; g.b.restarted(now, peer::alive)?; } let now = g.now(); g.b.tick(now, peer::alive)?; }
     let l = UnixListener::bind(&sock)?;
@@ -106,6 +125,9 @@ fn hung_up(c: &UnixStream) -> bool { let mut b = 0u8; unsafe { libc::recv(c.as_r
 fn call(s: &Shared, peer: &peer::Peer, c: &UnixStream, v: &str, method: &str, p: Value) -> Result<Value, Refusal> {
     // While the major is 0 a minor version may change what something means.
     if v != VERSION { return refuse("invalid", format!("this broker speaks {VERSION}, not {v:?}. Use the same version on both sides")); }
+    if method == "changes.wait" {
+        return changes::wait(s, peer, c, p);
+    }
     let mut g = s.0.lock().unwrap_or_else(limits::poisoned); let now = g.now();
     g.b.advance(now)?;
     let who = g.b.caller(&peer.chain)?;

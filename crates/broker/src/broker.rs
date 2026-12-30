@@ -139,7 +139,9 @@ impl Broker {
         db.busy_timeout(std::time::Duration::from_secs(3))?;
         // Before anything else: `journal_mode` alone would already change a file that is not ours to change.
         let version = db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))?;
-        if ![0, 3].contains(&version) { anyhow::bail!("this store has version {version}; this program knows version 3"); }
+        if ![0, 3].contains(&version) {
+            anyhow::bail!("this store has version {version}; this program knows version 3");
+        }
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         db.pragma_update(None, "foreign_keys", "ON")?;
@@ -149,7 +151,11 @@ impl Broker {
             db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?;
             db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))?;
         }
-        Ok(Broker { db, day_ahead: Default::default() })
+        crate::server::changes::install(&db)?;
+        Ok(Broker {
+            db,
+            day_ahead: Default::default(),
+        })
     }
     /// `now` in every call is the broker's own time: it only counts what passes, and leases, limits and lives depend on it.
     /// What people read, `created_at` and the history of a request, shows the time of day, which is this many seconds ahead.
@@ -158,6 +164,11 @@ impl Broker {
     /// The latest moment that the store knows of, or 0. It never goes back, so the last message and the open claims hold it.
     pub fn latest(&self) -> R<i64> {
         let t = self.one("SELECT MAX(COALESCE((SELECT received_at FROM messages ORDER BY seq DESC LIMIT 1),0),COALESCE((SELECT MAX(lease_until) FROM deliveries WHERE state='claimed' AND state IN ('queued','claimed')),0)-?)", [LEASE], |r| r.get::<_, i64>(0))?; Ok(t.unwrap_or(0).max(0))
+    }
+    pub(crate) fn revision(&self) -> R<i64> {
+        self.db
+            .query_row("SELECT rev FROM temp.change_cursor", [], |r| r.get(0))
+            .map_err(db)
     }
     /// The last checkpoint of the broker's time.
     pub fn checkpoint(&self) -> R<Option<Checkpoint>> { self.one("SELECT broker_ms,wall_ms,elapsed_ms,boot FROM clock_checkpoint WHERE one=1", [], |r| Ok(Checkpoint { broker: r.get(0)?, wall: r.get(1)?, elapsed: r.get(2)?, boot: r.get(3)? })) }

@@ -20,9 +20,13 @@ pub(super) struct Permit(Slots);
 
 impl Slots {
     pub(super) fn acquire(&self) -> Option<Permit> {
+        self.acquire_up_to(CONNECTIONS)
+    }
+
+    pub(super) fn acquire_up_to(&self, limit: usize) -> Option<Permit> {
         self.0
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                (n < CONNECTIONS).then_some(n + 1)
+                (n < limit).then_some(n + 1)
             })
             .ok()?;
         Some(Permit(self.clone()))
