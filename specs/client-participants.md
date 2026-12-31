@@ -5,7 +5,7 @@ own name. For example, a test runner can ask what to check next. It needs
 no agent conversation or delivery loop. For a dashboard that only reads,
 use a [local observer](local-observers.md) instead.
 
-The six `client.*` calls below belong to the reference local server.
+The `client.*` calls below belong to the reference local server.
 They pair a process with one participant using [history receipt](03-delivery-and-obligations.md#receipt-modes).
 The client then uses the ordinary [messaging calls](02-protocol.md#methods).
 A server without local pairing returns `unknown_method`. Do not fall back
@@ -175,14 +175,16 @@ reference in the text. A send receipt does not establish delivery.
 ### Recovering a lost response
 
 The optional local `client.receipt` call looks up the supplied send ID,
-including a repeat of a question that has since closed. It works after
-revocation. It grants no access to send and changes no messages. Send
-one request at a time and finish or close the sending connection before
-checking. The result echoes the supplied `id` and has one of three states.
+including a repeated question or cancellation, even after the question
+closes or the route is revoked. It grants no access to send and changes
+no messages. Send one request at a time and finish or close the sending
+connection before checking. The result echoes the supplied `id` and has one of three states.
 
 - `stored` includes the original `message` in the same form as
   `messages.list`. Its ID can differ for a repeat. Match the sender,
-  recipients, kind, parts and parent before clearing a draft.
+  recipients, kind, parts and parent before clearing a draft. Use the
+  original message ID for replies and cancellations. This local lookup
+  does not extend the uses of a repeat ID in the protocol.
 - `unsettled` means no matching record was found but another bound socket
   could still commit a send in this scope. Wait for it to finish or close,
   then check again. An idle bound socket also counts.

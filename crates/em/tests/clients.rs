@@ -107,6 +107,17 @@ fn a_read_cannot_rule_out_a_send_from_another_bound_socket() {
     let receipt = reader.ok("client.receipt", json!({"scope":p,"id":cancel["id"]}));
     assert_eq!(receipt["message"]["kind"], "cancel");
     assert_eq!(receipt["message"]["reply_to"], ask()["id"]);
+
+    // A second cancellation can race an update to the caller's request list.
+    let mut again = cancel.clone();
+    let alias = "msg_CANCEL000001";
+    again["id"] = json!(alias);
+    let sent = s.ok("message.send", again);
+    assert_eq!(sent["repeat"], true);
+    assert_eq!(sent["id"], cancel["id"]);
+    let repeated = reader.ok("client.receipt", json!({"scope":p,"id":alias}));
+    assert_eq!(repeated["id"], alias);
+    assert_eq!(repeated["message"], receipt["message"]);
     s.disconnect();
     let missing = json!({"scope":p,"id":"msg_MISSING00000"});
     for _ in 0..100 {
