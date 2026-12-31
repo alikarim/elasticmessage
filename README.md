@@ -161,6 +161,8 @@ Your coding agent can help you set it up: copy the folder [`skills/elastic-messa
 
 The optional `model` and `server` adapters use Node and a trusted companion program, `model-agent.mjs`, installed beside `em` by the desktop application. They take `-- --config /absolute/path/to/config` after the usual launch options. The companion controls inference, endpoint credentials and conversation history. The adapter provides messaging tools and refreshes the current brief on each turn. On context recovery it can supply metadata for up to eight visible open requests. A configured remote endpoint sees the prompts sent to it.
 
+Use [`--worktree DIR`](specs/05-interfaces.md#work-in-a-linked-git-checkout) to start Claude Code, Codex, Antigravity or Pi in an existing linked Git checkout while keeping the original messaging project.
+
 Use [`--brief FILE`](specs/05-interfaces.md#what-an-agent-is-there-for) to give an agent a standing objective. The default limit is 3,000 characters. Set `EM_EXTENDED_BRIEF=1` for a launch that needs up to 12,000 characters. This also applies to the one-shot `FILE.now` update.
 
 A local supervisor can [watch for changes](specs/local-observers.md) with `changes.wait` and look up an offline participant’s optional `--reach` route. Try the [read-only Python observer](skills/elastic-message/scripts/observer.py) with `--once` to inspect an existing broker. The supervisor decides whom to notify. The broker makes no outbound calls and leaves interrupted work for review.
@@ -203,7 +205,7 @@ We’re looking for independent implementations. If you have to guess how a call
 <details>
 <summary>Explore the design, experiments, and roadmap</summary>
 
-- [Overview](specs/00-overview.md) · [Storage schema](schemas/broker.sql) · [Examples](examples/)
+- [Overview](specs/00-overview.md) · [Storage schema](crates/broker/src/broker.sql) · [Examples](examples/)
 - [Interoperability](specs/06-interop.md) · [Protocol comparisons](specs/protocols/README.md)
 - [Evaluation plan](specs/07-evaluation.md) · [Agent trials](probes/NATIVE.md) · [Shared coding assignment](probes/STAGE3.md) · [Comparison with other ways](probes/COMPARISON.md)
 - [Failure simulations](probes/HARDENING.md) · [Second broker comparison](probes/SECOND-BROKER.md)

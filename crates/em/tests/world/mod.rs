@@ -32,6 +32,9 @@ fn terminal_for(program: &str, args: &[&str]) -> Command {
 }
 impl World {
     pub fn new() -> World {
+        Self::with_codex_server("codex_stand_in")
+    }
+    pub fn with_codex_server(server: &str) -> World {
         use std::os::unix::fs::PermissionsExt;
         // A folder in memory shows our program and not a busy disk. The path has to be short, for the socket.
         let dir = PathBuf::from(std::env::var("EM_TEST_DIR").unwrap_or("/tmp".into())).join(em_protocol::new_id("emt")); std::fs::create_dir_all(dir.join("bin")).unwrap(); std::fs::create_dir_all(dir.join("proj")).unwrap();
@@ -42,7 +45,7 @@ impl World {
             std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap();
         }
         // Codex is two programs: its server, played by `codex_stand_in` below, and the terminal interface.
-        let f = dir.join("bin/codex"); std::fs::write(&f, format!("#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\nif [ \"$1\" = app-server ]; then CODEX_STAND_IN=\"${{3#unix://}}\" exec '{}' codex_stand_in --exact --nocapture; fi\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n", std::env::current_exe().unwrap().display())).unwrap();
+        let f = dir.join("bin/codex"); std::fs::write(&f, format!("#!/bin/sh\necho \"$@\" >> \"$AGENT.args\"\nif [ \"$1\" = app-server ]; then CODEX_STAND_IN=\"${{3#unix://}}\" exec '{}' {server} --exact --nocapture; fi\necho $PPID > \"$AGENT.em\"\nwhile :; do while read -r l; do eval \"$l\"; done < \"$AGENT.do\"; done\n", std::env::current_exe().unwrap().display())).unwrap();
         std::fs::set_permissions(&f, PermissionsExt::from_mode(0o755)).unwrap(); std::fs::create_dir_all(dir.join("person")).unwrap();
         World { dir, kids: vec![], vars: vec![] }
     }

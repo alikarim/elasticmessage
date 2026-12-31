@@ -17,7 +17,25 @@ pub struct Launch<'a> {
     pub resume: bool,
     pub notice: &'a str,
     pub args: &'a [String],
+    pub worktree: Option<&'a std::path::Path>,
     pub back: &'a Back,
+}
+impl Launch<'_> {
+    /// Apply to the terminal and to any companion that executes host work.
+    pub fn prepare_host(&self, command: &mut Command) {
+        if let Some(dir) = self.worktree {
+            command.current_dir(dir).env("PWD", dir);
+            for var in [
+                "GIT_DIR",
+                "GIT_WORK_TREE",
+                "GIT_COMMON_DIR",
+                "GIT_INDEX_FILE",
+                "GIT_PREFIX",
+            ] {
+                command.env_remove(var);
+            }
+        }
+    }
 }
 /// The program for the person's terminal, and what has to stay alive beside it.
 pub struct Start {

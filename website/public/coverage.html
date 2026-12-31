@@ -740,7 +740,7 @@
 <tr>
 <td><strong>EM-DLV-029</strong><br>Verified</td>
 <td>An agent that the person interrupted is left alone: its adapter does not ask for text</td>
-<td><a href="broker.html#left-to-each-broker">Left to each broker</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-codex/src/lib.rs#L91">adapter-codex/lib.rs:attend</a></td>
+<td><a href="broker.html#left-to-each-broker">Left to each broker</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/adapter-codex/src/lib.rs#L92">adapter-codex/lib.rs:attend</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_codex_that_is_continued_is_not_taken_for_interrupted</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_interrupted_codex_is_left_alone_until_the_person_goes_on</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">a_codex_interrupted_in_its_first_turn_is_left_alone_too</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">an_interrupted_claude_is_left_alone_until_the_person_goes_on</a></td>
 </tr>
 <tr>
@@ -806,25 +806,25 @@
 <td><strong>EM-HST-002</strong><br>Verified</td>
 <td>A mixed note creates deliveries only for acknowledged recipients. A history sender can request a delivery deadline for them</td>
 <td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L432">broker/broker.rs:insert</a></td>
-<td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">history_receipt_refuses_deadlines_for_the_whole_send</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">offline_endpoint_gets_answers_and_notices_without_waking_a_worker</a></td>
+<td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">history_receipt_refuses_deadlines_for_the_whole_send</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">offline_participant_gets_answers_and_notices_without_waking_a_worker</a></td>
 </tr>
 <tr>
 <td><strong>EM-HST-003</strong><br>Verified</td>
 <td>A history sender can ask, inform and cancel only its own questions in scope</td>
-<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L110">broker/broker/history.rs:check_history_sender</a></td>
+<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L119">broker/broker/history.rs:check_history_sender</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">both_sender_modes_use_the_same_draft_and_cancel_rules</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">followups_keep_the_thread_and_obey_the_hop_limit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">scope_covers_every_recipient_and_the_original_question</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">refused_history_send_still_commits_elapsed_limits</a></td>
 </tr>
 <tr>
 <td><strong>EM-HST-004</strong><br>Verified</td>
 <td>Refuse requests to history recipients and reject the whole note if it sets a delivery deadline for one</td>
-<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L89">broker/broker/history.rs:check_history_recipient</a></td>
+<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L98">broker/broker/history.rs:check_history_recipient</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">history_receipt_refuses_deadlines_for_the_whole_send</a></td>
 </tr>
 <tr>
 <td><strong>EM-HST-005</strong><br>Verified</td>
 <td>A reply closes its question and is readable in durable history even when the client is offline. Reading changes neither</td>
 <td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker.rs#L610">broker/broker.rs:answer</a></td>
-<td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">approved_client_can_ask_and_read_without_becoming_a_worker</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">offline_endpoint_gets_answers_and_notices_without_waking_a_worker</a></td>
+<td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">approved_client_can_ask_and_read_without_becoming_a_worker</a><br><strong>recovery:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">offline_participant_gets_answers_and_notices_without_waking_a_worker</a></td>
 </tr>
 </tbody></table>
 <h2 id="obligations">Obligations</h2>
@@ -1300,7 +1300,7 @@
 <tr>
 <td><strong>EM-IDN-023</strong><br>Verified</td>
 <td>The person can read every word that an agent is told in their name</td>
-<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L222">em/main.rs:connected</a></td>
+<td><a href="delivery.html#consent-comes-first">Consent comes first</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/src/main.rs#L274">em/main.rs:connected</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/processes.rs">the_person_can_read_all_that_an_agent_is_told</a></td>
 </tr>
 <tr>

@@ -28,13 +28,26 @@ For a new standalone `task` without time limits, the MCP server can retry a send
 
 | Command | Purpose |
 |---|---|
-| `em run claude\|codex\|agy\|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
+| `em run claude\|codex\|agy\|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--worktree DIR] [--resume\|--resume-or-new] [-- HOST ARGUMENTS]` | Start or continue an agent, in its normal interface. `--resume-or-new` begins a new conversation if there is none to continue, so that the same command can start an agent again |
 | `em run model\|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] -- --config /absolute/path/to/config` | Start a model through the desktop application's trusted Node companion, `model-agent.mjs`. A remote endpoint receives the prompts. |
 | `em run mcp --name NAME [-- PROGRAM ARGUMENTS]` | [Any other program](adapters/mcp.md) that uses MCP servers. Without a program, an application connects, and the person is asked |
 | `em status [--all] [--json]` | Agents, client routes, open requests and what needs a decision |
 | `em retry ID [ATTEMPT [SEEN]]`, `em close ID [ATTEMPT [SEEN]]` | Give a request back, or close it. `em status` shows the whole command, with the attempt and how many findings you were shown |
 
 `em run` begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, `~/.em/run/NAME.txt`. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.
+
+### Work in a linked Git checkout
+
+Run from the original project. With Git installed, create a linked worktree and name its root at launch.
+
+```sh
+git worktree add -b patch ../patch HEAD
+em run claude --name builder --worktree ../patch
+```
+
+The four CLI hosts above can start in a different registered worktree of the same repository. EM still registers the agent in the original project. A separate clone or a subdirectory is refused before registration. Launching EM directly from the other checkout still selects a different project.
+
+Use the same directory again when resuming. EM leaves the branch and files in place. The directory sets where the host starts. It does not restrict file access or override the permissions of the host. Use trusted checkouts and keep briefs outside both. Do not pass a second directory option to the host.
 
 ### Pair a local client
 

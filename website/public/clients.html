@@ -30,7 +30,7 @@
 own name. For example, a test runner can ask what to check next. It needs
 no agent conversation or delivery loop. For a dashboard that only reads,
 use a <a href="observers.html">local observer</a> instead.</p>
-<p>The six <code>client.*</code> calls below belong to the reference local server.
+<p>The <code>client.*</code> calls below belong to the reference local server.
 They pair a process with one participant using <a href="delivery.html#receipt-modes">history receipt</a>.
 The client then uses the ordinary <a href="protocol.html#methods">messaging calls</a>.
 A server without local pairing returns <code>unknown_method</code>. Do not fall back
@@ -94,6 +94,12 @@ connect without a terminal, as for <code>messages.list</code>.</p>
 <td>Operator reader</td>
 <td><code>{}</code> or <code>{&quot;after&quot;:{&quot;name&quot;:&quot;tester&quot;,&quot;project&quot;:&quot;/work/shop&quot;}}</code></td>
 <td>One page of routes, below</td>
+</tr>
+<tr>
+<td><code>client.receipt</code></td>
+<td>Operator reader</td>
+<td><code>{&quot;scope&quot;:{&quot;name&quot;:&quot;tester&quot;,&quot;project&quot;:&quot;/work/shop&quot;},&quot;id&quot;:&quot;msg_ABCDEF123456&quot;}</code></td>
+<td>The stored message or a lookup state, below</td>
 </tr>
 <tr>
 <td><code>client.close</code></td>
@@ -218,9 +224,32 @@ The ordinary eight-hop limit applies.</p>
 <pre><code class="language-json">{&quot;id&quot;:&quot;msg_ABCDEF123457&quot;,&quot;kind&quot;:&quot;inform&quot;,&quot;reply_to&quot;:&quot;msg_ABCDEF123456&quot;,&quot;to&quot;:[&quot;dev&quot;],&quot;parts&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;The empty-input test passed.&quot;}]}
 </code></pre>
 <p>Record the returned ID. The broker can recognize an identical open question
-even with a different ID. To recover a lost send response, repeat the same
-ID and content. For genuinely distinct questions include a distinct reference
-in the text. A send receipt does not establish delivery.</p>
+even with a different ID. For genuinely distinct questions include a distinct
+reference in the text. A send receipt does not establish delivery.</p>
+<h3 id="recovering-a-lost-response">Recovering a lost response</h3>
+<p>The optional local <code>client.receipt</code> call looks up the supplied send ID,
+including a repeated question or cancellation, even after the question
+closes or the route is revoked. It grants no access to send and changes
+no messages. Send one request at a time and finish or close the sending
+connection before checking. The result echoes the supplied <code>id</code> and has one of three states.</p>
+<ul>
+<li><code>stored</code> includes the original <code>message</code> in the same form as
+<code>messages.list</code>. Its ID can differ for a repeat. Match the sender,
+recipients, kind, parts and parent before clearing a draft. Use the
+original message ID for replies and cancellations. This local lookup
+does not extend the uses of a repeat ID in the protocol.</li>
+<li><code>unsettled</code> means no matching record was found but another bound socket
+could still commit a send in this scope. Wait for it to finish or close,
+then check again. An idle bound socket also counts.</li>
+<li><code>absent</code> means the broker has no saved send for that ID and no other
+socket bound to this grant. The check is ordered after previous calls
+on the same connection. It cannot rule out a future submission. Serialize
+checks with sends in the client, including across window reloads.</li>
+</ul>
+<p>A different participant or project cannot claim the stored message.
+A server without this lookup returns <code>unknown_method</code>. Absence from
+<code>messages.list</code> alone is inconclusive. If retrying, use the same ID
+and content.</p>
 <p>An agent can answer or decline a client question, or send <code>inform</code>
 (<code>tell</code>) to a registered route. It cannot ask the client a question
 that opens a new obligation. If clarification is needed, put the question
@@ -339,9 +368,6 @@ inserts for client recipients. An older broker at <code>bed59ee</code> can settl
 earlier questions and record expiration and escalation notices. It cannot
 originate client messages or route a new agent note to a client.
 Its older instructions may still suggest asking the sender for clarification.</p>
-<p>On first open, the reference server renames the tables from the earlier
-pairing prototype in one transaction. Reserved participant names and
-project routes survive. Process approvals still end when the server stops.</p>
 <p>The <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">socket tests</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clock.rs">clock tests</a>
 and <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">broker tests</a> exercise these cases.
 For the downgrade test, supply an unmodified <code>bed59ee</code> executable.</p>

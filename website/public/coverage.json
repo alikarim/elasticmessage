@@ -1327,7 +1327,7 @@
    "specification": [
     "12-broker.md:279"
    ],
-   "code": "crates/adapter-codex/src/lib.rs:91",
+   "code": "crates/adapter-codex/src/lib.rs:92",
    "note": "Tested with stand-ins for Claude Code and Codex that behave as their documentation and protocol schema say. Whether the real programs do is seen with them, not here"
   },
   "EM-DLV-030": {
@@ -1534,7 +1534,7 @@
    "tests": {
     "positive": [
      "rust:history_receipt_refuses_deadlines_for_the_whole_send",
-     "rust:offline_endpoint_gets_answers_and_notices_without_waking_a_worker"
+     "rust:offline_participant_gets_answers_and_notices_without_waking_a_worker"
     ]
    },
    "breaks": 3,
@@ -1568,7 +1568,7 @@
    "specification": [
     "03-delivery-and-obligations.md:29"
    ],
-   "code": "crates/broker/src/broker/history.rs:110"
+   "code": "crates/broker/src/broker/history.rs:119"
   },
   "EM-HST-004": {
    "rule": "Refuse requests to history recipients and reject the whole note if it sets a delivery deadline for one",
@@ -1587,7 +1587,7 @@
     "03-delivery-and-obligations.md:31",
     "03-delivery-and-obligations.md:32"
    ],
-   "code": "crates/broker/src/broker/history.rs:89"
+   "code": "crates/broker/src/broker/history.rs:98"
   },
   "EM-HST-005": {
    "rule": "A reply closes its question and is readable in durable history even when the client is offline. Reading changes neither",
@@ -1599,7 +1599,7 @@
      "rust:approved_client_can_ask_and_read_without_becoming_a_worker"
     ],
     "recovery": [
-     "rust:offline_endpoint_gets_answers_and_notices_without_waking_a_worker"
+     "rust:offline_participant_gets_answers_and_notices_without_waking_a_worker"
     ]
    },
    "breaks": 2,
@@ -3058,7 +3058,7 @@
    "specification": [
     "03-delivery-and-obligations.md:11"
    ],
-   "code": "crates/em/src/main.rs:222"
+   "code": "crates/em/src/main.rs:274"
   },
   "EM-IDN-024": {
    "rule": "The notice says that the person's own words come first",

@@ -1,23 +1,6 @@
-//! Endpoint names and routes outlive the process, including while a reply is in flight.
+//! Participant names and routes outlive the process, including while a reply is in flight.
 //! A route confers no right to send. The server authenticates the sender.
 use super::*;
-
-pub(super) fn install(db: &Connection) -> rusqlite::Result<()> {
-    let tx = db.unchecked_transaction()?;
-    // Preserve routes and reserved names from the pre-release pairing prototype.
-    // A conflicting destination aborts the transaction rather than merging grants.
-    if tx.table_exists(Some("main"), "app_endpoints")? {
-        tx.execute_batch(
-            "ALTER TABLE app_endpoints RENAME TO client_participants;
-             ALTER TABLE app_projects RENAME TO client_projects;
-             DROP TRIGGER app_name_reserved;
-             DROP TRIGGER app_name_free;
-             DROP TRIGGER app_no_delivery;",
-        )?;
-    }
-    tx.execute_batch(include_str!("../history-v3.sql"))?;
-    tx.commit()
-}
 
 impl Broker {
     pub fn is_history(&self, name: &str) -> R<bool> {
@@ -30,7 +13,7 @@ impl Broker {
             .is_some())
     }
 
-    pub fn check_endpoint(&self, name: &str) -> R<()> {
+    pub fn check_client_name(&self, name: &str) -> R<()> {
         if !name_ok(name) || matches!(name, "broker" | "user") {
             return refuse(
                 "invalid",
@@ -46,9 +29,9 @@ impl Broker {
         Ok(())
     }
 
-    pub fn register_endpoint(&self, name: &str, project: &str) -> R<()> {
+    pub fn register_client_route(&self, name: &str, project: &str) -> R<()> {
         self.tx(|| {
-            self.check_endpoint(name)?;
+            self.check_client_name(name)?;
             self.run(
                 "INSERT OR IGNORE INTO client_participants(name) VALUES(?)",
                 [name],
@@ -72,6 +55,29 @@ impl Broker {
         self.rows("SELECT name,project FROM client_projects WHERE (name,project) > (?,?) ORDER BY name,project LIMIT ?",params![name,project,limit],|r|Ok((r.get(0)?,r.get(1)?)))
     }
 
+    /// A repeated question's supplied ID is in names, even after the original
+    /// question closes. Revoking a route must not erase its history.
+    pub fn client_receipt(&self, name: &str, project: &str, id: &str) -> R<Option<Message>> {
+        self.check_client_name(name)?;
+        if !id_ok(id, "msg_") {
+            return refuse("invalid", "supply the message id used when sending");
+        }
+        let first: Option<String> =
+            self.one("SELECT first FROM names WHERE id=?", [id], |r| r.get(0))?;
+        let Some(message) = self.message(first.as_deref().unwrap_or(id))? else {
+            return Ok(None);
+        };
+        if message.from != name || !self.is_history(name)? {
+            return refuse("not_yours", "this is not a message from that participant");
+        }
+        for recipient in &message.to {
+            if !self.in_project(recipient, project)? {
+                return refuse("not_yours", "this message belongs to another project");
+            }
+        }
+        Ok(Some(message))
+    }
+
     fn check_route(&self, name: &str, project: &str) -> R<()> {
         if self
             .one(
@@ -81,7 +87,10 @@ impl Broker {
             )?
             .is_none()
         {
-            return refuse("unknown_recipient", "no such endpoint in this project");
+            return refuse(
+                "unknown_recipient",
+                "no route to this participant in this project",
+            );
         }
         Ok(())
     }
@@ -147,9 +156,9 @@ impl Broker {
         Ok(())
     }
 
-    // An endpoint can span projects. Membership alone is insufficient.
+    // A participant can span projects. Membership alone is insufficient.
     // Only the permanent worker bindings establish the original scope, even
-    // if a route was revoked and the endpoint later paired elsewhere.
+    // if a route was revoked and the participant later paired elsewhere.
     fn check_parent(&self, from: &str, project: &str, id: &str) -> R<()> {
         let Some(parent) = self.message(id)? else {
             return refuse("invalid", "no such parent message");

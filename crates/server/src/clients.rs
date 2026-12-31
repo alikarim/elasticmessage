@@ -46,6 +46,12 @@ impl Scope {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Receipt {
+    scope: Value,
+    id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Reference {
     request: String,
 }
@@ -128,7 +134,7 @@ impl Clients {
         now: Duration,
     ) -> Result<Value> {
         let scope = Scope::parse(p)?;
-        b.check_endpoint(&scope.name)?;
+        b.check_client_name(&scope.name)?;
         let weak = Arc::downgrade(socket);
         if let Some(p) = self
             .pending
@@ -144,7 +150,10 @@ impl Clients {
         }
         if let Some(g) = self.grants.iter().find(|g| g.scope == scope) {
             if g.process != process {
-                return refuse("denied", "another process holds this endpoint");
+                return refuse(
+                    "denied",
+                    "another process is using this participant name in this project",
+                );
             }
             if link
                 .grant
@@ -218,7 +227,7 @@ impl Clients {
         if self.grants.len() >= MAX_GRANTS {
             return refuse("rate_limited", "too many client grants");
         }
-        b.register_endpoint(&p.scope.name, &p.scope.project)?;
+        b.register_client_route(&p.scope.name, &p.scope.project)?;
         let p = self.pending.swap_remove(i);
         self.grants.push(Arc::new(Grant {
             process: p.process,
@@ -288,6 +297,23 @@ impl State {
         }
         match method {
             "client.list" => self.clients.list(&self.b, p),
+            "client.receipt" => {
+                let Receipt { scope, id } = read(p)?;
+                let scope = Scope::parse(scope)?;
+                if let Some(message) = self.b.client_receipt(&scope.name, &scope.project, &id)? {
+                    return Ok(json!({"state":"stored","id":id,"message":message}));
+                }
+                // Each bound Link owns one Weak<Grant> until its connection
+                // exits. Only client.open can add one, under this same lock.
+                // A send on another link may be waiting to take the lock.
+                // Frames on this link are handled in order.
+                let unsettled = self.clients.grants.iter().any(|g| {
+                    g.scope == scope
+                        && Arc::weak_count(g)
+                            > usize::from(std::ptr::eq(Arc::as_ptr(g), link.grant.as_ptr()))
+                });
+                Ok(json!({"state":if unsettled { "unsettled" } else { "absent" },"id":id}))
+            }
             "client.open" => self
                 .clients
                 .open(&self.b, process, socket, link, p, elapsed),

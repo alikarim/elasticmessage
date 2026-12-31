@@ -3,11 +3,13 @@
 `requirements.toml` lists every requirement of the protocol. `coverage.py` measures which of them are verified and writes [the report](REPORT.md) and `report.json`.
 
 ```
-python3 tests/coverage/coverage.py              everything, one to three minutes. Needs cargo and node
+python3 tests/coverage/coverage.py              everything, including mutation tests. Needs cargo and node
 python3 tests/coverage/coverage.py check        only the list, a second
 python3 tests/coverage/coverage.py label        writes the identifiers into the traces and messages
 python3 tests/coverage/coverage.py breaks ID    what notices when this rule is broken
 ```
+
+The baseline Rust tests use `target/coverage/baseline` so their test clock cannot overwrite an ordinary CLI under test in `target/debug`. Each Rust test name must be unique across the files scanned by the report.
 
 ## Optional receipt mode
 

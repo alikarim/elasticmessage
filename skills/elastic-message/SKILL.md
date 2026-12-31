@@ -57,6 +57,7 @@ em run codex --name reviewer --tasks-from dev
 - Coding hosts are `claude`, `codex`, `agy`, and `pi`. Install and sign in to the chosen host.
 - For `model` or `server`, the desktop application provides a trusted `model-agent.mjs` beside `em`. These adapters require Node and an existing configuration. For a local model, use `em run model --name reviewer -- --config /absolute/path/to/config`. A remote endpoint receives the prompts. Keep credentials out of briefs and command arguments.
 - Everybody may ask and tell. `--tasks-from` stands **at the receiver** and names who may give it tasks. It is needed at every start.
+- For Claude Code, Codex, Antigravity or Pi, the operator can add `--worktree DIR` from the original project. Use the root of an existing linked Git checkout in the same repository. Repeat the option on resume. This separates files, without sandboxing the host or changing the messaging project.
 - `--brief FILE` tells an agent what its work is for, at the start and when the file changes. The person can also write a one-shot update to `FILE.now` for the next idle turn. Both files use up to 3,000 characters each by default. To raise the limit for one launch, use `EM_EXTENDED_BRIEF=1 em run claude --name dev --brief ~/briefs/dev.txt` (12,000 characters each). The limit does not change message sizes. Keep secrets out of both files.
 - Options of the agent itself come after `--`. `--resume` continues the last conversation.
 - Then the person just talks to an agent: "Ask reviewer to look at the parser."

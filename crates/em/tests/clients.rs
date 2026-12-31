@@ -51,6 +51,84 @@ fn approved_client_can_ask_and_read_without_becoming_a_worker() {
     );
 }
 
+#[test]
+fn receipts_follow_saved_repeat_ids_even_after_answer_and_revocation() {
+    let mut w = World::new();
+    w.start("b", &[]);
+    let mut s = Link::new(&w);
+    let p = scope(&w);
+    approve(&w, &mut s, &p);
+    let original = s.ok("message.send", ask())["id"].clone();
+    let alias = "msg_ALIAS0000000";
+    let mut repeated = ask();
+    repeated["id"] = json!(alias);
+    assert_eq!(s.ok("message.send", repeated)["id"], original);
+    w.hook("b", "tool");
+    w.tool("b", "answer", json!({"id":original,"text":"8080"}));
+    operator(&w, &["revoke", "sona", p["project"].as_str().unwrap()]);
+    let messages = s.ok("messages.list", json!({}));
+    assert!(!messages.to_string().contains(alias));
+    assert_eq!(s.ok("requests.list", json!({})), json!([]));
+    let before = s.ok("changes.wait", json!({}));
+    let query = json!({"scope":p,"id":alias});
+    for id in [json!(alias), original] {
+        let got = s.ok("client.receipt", json!({"scope":p,"id":id}));
+        assert_eq!(
+            got,
+            json!({"state":"stored","id":id,"message":messages["messages"][0]})
+        );
+    }
+    for (field, wrong) in [("project", "/elsewhere"), ("name", "other")] {
+        let mut bad = query.clone();
+        bad["scope"][field] = json!(wrong);
+        refused(s.rpc("client.receipt", bad));
+    }
+    refused(s.rpc("client.receipt", json!({"id":"bad","scope":p})));
+    refused(s.rpc("client.receipt", json!({"id":alias,"scope":p,"send":true})));
+    assert_eq!(before, s.ok("changes.wait", json!({})));
+    refused(s.rpc("message.send", ask()));
+}
+
+#[test]
+fn a_read_cannot_rule_out_a_send_from_another_bound_socket() {
+    let mut w = World::new();
+    w.start("b", &[]);
+    let mut s = Link::new(&w);
+    let p = scope(&w);
+    approve(&w, &mut s, &p);
+    let mut reader = Link::new(&w);
+    let q = json!({"scope":p,"id":ask()["id"]});
+    assert_eq!(s.ok("client.receipt", q.clone())["state"], "absent");
+    assert_eq!(reader.ok("client.receipt", q.clone())["state"], "unsettled");
+    s.ok("message.send", ask());
+    assert_eq!(reader.ok("client.receipt", q.clone())["state"], "stored");
+    let cancel = json!({"id":"msg_CANCEL000000","kind":"cancel","reply_to":ask()["id"],"parts":[{"type":"text","text":"Question cancelled."}]});
+    s.ok("message.send", cancel.clone());
+    let receipt = reader.ok("client.receipt", json!({"scope":p,"id":cancel["id"]}));
+    assert_eq!(receipt["message"]["kind"], "cancel");
+    assert_eq!(receipt["message"]["reply_to"], ask()["id"]);
+
+    // A second cancellation can race an update to the caller's request list.
+    let mut again = cancel.clone();
+    let alias = "msg_CANCEL000001";
+    again["id"] = json!(alias);
+    let sent = s.ok("message.send", again);
+    assert_eq!(sent["repeat"], true);
+    assert_eq!(sent["id"], cancel["id"]);
+    let repeated = reader.ok("client.receipt", json!({"scope":p,"id":alias}));
+    assert_eq!(repeated["id"], alias);
+    assert_eq!(repeated["message"], receipt["message"]);
+    s.disconnect();
+    let missing = json!({"scope":p,"id":"msg_MISSING00000"});
+    for _ in 0..100 {
+        if reader.ok("client.receipt", missing.clone())["state"] == "absent" {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("a dropped socket should no longer hold up a lookup");
+}
+
 fn refused(v: Value) {
     assert!(
         v["error"]["data"]["name"].is_string() && v["error"]["data"]["name"] != "unknown_method",
@@ -85,6 +163,7 @@ fn pairing_is_not_authority_and_other_processes_do_not_inherit_it() {
         ("client.open", p.clone()),
         ("client.allow", key.clone()),
         ("client.list", json!({})),
+        ("client.receipt", json!({"scope":p,"id":ask()["id"]})),
     ] {
         let q = json!({"v":"em/0.3","id":1,"method":method,"params":params});
         let v = w.run("b", &format!("echo '{q}' | {NC} {}/broker.sock", w.home()));
@@ -228,7 +307,7 @@ fn scope_covers_every_recipient_and_the_original_question() {
 }
 
 #[test]
-fn offline_endpoint_gets_answers_and_notices_without_waking_a_worker() {
+fn offline_participant_gets_answers_and_notices_without_waking_a_worker() {
     let mut w = World::new();
     w.start("b", &[]);
     let mut s = Link::new(&w);

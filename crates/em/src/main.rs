@@ -1,6 +1,7 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
 mod client;
 mod composer;
+mod worktree;
 use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
 use em_adapter_codex::{Codex, guard};
@@ -11,12 +12,14 @@ use em_client::{Client, taken::May, adapter::{Adapter, Back, Launch}, private_di
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, AtomicI32, Ordering}};
 
-const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+const HELP: &str = "em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--worktree DIR] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+em run model|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] -- --config FILE
     Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --reach JSON  optional operator routing metadata (via, target, optional resume), not a command
+    --worktree DIR  start claude, codex, agy or pi in a linked Git checkout of this project
     --brief FILE  read at launch and on change. FILE.now wakes an idle agent once. Keep both out of agent-writable folders.
                   Each uses up to 3,000 characters by default. Set EM_EXTENDED_BRIEF=1 at launch for 12,000.
     --resume      continue this agent's last conversation
@@ -111,9 +114,14 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
         anyhow::bail!("which agent? {}, or {}", choices[..choices.len() - 1].join(", "), choices[choices.len() - 1]);
     };
     let mut reach = None;
+    let mut checkout = None;
     let mut i = 1;
     while i < mine.len() {
         match (mine[i].as_str(), mine.get(i + 1)) {
+            ("--worktree", Some(dir)) if checkout.is_none() => {
+                checkout = Some(Path::new(dir));
+                i += 1;
+            }
             ("--reach", Some(r)) if reach.is_none() => {
                 reach = Some(serde_json::from_str::<Value>(r)?);
                 i += 1;
@@ -146,7 +154,35 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
     let brief = brief.map(|f| em_client::brief::check(&f)).transpose()?;
     // What can be known beforehand is, so that a start that must fail leaves no trace. Without a terminal the broker says why not.
     adapter.accepts(theirs)?;
+    let checkout = if let Some(dir) = checkout {
+        use anyhow::Context;
+        anyhow::ensure!(
+            matches!(host, "claude" | "codex" | "agy" | "pi"),
+            "--worktree supports claude, codex, agy and pi"
+        );
+        anyhow::ensure!(
+            !theirs.iter().any(|a| {
+                matches!(a.split('=').next(), Some("--cd" | "--cwd" | "--worktree"))
+                    || a.starts_with("-C")
+                    || (host == "claude" && a.starts_with("-w"))
+            }),
+            "choose the host directory only once with --worktree"
+        );
+        Some(worktree::resolve(dir).context("expected a linked Git worktree of this project")?)
+    } else {
+        None
+    };
     if adapter.takes_tasks() && std::fs::File::open("/dev/tty").is_ok() && !std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(adapter.executable()).is_file()) { anyhow::bail!("{} was not found: no program `{}` in PATH", adapter.title(), adapter.executable()); }
+    // Relative store paths in hooks and tools must still name the original store.
+    let mut absolute;
+    let c = if checkout.is_some() && c.home.is_relative() {
+        anyhow::ensure!(!c.home.as_os_str().is_empty(), "empty home directory");
+        absolute = c.clone();
+        absolute.home = std::env::current_dir()?.join(&c.home);
+        &absolute
+    } else {
+        c
+    };
     c.ensure()?;
     let last = if resume { let l = c.last(&name, host)?; if l.is_none() && !or_new { anyhow::bail!("{name} has no earlier {host} conversation"); } l } else { None };
     let reference = last.clone().or_else(|| adapter.new_reference());
@@ -160,6 +196,7 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
             // Also a link to it, or from it: who can replace the link can change what it says.
             let inside = |x: &std::path::Path| {
                 project().is_ok_and(|p| leads_through(x, std::path::Path::new(&p)))
+                    || checkout.as_ref().is_some_and(|p| leads_through(x, p))
             };
             let mut now = f.clone().into_os_string();
             now.push(".now");
@@ -177,7 +214,11 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
         composer::start(c, &name, composer);
     }
     // While an agent runs, so does the broker.
-    let k = c.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_secs(1)); let _ = k.ensure(); });
+    let k = c.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let _ = k.ensure();
+    });
     // Model hosts read the current text at inference time. Keep only the instructions.
     let initial = if matches!(host, "model" | "server") {
         brief.split_once("\n\n<brief>\n").map_or(brief.as_str(), |(instructions, _)| instructions)
@@ -193,12 +234,23 @@ fn run(c: &Client, a: &[String], composer: Option<String>) -> anyhow::Result<()>
     // Ctrl-C belongs to the agent's own interface.
     unsafe { libc::signal(libc::SIGINT, libc::SIG_IGN); }
     let t = std::time::Instant::now();
-    let mut r = host_process(c, adapter, &Launch { reference: reference.as_deref(), resume: last.is_some(), notice: &n, args: theirs, back: &back });
+    let launch = |reference: Option<&str>, resume| {
+        let settings = Launch {
+            reference,
+            resume,
+            notice: &n,
+            args: theirs,
+            back: &back,
+            worktree: checkout.as_deref(),
+        };
+        host_process(c, adapter, &settings)
+    };
+    let mut r = launch(reference.as_deref(), last.is_some());
     // Hosts keep a conversation only once somebody has spoken in it, and refuse to continue one that they did not keep.
     if or_new && last.is_some() && !ASKED.load(Ordering::SeqCst) && t.elapsed().as_secs() < 10 && !matches!(r, Ok(0)) {
         println!("\n{name}'s last conversation cannot be continued. It begins a new one.\n");
         let new = adapter.new_reference(); if let Some(x) = &new { c.call("session.ref", json!({"ref": x}))?; }
-        r = host_process(c, adapter, &Launch { reference: new.as_deref(), resume: false, notice: &n, args: theirs, back: &back });
+        r = launch(new.as_deref(), false);
     }
     let _ = c.call("session.end", json!({}));
     std::process::exit(r?);
@@ -234,6 +286,7 @@ fn connected(c: &Client, name: &str, title: &str, tasks: &[String], notice: &str
 fn host_process(c: &Client, adapter: &dyn Adapter, l: &Launch) -> anyhow::Result<i32> {
     use std::os::unix::process::CommandExt;
     let s = adapter.start(c, l)?; let (_beside, mut k) = (s.beside, s.command);
+    l.prepare_host(&mut k);
     em_client::brief::for_host(&mut k);
     unsafe { k.pre_exec(|| { libc::signal(libc::SIGINT, libc::SIG_DFL); Ok(()) }); }
     let mut child = k.spawn().map_err(|e| anyhow::anyhow!("could not start {}: {e}", adapter.name()))?;

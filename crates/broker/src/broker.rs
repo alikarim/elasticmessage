@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
 
-const SCHEMA: &str = include_str!("../../../schemas/broker.sql");
+const SCHEMA: &str = include_str!("broker.sql");
 /// Added after the first stores of version 2 were written. An index changes nothing that is stored.
 const PROCESS_INDEX: &str = "CREATE INDEX IF NOT EXISTS sessions_process ON sessions(pid, pid_start);";
 /// Added later, as the index: an older program does not look at it.
@@ -155,10 +155,10 @@ impl Broker {
             db.execute_batch(&format!("BEGIN;{SCHEMA}{PROCESS_INDEX}{CHECKPOINT}COMMIT;"))?;
         } else {
             db.execute_batch(&format!("{PROCESS_INDEX}{CHECKPOINT}"))?;
-            db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))?;
+            db.execute_batch(include_str!("guards-v3.sql"))?;
         }
         db.execute_batch(crate::reach::SCHEMA)?;
-        history::install(&db)?;
+        crate::migrations::install_history(&db)?;
         crate::cursor::install(&db)?;
         Ok(Broker {
             db,
@@ -1126,7 +1126,7 @@ mod tests {
         b.tick(9999, |_, _| true).unwrap();
         b.requests(&Caller::Operator, false).unwrap();
         b.requests(&s[0].1, false).unwrap();
-        b.register_endpoint("app", "/p").unwrap();
+        b.register_client_route("app", "/p").unwrap();
         assert_eq!(b.routes_after("", "", 65).unwrap().len(), 1);
         b.send(
             &Caller::History { name: "app".into(), project: "/p".into() },
