@@ -17,6 +17,7 @@ What speaks Elastic Message today. Nothing on this page is part of the protocol,
 | Codex | Works | [How](specs/adapters/codex.md) |
 | Antigravity | Works | [How](specs/adapters/agy.md) |
 | Pi | Works | [How](specs/adapters/pi.md) |
+| Local models and OpenAI-compatible servers | The `model` and `server` modes require the desktop companion | [How](specs/adapters/README.md) |
 | Any program that uses MCP servers | Works, with limits: it looks for its messages itself and takes no tasks | [How](specs/adapters/mcp.md) |
 | Kiro, Gemini, OpenCode | Studied, not built | [Table](specs/adapters/README.md) |
 

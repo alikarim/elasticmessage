@@ -84,9 +84,9 @@
 <section class="block wrap" id="protocols">
   <div class="label">Interoperability</div>
   <h2>18 protocols and transports.</h2>
-  <p>The interoperability suite tests each of the 18 to and from every other, 306 directional pairs, through a common EM message. The reference broker itself listens on a local Unix socket. Other integrations run in the test suite.</p>
-  <p>GitHub Actions tests 15 integrations (210 directional pairs) on pushes to main and on pull requests. The full 306-pair run adds NATS, RabbitMQ, and Kafka using Docker and is started manually.</p>
-  <img class="graph" src="protocols.svg?v=77b50307" width="960" height="632" loading="lazy" alt="Eighteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The two lists below name them.">
+  <p>GitHub Actions tests all 306 directional pairs on pull requests and pushes to <code>main</code>. Each integration sends an EM message to the other 17 and receives one from each.</p>
+  <p>The test suite runs NATS, RabbitMQ and Kafka in Docker. The reference broker itself listens on a local Unix socket.</p>
+  <img class="graph" src="protocols.svg?v=1f54ab8d" width="960" height="632" loading="lazy" alt="Eighteen protocols and transports around Elastic Message. Any of them can be the source or the destination. The two lists below name them.">
   <div class="catalog">
     <article><h3>Native translation <small>06</small></h3>
       <p>Map fields into the destination format and preserve extra EM data in extensions.</p>
