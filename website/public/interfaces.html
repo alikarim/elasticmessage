@@ -85,7 +85,7 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><code>em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] [-- HOST ARGUMENTS]</code></td>
+<td><code>em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--worktree DIR] [--resume|--resume-or-new] [-- HOST ARGUMENTS]</code></td>
 <td>Start or continue an agent, in its normal interface. <code>--resume-or-new</code> begins a new conversation if there is none to continue, so that the same command can start an agent again</td>
 </tr>
 <tr>
@@ -106,6 +106,13 @@
 </tr>
 </tbody></table>
 <p><code>em run</code> begins with four lines: that the agent is connected; its name, host and project; who may give it tasks; and the file with everything it is told, <code>~/.em/run/NAME.txt</code>. The agent gets the same text as before, word for word. If the file cannot be written, the text itself is shown. A note about the place of a brief can stand before them.</p>
+<h3 id="work-in-a-linked-git-checkout">Work in a linked Git checkout</h3>
+<p>Run from the original project. With Git installed, create a linked worktree and name its root at launch.</p>
+<pre><code class="language-sh">git worktree add -b patch ../patch HEAD
+em run claude --name builder --worktree ../patch
+</code></pre>
+<p>The four CLI hosts above can start in a different registered worktree of the same repository. EM still registers the agent in the original project. A separate clone or a subdirectory is refused before registration. Launching EM directly from the other checkout still selects a different project.</p>
+<p>Use the same directory again when resuming. EM leaves the branch and files in place. The directory sets where the host starts. It does not restrict file access or override the permissions of the host. Use trusted checkouts and keep briefs outside both. Do not pass a second directory option to the host.</p>
 <h3 id="pair-a-local-client">Pair a local client</h3>
 <p>A program can <a href="clients.html">speak under its own name</a>. Run <code>em client allow REQUEST</code> in your terminal with the same <code>--home</code>. Compare the reference with the one shown in the program. Check the executable, PID, name and project before typing <code>yes</code>.</p>
 <p><code>em status</code> lists client routes and shows the approved PID or <code>offline</code>. An offline program can still receive notes. Use <code>em client revoke NAME PROJECT</code> to stop new notes and withdraw sending permission. Copy the project path from status. Explicit paths do not search parent directories. See <a href="clients.html#seeing-and-withdrawing-access">revocation</a> for the <code>.</code> shorthand and <code>--exact</code>. Earlier questions keep their deadlines and replies remain in history.</p>

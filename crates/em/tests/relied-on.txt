@@ -1,10 +1,12 @@
 $ em help
-em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+em run claude|codex|agy|pi --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--worktree DIR] [--resume|--resume-or-new] [-- HOST ARGUMENTS]
+em run model|server --name NAME [--tasks-from A,B] [--brief FILE] [--reach JSON] [--resume|--resume-or-new] -- --config FILE
     Start an agent that can exchange messages. No settings are changed; em writes to EM_HOME (~/.em).
     em run mcp --name NAME [-- PROGRAM ARGUMENTS] is for any other program that can use MCP servers. With PROGRAM it runs here,
     and its settings name the server `em mcp`. Without, an application connects, and you are asked. It takes no tasks.
     --tasks-from  agents that may give this one work; without it they may only ask and tell
     --reach JSON  optional operator routing metadata (via, target, optional resume), not a command
+    --worktree DIR  start claude, codex, agy or pi in a linked Git checkout of this project
     --brief FILE  read at launch and on change. FILE.now wakes an idle agent once. Keep both out of agent-writable folders.
                   Each uses up to 3,000 characters by default. Set EM_EXTENDED_BRIEF=1 at launch for 12,000.
     --resume      continue this agent's last conversation

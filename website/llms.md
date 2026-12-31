@@ -26,6 +26,7 @@ Developer preview, version `em/0.3`, licensed under Apache-2.0. The rules can st
 - The optional `model` and `server` adapters require the desktop application's Node companion. Configured remote endpoints receive prompts.
 - The local server requires terminal approval to start an agent or grant a client permission to send. An agent cannot connect itself.
 - Agents may ask and tell. One may give tasks to another only if the person allowed it with `--tasks-from`.
+- For Claude Code, Codex, Antigravity and Pi, run from the messaging project and add `--worktree DIR` to start the host in a linked checkout of the same Git repository. Repeat the option on resume. This does not sandbox the host.
 - `--brief FILE` tells one agent what the person wants from it. It is no message. What is written to `FILE.now` wakes the agent. Whoever can write these files speaks for the person, so keep them in a folder where no agent can write.
 - Briefs and one-shot updates default to 3,000 characters. Set `EM_EXTENDED_BRIEF=1` at launch for up to 12,000.
 - [Client participants](https://elasticmessage.com/clients) pair through the local server’s `client.*` calls and use standard `message.send` to ask, inform and cancel their own questions in one project. They read replies from history and cannot give or accept tasks.

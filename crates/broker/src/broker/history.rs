@@ -2,23 +2,6 @@
 //! A route confers no right to send. The server authenticates the sender.
 use super::*;
 
-pub(super) fn install(db: &Connection) -> rusqlite::Result<()> {
-    let tx = db.unchecked_transaction()?;
-    // Preserve routes and reserved names from the pre-release pairing prototype.
-    // A conflicting destination aborts the transaction rather than merging grants.
-    if tx.table_exists(Some("main"), "app_endpoints")? {
-        tx.execute_batch(
-            "ALTER TABLE app_endpoints RENAME TO client_participants;
-             ALTER TABLE app_projects RENAME TO client_projects;
-             DROP TRIGGER app_name_reserved;
-             DROP TRIGGER app_name_free;
-             DROP TRIGGER app_no_delivery;",
-        )?;
-    }
-    tx.execute_batch(include_str!("../history-v3.sql"))?;
-    tx.commit()
-}
-
 impl Broker {
     pub fn is_history(&self, name: &str) -> R<bool> {
         Ok(self

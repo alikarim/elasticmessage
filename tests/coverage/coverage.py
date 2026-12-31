@@ -46,7 +46,9 @@ def code_at(code):
 def rust_tests():
     out = {}
     for f in sorted((ROOT / "crates").glob("*/tests/*.rs")):
-        for m in re.finditer(r"#\[test\]\s*fn (\w+)", f.read_text()): out[m[1]] = (f.parent.parent.name, f.stem)
+        for m in re.finditer(r"#\[test\]\s*fn (\w+)", f.read_text()):
+            if m[1] in out: raise SystemExit(f"ambiguous test name {m[1]} in {f} and {out[m[1]]}")
+            out[m[1]] = (f.parent.parent.name, f.stem)
     return out
 TRACES = {f.stem: [json.loads(l) for l in f.read_text().split("\n") if l] for f in sorted((HERE.parent / "behaviour/vectors").glob("*.jsonl"))}
 MESSAGES = [json.loads(l) for l in (HERE.parent / "messages/cases.jsonl").read_text().split("\n") if l] # not splitlines, which also splits at U+2028

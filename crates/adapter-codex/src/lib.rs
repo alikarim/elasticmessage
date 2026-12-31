@@ -51,6 +51,7 @@ fn start(c: &Client, l: &Launch) -> anyhow::Result<(Server, Command)> {
     let theirs: Vec<String> = args.windows(2).filter(|w| w[0] == "-c" || w[0] == "--config").flat_map(|w| w.to_vec()).collect();
     let log = private_file(&run.join("codex.log"), false)?;
     let mut guarded = Command::new(guard);
+    l.prepare_host(&mut guarded);
     em_client::brief::for_host(&mut guarded);
     let server = guarded.args(by).args(["codex", "app-server", "--listen", &addr]).args(&theirs).args(&ours).stdin(Stdio::piped()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn().context("could not start codex")?;
     let mut x = Server { server, sock };

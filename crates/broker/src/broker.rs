@@ -158,7 +158,7 @@ impl Broker {
             db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))?;
         }
         db.execute_batch(crate::reach::SCHEMA)?;
-        history::install(&db)?;
+        crate::migrations::install_history(&db)?;
         crate::cursor::install(&db)?;
         Ok(Broker {
             db,
