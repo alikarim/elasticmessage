@@ -811,13 +811,13 @@
 <tr>
 <td><strong>EM-HST-003</strong><br>Verified</td>
 <td>A history sender can ask, inform and cancel only its own questions in scope</td>
-<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L96">broker/broker/history.rs:check_history_sender</a></td>
+<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L119">broker/broker/history.rs:check_history_sender</a></td>
 <td><strong>positive:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">both_sender_modes_use_the_same_draft_and_cancel_rules</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">followups_keep_the_thread_and_obey_the_hop_limit</a><br><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">scope_covers_every_recipient_and_the_original_question</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">refused_history_send_still_commits_elapsed_limits</a></td>
 </tr>
 <tr>
 <td><strong>EM-HST-004</strong><br>Verified</td>
 <td>Refuse requests to history recipients and reject the whole note if it sets a delivery deadline for one</td>
-<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L75">broker/broker/history.rs:check_history_recipient</a></td>
+<td><a href="delivery.html#receipt-modes">Receipt modes</a><br><a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/src/broker/history.rs#L98">broker/broker/history.rs:check_history_recipient</a></td>
 <td><strong>negative:</strong> <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">history_receipt_refuses_deadlines_for_the_whole_send</a></td>
 </tr>
 <tr>

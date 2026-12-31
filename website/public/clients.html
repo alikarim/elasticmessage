@@ -96,6 +96,12 @@ connect without a terminal, as for <code>messages.list</code>.</p>
 <td>One page of routes, below</td>
 </tr>
 <tr>
+<td><code>client.receipt</code></td>
+<td>Operator reader</td>
+<td><code>{&quot;scope&quot;:{&quot;name&quot;:&quot;tester&quot;,&quot;project&quot;:&quot;/work/shop&quot;},&quot;id&quot;:&quot;msg_ABCDEF123456&quot;}</code></td>
+<td>The stored message or a lookup state, below</td>
+</tr>
+<tr>
 <td><code>client.close</code></td>
 <td>Approved program on an open connection</td>
 <td><code>{}</code></td>
@@ -218,9 +224,30 @@ The ordinary eight-hop limit applies.</p>
 <pre><code class="language-json">{&quot;id&quot;:&quot;msg_ABCDEF123457&quot;,&quot;kind&quot;:&quot;inform&quot;,&quot;reply_to&quot;:&quot;msg_ABCDEF123456&quot;,&quot;to&quot;:[&quot;dev&quot;],&quot;parts&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;The empty-input test passed.&quot;}]}
 </code></pre>
 <p>Record the returned ID. The broker can recognize an identical open question
-even with a different ID. To recover a lost send response, repeat the same
-ID and content. For genuinely distinct questions include a distinct reference
-in the text. A send receipt does not establish delivery.</p>
+even with a different ID. For genuinely distinct questions include a distinct
+reference in the text. A send receipt does not establish delivery.</p>
+<h3 id="recovering-a-lost-response">Recovering a lost response</h3>
+<p>The optional local <code>client.receipt</code> call looks up the supplied send ID,
+including a repeat of a question that has since closed. It works after
+revocation. It grants no access to send and changes no messages. Send
+one request at a time and finish or close the sending connection before
+checking. The result echoes the supplied <code>id</code> and has one of three states.</p>
+<ul>
+<li><code>stored</code> includes the original <code>message</code> in the same form as
+<code>messages.list</code>. Its ID can differ for a repeat. Match the sender,
+recipients, kind, parts and parent before clearing a draft.</li>
+<li><code>unsettled</code> means no matching record was found but another bound socket
+could still commit a send in this scope. Wait for it to finish or close,
+then check again. An idle bound socket also counts.</li>
+<li><code>absent</code> means the broker has no saved send for that ID and no other
+socket bound to this grant. The check is ordered after previous calls
+on the same connection. It cannot rule out a future submission. Serialize
+checks with sends in the client, including across window reloads.</li>
+</ul>
+<p>A different participant or project cannot claim the stored message.
+A server without this lookup returns <code>unknown_method</code>. Absence from
+<code>messages.list</code> alone is inconclusive. If retrying, use the same ID
+and content.</p>
 <p>An agent can answer or decline a client question, or send <code>inform</code>
 (<code>tell</code>) to a registered route. It cannot ask the client a question
 that opens a new obligation. If clarification is needed, put the question

@@ -55,6 +55,29 @@ impl Broker {
         self.rows("SELECT name,project FROM client_projects WHERE (name,project) > (?,?) ORDER BY name,project LIMIT ?",params![name,project,limit],|r|Ok((r.get(0)?,r.get(1)?)))
     }
 
+    /// A repeated question's supplied ID is in names, even after the original
+    /// question closes. Revoking a route must not erase its history.
+    pub fn client_receipt(&self, name: &str, project: &str, id: &str) -> R<Option<Message>> {
+        self.check_client_name(name)?;
+        if !id_ok(id, "msg_") {
+            return refuse("invalid", "supply the message id used when sending");
+        }
+        let first: Option<String> =
+            self.one("SELECT first FROM names WHERE id=?", [id], |r| r.get(0))?;
+        let Some(message) = self.message(first.as_deref().unwrap_or(id))? else {
+            return Ok(None);
+        };
+        if message.from != name || !self.is_history(name)? {
+            return refuse("not_yours", "this is not a message from that participant");
+        }
+        for recipient in &message.to {
+            if !self.in_project(recipient, project)? {
+                return refuse("not_yours", "this message belongs to another project");
+            }
+        }
+        Ok(Some(message))
+    }
+
     fn check_route(&self, name: &str, project: &str) -> R<()> {
         if self
             .one(

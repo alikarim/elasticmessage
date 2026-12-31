@@ -46,6 +46,12 @@ impl Scope {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Receipt {
+    scope: Value,
+    id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Reference {
     request: String,
 }
@@ -291,6 +297,23 @@ impl State {
         }
         match method {
             "client.list" => self.clients.list(&self.b, p),
+            "client.receipt" => {
+                let Receipt { scope, id } = read(p)?;
+                let scope = Scope::parse(scope)?;
+                if let Some(message) = self.b.client_receipt(&scope.name, &scope.project, &id)? {
+                    return Ok(json!({"state":"stored","id":id,"message":message}));
+                }
+                // Each bound Link owns one Weak<Grant> until its connection
+                // exits. Only client.open can add one, under this same lock.
+                // A send on another link may be waiting to take the lock.
+                // Frames on this link are handled in order.
+                let unsettled = self.clients.grants.iter().any(|g| {
+                    g.scope == scope
+                        && Arc::weak_count(g)
+                            > usize::from(std::ptr::eq(Arc::as_ptr(g), link.grant.as_ptr()))
+                });
+                Ok(json!({"state":if unsettled { "unsettled" } else { "absent" },"id":id}))
+            }
             "client.open" => self
                 .clients
                 .open(&self.b, process, socket, link, p, elapsed),

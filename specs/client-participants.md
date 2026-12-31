@@ -48,6 +48,7 @@ connect without a terminal, as for `messages.list`.
 | `client.inspect` | Terminal operator | `{"request":"…"}` | `{"name":"tester","project":"/work/shop","pid":4312,"program":"/opt/bin/check","existing":false}` |
 | `client.allow` | Terminal operator | `{"request":"…"}` | `null` after registering the route and granting the process access |
 | `client.list` | Operator reader | `{}` or `{"after":{"name":"tester","project":"/work/shop"}}` | One page of routes, below |
+| `client.receipt` | Operator reader | `{"scope":{"name":"tester","project":"/work/shop"},"id":"msg_ABCDEF123456"}` | The stored message or a lookup state, below |
 | `client.close` | Approved program on an open connection | `{}` | `null` after withdrawing that grant on all its connections |
 | `client.revoke` | Terminal operator | Same name and project as `client.open` | `null` after removing the route, grant and pending pairing for that scope |
 
@@ -168,9 +169,32 @@ The ordinary eight-hop limit applies.
 ```
 
 Record the returned ID. The broker can recognize an identical open question
-even with a different ID. To recover a lost send response, repeat the same
-ID and content. For genuinely distinct questions include a distinct reference
-in the text. A send receipt does not establish delivery.
+even with a different ID. For genuinely distinct questions include a distinct
+reference in the text. A send receipt does not establish delivery.
+
+### Recovering a lost response
+
+The optional local `client.receipt` call looks up the supplied send ID,
+including a repeat of a question that has since closed. It works after
+revocation. It grants no access to send and changes no messages. Send
+one request at a time and finish or close the sending connection before
+checking. The result echoes the supplied `id` and has one of three states.
+
+- `stored` includes the original `message` in the same form as
+  `messages.list`. Its ID can differ for a repeat. Match the sender,
+  recipients, kind, parts and parent before clearing a draft.
+- `unsettled` means no matching record was found but another bound socket
+  could still commit a send in this scope. Wait for it to finish or close,
+  then check again. An idle bound socket also counts.
+- `absent` means the broker has no saved send for that ID and no other
+  socket bound to this grant. The check is ordered after previous calls
+  on the same connection. It cannot rule out a future submission. Serialize
+  checks with sends in the client, including across window reloads.
+
+A different participant or project cannot claim the stored message.
+A server without this lookup returns `unknown_method`. Absence from
+`messages.list` alone is inconclusive. If retrying, use the same ID
+and content.
 
 An agent can answer or decline a client question, or send `inform`
 (`tell`) to a registered route. It cannot ask the client a question
