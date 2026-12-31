@@ -634,8 +634,7 @@ fn preview_history_names_and_routes_survive_the_server_split() {
     std::fs::create_dir_all(&_dir.0).unwrap();
     let path = _dir.0.join("em.db");
     let db = rusqlite::Connection::open(&path).unwrap();
-    db.execute_batch(include_str!("../../../schemas/broker.sql"))
-        .unwrap();
+    db.execute_batch(include_str!("../src/broker.sql")).unwrap();
     db.execute_batch(include_str!("fixtures/preview-v3.sql"))
         .unwrap();
     db.execute_batch(
@@ -691,7 +690,7 @@ fn preview_history_names_and_routes_survive_the_server_split() {
 #[test]
 fn refused_history_send_still_commits_elapsed_limits() {
     let (w, _, _) = pair();
-    w.b.register_endpoint("reader", "/p").unwrap();
+    w.b.register_client_route("reader", "/p").unwrap();
     let who = Caller::History {
         name: "reader".into(),
         project: "/p".into(),
@@ -725,8 +724,7 @@ fn incomplete_or_mixed_preview_stores_do_not_open_or_lose_routes() {
         std::fs::create_dir_all(&dir.0).unwrap();
         let path = dir.0.join("em.db");
         let db = rusqlite::Connection::open(&path).unwrap();
-        db.execute_batch(include_str!("../../../schemas/broker.sql"))
-            .unwrap();
+        db.execute_batch(include_str!("../src/broker.sql")).unwrap();
         db.execute_batch(include_str!("fixtures/preview-v3.sql"))
             .unwrap();
         db.execute_batch(

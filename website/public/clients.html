@@ -339,11 +339,6 @@ inserts for client recipients. An older broker at <code>bed59ee</code> can settl
 earlier questions and record expiration and escalation notices. It cannot
 originate client messages or route a new agent note to a client.
 Its older instructions may still suggest asking the sender for clarification.</p>
-<p>On first open of a pairing prototype store, the server copies reserved
-names and project routes through the current constraints and removes the
-prototype tables and guards in one transaction. Incomplete or mixed table
-sets and orphan routes stop the upgrade. Restore a consistent backup before
-retrying. Process approvals still end when the server stops.</p>
 <p>The <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clients.rs">socket tests</a>, <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/em/tests/clock.rs">clock tests</a>
 and <a href="https://github.com/alikarim/elasticmessage/blob/main/crates/broker/tests/broker.rs">broker tests</a> exercise these cases.
 For the downgrade test, supply an unmodified <code>bed59ee</code> executable.</p>

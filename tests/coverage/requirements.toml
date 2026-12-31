@@ -521,7 +521,7 @@ rule = "A mixed note creates deliveries only for acknowledged recipients. A hist
 method = "platform"
 says = ["03: | Acknowledged | A delivery for this recipient. The receiver", "03: | History | The message in durable history, with no claim,", "03: anything. Without a deadline a mixed note creates deliveries", "03: acknowledged recipients. A history sender can still set a", "03: when all recipients confirm delivery."]
 code = "broker/broker.rs:insert"
-positive = ["rust:history_receipt_refuses_deadlines_for_the_whole_send", "rust:offline_endpoint_gets_answers_and_notices_without_waking_a_worker"]
+positive = ["rust:history_receipt_refuses_deadlines_for_the_whole_send", "rust:offline_participant_gets_answers_and_notices_without_waking_a_worker"]
 break-rust = [["crates/broker/src/broker.rs", "if self.is_history(t)? {\n                continue;", "if self.is_history(t)? {\n                break;"], ["crates/broker/src/broker/history.rs", "if d.to.is_empty() {", "if d.to.is_empty() || d.deliver_within_s.is_some() {"], ["crates/broker/src/broker.rs", "if self.is_history(t)? {\n                continue;", "if self.is_history(t)? {\n                return refuse(\"denied\", \"no history receipt\");"]]
 
 [EM-HST-003]
@@ -546,7 +546,7 @@ rule = "A reply closes its question and is readable in durable history even when
 method = "platform"
 says = ["03: An answer and closure of the request commit together even if", "03: is offline. Reading the answer changes neither the request"]
 code = "broker/broker.rs:answer"
-recovery = ["rust:offline_endpoint_gets_answers_and_notices_without_waking_a_worker"]
+recovery = ["rust:offline_participant_gets_answers_and_notices_without_waking_a_worker"]
 positive = ["rust:approved_client_can_ask_and_read_without_becoming_a_worker"]
 break-rust = [["crates/broker/src/broker.rs", "let seq = self.insert(&mut m, content, \"\", if unseen", "if self.is_history(&to)? { return refuse(\"denied\", \"offline\"); } let seq = self.insert(&mut m, content, \"\", if unseen"], ["crates/broker/src/broker.rs", "let mut l = self.rows(&format!(\"SELECT body FROM messages WHERE seq", "self.run(\"UPDATE temp.change_cursor SET rev=rev+1\", [])?; let mut l = self.rows(&format!(\"SELECT body FROM messages WHERE seq"]]
 

@@ -258,12 +258,6 @@ earlier questions and record expiration and escalation notices. It cannot
 originate client messages or route a new agent note to a client.
 Its older instructions may still suggest asking the sender for clarification.
 
-On first open of a pairing prototype store, the server copies reserved
-names and project routes through the current constraints and removes the
-prototype tables and guards in one transaction. Incomplete or mixed table
-sets and orphan routes stop the upgrade. Restore a consistent backup before
-retrying. Process approvals still end when the server stops.
-
 The [socket tests](../crates/em/tests/clients.rs), [clock tests](../crates/em/tests/clock.rs)
 and [broker tests](../crates/broker/tests/broker.rs) exercise these cases.
 For the downgrade test, supply an unmodified `bed59ee` executable.

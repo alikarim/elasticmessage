@@ -128,7 +128,7 @@ impl Clients {
         now: Duration,
     ) -> Result<Value> {
         let scope = Scope::parse(p)?;
-        b.check_endpoint(&scope.name)?;
+        b.check_client_name(&scope.name)?;
         let weak = Arc::downgrade(socket);
         if let Some(p) = self
             .pending
@@ -144,7 +144,10 @@ impl Clients {
         }
         if let Some(g) = self.grants.iter().find(|g| g.scope == scope) {
             if g.process != process {
-                return refuse("denied", "another process holds this endpoint");
+                return refuse(
+                    "denied",
+                    "another process is using this participant name in this project",
+                );
             }
             if link
                 .grant
@@ -218,7 +221,7 @@ impl Clients {
         if self.grants.len() >= MAX_GRANTS {
             return refuse("rate_limited", "too many client grants");
         }
-        b.register_endpoint(&p.scope.name, &p.scope.project)?;
+        b.register_client_route(&p.scope.name, &p.scope.project)?;
         let p = self.pending.swap_remove(i);
         self.grants.push(Arc::new(Grant {
             process: p.process,

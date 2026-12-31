@@ -4,8 +4,7 @@ use rusqlite::Connection;
 fn claim_parent_and_closed_history_survive_reopening() {
     let db = Connection::open_in_memory().unwrap();
     db.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
-    db.execute_batch(include_str!("../../../schemas/broker.sql"))
-        .unwrap();
+    db.execute_batch(include_str!("../src/broker.sql")).unwrap();
     db.execute_batch("
         INSERT INTO agents VALUES('a','project');
         INSERT INTO sessions(id,agent,host,pid,pid_start,state) VALUES('s','a','test',1,1,'idle');
@@ -28,7 +27,7 @@ fn claim_parent_and_closed_history_survive_reopening() {
             )
             .is_err()
         );
-        db.execute_batch(include_str!("../../../schemas/guards-v3.sql"))
+        db.execute_batch(include_str!("../src/guards-v3.sql"))
             .unwrap();
     }
     db.execute(

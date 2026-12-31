@@ -228,7 +228,7 @@ fn scope_covers_every_recipient_and_the_original_question() {
 }
 
 #[test]
-fn offline_endpoint_gets_answers_and_notices_without_waking_a_worker() {
+fn offline_participant_gets_answers_and_notices_without_waking_a_worker() {
     let mut w = World::new();
     w.start("b", &[]);
     let mut s = Link::new(&w);

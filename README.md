@@ -205,7 +205,7 @@ We’re looking for independent implementations. If you have to guess how a call
 <details>
 <summary>Explore the design, experiments, and roadmap</summary>
 
-- [Overview](specs/00-overview.md) · [Storage schema](schemas/broker.sql) · [Examples](examples/)
+- [Overview](specs/00-overview.md) · [Storage schema](crates/broker/src/broker.sql) · [Examples](examples/)
 - [Interoperability](specs/06-interop.md) · [Protocol comparisons](specs/protocols/README.md)
 - [Evaluation plan](specs/07-evaluation.md) · [Agent trials](probes/NATIVE.md) · [Shared coding assignment](probes/STAGE3.md) · [Comparison with other ways](probes/COMPARISON.md)
 - [Failure simulations](probes/HARDENING.md) · [Second broker comparison](probes/SECOND-BROKER.md)

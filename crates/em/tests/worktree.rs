@@ -104,6 +104,43 @@ fn wrong_checkout_is_rejected_before_opening_a_session() {
     }
 }
 
+#[test]
+fn claude_cannot_select_a_second_worktree() {
+    let w = World::new();
+    setup(&w);
+    for flag in [
+        "--worktree",
+        "--worktree=one",
+        "-w",
+        "-wfoo",
+        "--cwd",
+        "--cd",
+    ] {
+        let out = Command::new(EM)
+            .current_dir(w.file("proj"))
+            .args([
+                "--home",
+                &w.home(),
+                "run",
+                "claude",
+                "--name",
+                "a",
+                "--worktree",
+                "../linked tree",
+                "--",
+                flag,
+            ])
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success() && err.contains("choose the host directory only once"),
+            "{flag}: {err}"
+        );
+        assert!(!w.file("h/broker.pid").exists());
+    }
+}
+
 // The host fixture invokes this test binary for its app-server process.
 #[test]
 fn worktree_codex_server() {

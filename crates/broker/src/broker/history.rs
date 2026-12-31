@@ -1,4 +1,4 @@
-//! Endpoint names and routes outlive the process, including while a reply is in flight.
+//! Participant names and routes outlive the process, including while a reply is in flight.
 //! A route confers no right to send. The server authenticates the sender.
 use super::*;
 
@@ -13,7 +13,7 @@ impl Broker {
             .is_some())
     }
 
-    pub fn check_endpoint(&self, name: &str) -> R<()> {
+    pub fn check_client_name(&self, name: &str) -> R<()> {
         if !name_ok(name) || matches!(name, "broker" | "user") {
             return refuse(
                 "invalid",
@@ -29,9 +29,9 @@ impl Broker {
         Ok(())
     }
 
-    pub fn register_endpoint(&self, name: &str, project: &str) -> R<()> {
+    pub fn register_client_route(&self, name: &str, project: &str) -> R<()> {
         self.tx(|| {
-            self.check_endpoint(name)?;
+            self.check_client_name(name)?;
             self.run(
                 "INSERT OR IGNORE INTO client_participants(name) VALUES(?)",
                 [name],
@@ -64,7 +64,10 @@ impl Broker {
             )?
             .is_none()
         {
-            return refuse("unknown_recipient", "no such endpoint in this project");
+            return refuse(
+                "unknown_recipient",
+                "no route to this participant in this project",
+            );
         }
         Ok(())
     }
@@ -130,9 +133,9 @@ impl Broker {
         Ok(())
     }
 
-    // An endpoint can span projects. Membership alone is insufficient.
+    // A participant can span projects. Membership alone is insufficient.
     // Only the permanent worker bindings establish the original scope, even
-    // if a route was revoked and the endpoint later paired elsewhere.
+    // if a route was revoked and the participant later paired elsewhere.
     fn check_parent(&self, from: &str, project: &str, id: &str) -> R<()> {
         let Some(parent) = self.message(id)? else {
             return refuse("invalid", "no such parent message");
