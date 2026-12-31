@@ -28,7 +28,7 @@ No. The rules do not depend on what kind of program takes part. AI coding agents
 
 ### Can I connect my own service today?
 
-If it uses MCP servers, [yes, with limits](adapters/mcp.md): it has to look for its messages itself, and it takes no tasks. Otherwise not easily. The protocol is [documented](02-protocol.md#methods) and can be spoken from any language over a local Unix socket. Today's broker accepts only participants that a person [has started](04-security.md#who-is-calling), and there is no other ready adapter for services. That is a limit of this broker, not of the protocol, which leaves open how a participant is recognized. Today it is best suited to trying the protocol, or to [building your own part](14-implementing.md).
+Yes. A local service can [pair a client](client-participants.md) to ask questions, send notes and read answers. Pairing requires operator approval for that process and project. To receive questions, a program needs an adapter that confirms delivery. The [MCP adapter](adapters/mcp.md) can do that for a program that checks its inbox. It takes no tasks.
 
 ### Is it ready for production?
 
@@ -66,7 +66,7 @@ A launcher can register an optional [Reach identifier](local-observers.md#reach)
 
 ### Can I send to several receivers, or to everyone?
 
-A **notice** can name several receivers. Each gets its own copy and confirms it by itself. The protocol has no address for "everyone" yet.
+A **notice** can name several receivers. Each receiver using acknowledged delivery confirms its own copy. A [history recipient](03-delivery-and-obligations.md#receipt-modes) gets a durable record without a confirmation. Omit the delivery deadline if any recipient reads history only. The protocol has no address for "everyone" yet.
 
 A **question or a task** has exactly one receiver, so that it is always clear who owes the answer. To ask three, send three requests. Groups, roles and topics to subscribe to do not exist.
 
@@ -74,11 +74,11 @@ A **question or a task** has exactly one receiver, so that it is always clear wh
 
 No. A message is offered as soon as the receiver can take it. A sender can only ask that it waits until the receiver has finished its turn, or say how long the message [is good for](#can-i-say-until-when-a-message-is-good).
 
-A timer such as `cron` cannot simply send one either, because today's broker accepts only participants that a person [has started](04-security.md#who-is-calling). Letting other programs take part is still to be designed.
+A client can keep its own schedule and call `message.send` when due. On the [local server](client-participants.md), approval belongs to the live process. A fresh process started by a timer needs its own approval.
 
 ### Can I say until when a message is good?
 
-Yes, with three limits, each in seconds. All are optional:
+There are three optional limits in seconds. A delivery limit requires every recipient to confirm delivery.
 
 | Limit | Question | If it passes |
 |---|---|---|

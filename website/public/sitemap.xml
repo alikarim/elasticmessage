@@ -3,15 +3,17 @@
   <url><loc>https://elasticmessage.com/</loc></url>
   <url><loc>https://elasticmessage.com/questions</loc></url>
   <url><loc>https://elasticmessage.com/implement</loc></url>
-  <url><loc>https://elasticmessage.com/interfaces</loc></url>
-  <url><loc>https://elasticmessage.com/observers</loc></url>
+  <url><loc>https://elasticmessage.com/architecture</loc></url>
   <url><loc>https://elasticmessage.com/protocol</loc></url>
   <url><loc>https://elasticmessage.com/delivery</loc></url>
   <url><loc>https://elasticmessage.com/guarantees</loc></url>
   <url><loc>https://elasticmessage.com/broker</loc></url>
-  <url><loc>https://elasticmessage.com/security</loc></url>
   <url><loc>https://elasticmessage.com/versions</loc></url>
   <url><loc>https://elasticmessage.com/interop</loc></url>
+  <url><loc>https://elasticmessage.com/security</loc></url>
+  <url><loc>https://elasticmessage.com/interfaces</loc></url>
+  <url><loc>https://elasticmessage.com/clients</loc></url>
+  <url><loc>https://elasticmessage.com/observers</loc></url>
   <url><loc>https://elasticmessage.com/coverage</loc></url>
   <url><loc>https://elasticmessage.com/conform</loc></url>
   <url><loc>https://elasticmessage.com/traces</loc></url>

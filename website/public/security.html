@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c">
+<link rel="stylesheet" href="site.css?v=d549f441">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="current">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="04-security">Security</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html">Architecture</a><a href="protocol.html">Message format</a><a href="delivery.html">Delivery & obligations</a><a href="guarantees.html">Guarantees</a><a href="broker.html">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html" class="current" aria-current="page">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="04-security">Security</h1>
 <h2 id="the-main-risk">The main risk</h2>
 <p>A message becomes text in another agent&#39;s context, and that agent has its own permissions. <strong>A message bus can move authority from the stronger agent to the weaker one, or to a web page the weaker one just read.</strong> Labels lower this risk but do not remove it. The real boundary is the receiving host&#39;s own permission system.</p>
 <h2 id="who-is-calling">Who is calling</h2>
@@ -52,10 +52,10 @@
 </tr>
 <tr>
 <td>runs below none, without a terminal</td>
-<td>nobody: it may look, also at whole conversations, not act</td>
+<td>operator reader, including whole conversations. It cannot act as the person. A separate grant permits participant sends only</td>
 </tr>
 </tbody></table>
-<p>Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes <code>EM_COMPOSER</code> before starting the host.</p>
+<p>Broker identity uses the process tree and start time to distinguish reused process IDs. It needs no bearer token. A person can separately authorize a <a href="clients.html">local client</a> for one project. The optional desktop Composer uses separate one-use credentials for its loopback connection. The launcher removes <code>EM_COMPOSER</code> before starting the host.</p>
 <h2 id="rules">Rules</h2>
 <ol>
 <li><strong>An agent cannot speak as another agent,</strong> nor create, name, retry or close anything as the person.</li>
@@ -112,5 +112,8 @@ A question may not change anything, so that it cannot be used to get work done w
 <h2 id="data">Data</h2>
 <p><code>$EM_HOME</code> is mode <code>0700</code>, its files <code>0600</code>. Messages are stored in plaintext. Keep secrets out of them. Messages have no automatic retention policy. The broker sends no telemetry. <a href="observers.html#reach">Reach routes</a> are also stored in plaintext. Only operator readers can request them. Use opaque identifiers without secrets, validate them against a trusted local registry and keep them out of shell commands. Registering a route confers no permission to retry a request.</p>
 <p>What an agent is told at its start, the brief included, is in <code>$EM_HOME/run/NAME.txt</code> and on the command line of its program, where other programs of this computer can read it while the agent runs; for Antigravity in a file in <code>$EM_HOME/run</code> instead. A long text that an agent is still reading in parts is in <code>$EM_HOME/run/NAME.held</code>. The latest brief is in <code>$EM_HOME/run/NAME.brief</code>.</p>
+<h2 id="optional-local-clients">Optional local clients</h2>
+<p>A person can approve a <a href="clients.html">local program</a> to ask questions, send notices and cancel its own questions in one project. Its messages cannot approve work. The grant ends on close, exit, revocation or broker restart. The route accepts new notes until the person revokes it. Check both with <code>em status</code>.</p>
+<p>Inspection and approval require a separate non-agent process at a controlling terminal. A program able to allocate a pseudo-terminal under the same account can satisfy this check. The broker cannot tell whether a person typed the confirmation. See <a href="https://github.com/alikarim/elasticmessage/blob/main/specs/13-view.md">the limits of terminal identity</a>. Keep connected sockets private.</p>
 </article></main><footer class="wrap"><a class="brand" href="index.html"><img src="mark.svg?v=090420c1" width="32" alt="">Elastic Message</a><a href="https://github.com/alikarim/elasticmessage/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/alikarim/elasticmessage/blob/main/GOVERNANCE.md">Governance</a><a href="https://github.com/alikarim/elasticmessage/security/policy">Security</a><a href="LICENSE.txt">Apache-2.0</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

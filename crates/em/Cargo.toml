@@ -11,10 +11,11 @@ description = "The em command: a client app with the broker and the adapters bui
 
 [features]
 # The time comes from a file that a test writes. For tests only.
-test-clock = ["em-broker/test-clock", "em-client/test-clock"]
+test-clock = ["em-server/test-clock", "em-client/test-clock"]
 
 [dependencies]
-em-broker = { path = "../broker" }
+em-peer = { path = "../peer" }
+em-server = { path = "../server" }
 em-adapter-agy = { path = "../adapter-agy" }
 em-adapter-claude = { path = "../adapter-claude" }
 em-adapter-codex = { path = "../adapter-codex" }
@@ -32,6 +33,7 @@ name = "clock"
 required-features = ["test-clock"]
 
 [dev-dependencies]
+em-protocol = { path = "../protocol" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 

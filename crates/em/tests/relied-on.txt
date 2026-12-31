@@ -9,7 +9,10 @@ em run claude|codex|agy|pi|model|server --name NAME [--tasks-from A,B] [--brief 
                   Each uses up to 3,000 characters by default. Set EM_EXTENDED_BRIEF=1 at launch for 12,000.
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
-em status [--all] [--json]   agents and open requests
+em client allow REQUEST      approve one local client process in your terminal
+em client revoke NAME PROJECT withdraw sending and new notes for that project
+em client revoke --exact NAME PROJECT use the absolute path from status verbatim
+em status [--all] [--json]   agents, clients and open requests
 em retry ID [ATTEMPT [SEEN]] hand an escalated or interrupted request back to the agent
 em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the numbers after the id in `em status`, if there are any:
                              the attempt, and how many findings there were

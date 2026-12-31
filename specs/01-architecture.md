@@ -1,31 +1,44 @@
 # 01. Architecture
 
+A **client** connects to a server. A **participant** is a named identity
+that sends or receives messages. The **user** controls who may act.
+The rules call the operator who authorizes work and resolves an
+interruption **the person**. A message conveys no operator authority.
+
 ```
-     Client applications                  Adapters
-   CLI · IDE · dashboard          agents · services · tools
-             │                               │
-             │ start, show, retry, close     │ deliver, confirm, report
-             ▼                               ▼
- ═════════════════ Elastic Message protocol ═════════════════
-                            │
-                            ▼
-                          Broker
-                            │
-                            ▼
-                         Storage
+           Clients, including adapters
+                       │
+           Elastic Message protocol
+                       │
+             Server with a broker
+                       │
+                    Storage
 ```
+
+| Layer | Responsibility |
+|---|---|
+| Protocol | Message format, sender and recipient, delivery, obligations, limits and recovery. It specifies what other participants can observe. |
+| Server | Authenticate clients, authorize each operation, enforce the rules and persist the results. The server chooses how to manage accounts, permissions and storage. |
+| Client | Connect, present messages and decide how to use them. An adapter connects a program to its host's inbox or running conversation. |
 
 **The protocol is the only thing that all of them share.** It names no product, vendor, editor, model or programming language. Each part can be replaced alone.
 
-Client applications and adapters talk directly to the broker. A **participant** is a named agent or program that exchanges messages. Its launcher binds the name to a process. An **operator** outside participant launchers can inspect the broker. Starting a session, retrying or closing a request also requires a terminal.
+A client may observe without a name or represent authorized participants.
+Each send has one authenticated sender. The broker checks the sender's
+authority in the relevant scope. The message body cannot choose an identity.
+Both [receipt modes](03-delivery-and-obligations.md#receipt-modes) use
+`message.send`. Only participants using acknowledged delivery can take on an obligation.
 
-An **observer** is an operator client that reads state. A **supervisor** can combine those observations with its own notification policy. These are client roles. The broker retains authority over requests. [Local observers](local-observers.md) describes the optional change cursor and launch routes.
+## The reference local server
 
-| Part | Decides | Holds |
-|---|---|---|
-| **Broker** | *Whether* and *what*: identity, permission, order, obligations, limits | The only lasting state |
-| **Adapter** | *How* and *when*, for one kind of program | Nothing |
-| **Client application** | What to show and when to notify the person | Local settings and refresh cursors |
+The local server uses the operating system account and a private socket.
+It needs no account database. It attributes a session to a launcher and
+can also [pair a client process](client-participants.md) with one name in
+one project. These are local authorization mechanisms. Other servers can
+establish authority differently while enforcing the same message rules.
+
+An [observer](local-observers.md) reads state. A supervisor can combine
+observations with notification policy. Both are client roles.
 
 | Part | Pages |
 |---|---|
@@ -36,13 +49,15 @@ An **observer** is an operator client that reads state. A **supervisor** can com
 
 ## Broker
 
-One for each user. It is the only one that knows what an obligation is, and it does not know how a particular program works. How it stores things is its own choice.
+The broker is the part of the server that decides who owes what. It applies permission checks, commits messages and obligations together, and enforces recovery rules. The reference server runs one broker per local home.
 
 ## Adapter
 
 It connects one kind of program. It reports whether that program is working, idle or blocked, and asks at the right moments: *is there something to put in now?* An adapter that cannot reach the broker stays silent: a broken bus must not break someone's work.
 
 ## A request, end to end
+
+Both participants in this example confirm delivery.
 
 1. `a` sends an `ask` to `b`.
 2. The broker recognizes the caller as `a` and stores the message, a delivery and an open obligation, all together.

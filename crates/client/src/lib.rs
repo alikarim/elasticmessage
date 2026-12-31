@@ -1,14 +1,16 @@
 //! The client SDK. It knows the protocol; it does not know the broker's code, any adapter or any app.
-//! One call, one connection. Hooks run on every tool call, so nothing here waits longer than asked.
+//! Hooks use one-shot calls. Paired clients keep a connection across calls.
 pub mod adapter;
 pub mod brief;
+mod connection;
+pub use connection::{Connection, PairedSession, Pairing};
 pub mod held;
 pub mod taken;
 use em_protocol::VERSION;
 use serde_json::{Value, json};
 use std::{
     ffi::OsString,
-    io::{BufRead, BufReader, Write},
+    io::BufRead,
     os::unix::{
         fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
         net::UnixStream,
@@ -67,10 +69,10 @@ pub fn private_file(p: &Path, append: bool) -> std::io::Result<std::fs::File> {
     Ok(f)
 }
 
-fn validate_reply(a: &Value) -> anyhow::Result<()> {
+fn validate_reply(a: &Value, expected: u64) -> anyhow::Result<()> {
     // em/0.3 requires the request id. Its replies normally omit the version.
     anyhow::ensure!(
-        a["id"] == 1 && a.get("v").is_none_or(|v| v == VERSION),
+        a["id"] == expected && a.get("v").is_none_or(|v| v == VERSION),
         "mismatched broker reply"
     );
     anyhow::ensure!(
@@ -90,6 +92,25 @@ impl std::fmt::Display for RateLimited {
 }
 impl std::error::Error for RateLimited {}
 
+/// A structured refusal lets optional clients distinguish an older broker
+/// from an I/O failure without matching the human-facing explanation.
+#[derive(Debug)]
+pub struct BrokerRefusal {
+    code: i64,
+    message: String,
+}
+impl BrokerRefusal {
+    pub fn is(&self, reason: &str) -> bool {
+        self.code == em_protocol::number(reason)
+    }
+}
+impl std::fmt::Display for BrokerRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl std::error::Error for BrokerRefusal {}
+
 #[derive(Clone)]
 pub struct Client {
     pub home: PathBuf,
@@ -98,25 +119,7 @@ pub struct Client {
 }
 impl Client {
     pub fn call_in(&self, method: &str, params: Value, limit: Duration) -> anyhow::Result<Value> {
-        let mut s = UnixStream::connect(self.home.join("broker.sock"))?;
-        s.set_read_timeout(Some(limit))?;
-        s.set_write_timeout(Some(limit))?;
-        s.write_all(
-            (json!({"v": VERSION, "id": 1, "method": method, "params": params}).to_string() + "\n")
-                .as_bytes(),
-        )?;
-        let l = frames(BufReader::new(s), 16 * 1024 * 1024)
-            .next()
-            .ok_or_else(|| anyhow::anyhow!("broker disconnected before replying"))??;
-        let mut a: Value = serde_json::from_str(&l)?;
-        validate_reply(&a)?;
-        if let Some(m) = a["error"]["message"].as_str() {
-            if a["error"]["code"] == em_protocol::number("rate_limited") && a["error"]["data"]["name"] == "rate_limited" {
-                return Err(RateLimited(m.to_owned()).into());
-            }
-            anyhow::bail!("{m}");
-        }
-        Ok(a["result"].take())
+        self.connect()?.call_in(method, params, limit)
     }
     /// Waits for messages, also across a restart of the broker. None when it is over: replaced, or the session or broker is gone.
     /// `brief`: the person has something to say, see there.
@@ -203,8 +206,18 @@ impl Client {
 }
 /// Agents in one repository, or one folder outside a repository, may talk to each other.
 pub fn project() -> anyhow::Result<String> {
-    let d = std::env::current_dir()?.canonicalize()?;
-    Ok(d.ancestors().find(|p| p.join(".git").exists()).unwrap_or(&d).display().to_string())
+    Ok(project_at(&std::env::current_dir()?)?.display().to_string())
+}
+/// Resolve a supplied directory exactly as for a launch in that directory.
+pub fn project_at(path: &Path) -> std::io::Result<PathBuf> {
+    let d = path.canonicalize()?;
+    if !d.is_dir() {
+        return Err(std::io::ErrorKind::NotADirectory.into());
+    }
+    Ok(d.ancestors()
+        .find(|p| p.join(".git").exists())
+        .unwrap_or(&d)
+        .to_owned())
 }
 /// What an agent is told when it starts. The person can always see it.
 pub fn notice(name: &str, tasks: &[String]) -> String {
@@ -272,7 +285,7 @@ fn reply_contract() {
         json!({"id":1,"result":null}),
         json!({"id":1,"v":VERSION,"error":{"message":"busy"}}),
     ] {
-        validate_reply(&a).unwrap();
+        validate_reply(&a, 1).unwrap();
     }
     for a in [
         json!({"result":1}),
@@ -282,12 +295,13 @@ fn reply_contract() {
         json!({"id":1,"error":{}}),
         json!({"id":1,"result":0,"error":{"message":"bad"}}),
     ] {
-        assert!(validate_reply(&a).is_err());
+        assert!(validate_reply(&a, 1).is_err());
     }
 }
 
 #[test]
 fn check_before_changing_private_paths() {
+    use std::io::Write;
     use std::fs;
     use std::os::unix::fs::symlink;
     let home = std::env::temp_dir().join(format!("em-private-{}", std::process::id()));

@@ -16,6 +16,13 @@ fn packages_use_only_what_they_may() {
         .unwrap();
     let all: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
     let list = all["packages"].as_array().unwrap();
+    let broker = list.iter().find(|p| p["name"] == "em-broker").unwrap();
+    for dep in broker["dependencies"].as_array().unwrap() {
+        if dep["name"] == "libc" {
+            assert_eq!(dep["kind"], "dev", "only the load example uses libc");
+        }
+    }
+    assert!(broker["features"].get("test-clock").is_none());
     let ours = |n: &str| list.iter().any(|p| p["name"] == n);
     let uses: BTreeMap<&str, Vec<&str>> = list
         .iter()
@@ -38,7 +45,8 @@ fn packages_use_only_what_they_may() {
         ("em-protocol", vec![]),
         ("em-clock", vec![]),
         ("em-peer", vec![]),
-        ("em-broker", vec!["em-clock", "em-peer", "em-protocol"]),
+        ("em-broker", vec!["em-protocol"]),
+        ("em-server", vec!["em-broker", "em-clock", "em-peer", "em-protocol"]),
         ("em-client", vec!["em-clock", "em-protocol"]),
         ("em-tools", vec!["em-client", "em-protocol"]),
         ("em-adapter-agy", vec!["em-client"]),
@@ -56,8 +64,10 @@ fn packages_use_only_what_they_may() {
                 "em-adapter-mcp",
                 "em-adapter-model",
                 "em-adapter-pi",
-                "em-broker",
                 "em-client",
+                "em-peer",
+                "em-protocol",
+                "em-server",
                 "em-tools",
             ],
         ),
@@ -67,12 +77,28 @@ fn packages_use_only_what_they_may() {
     assert_eq!(uses, may);
 }
 /// The names of products belong to their adapters and to the app that offers them.
-#[test] fn protocol_broker_client_and_tools_name_no_product() {
+#[test]
+fn shared_packages_name_no_product() {
+    fn check(dir: &std::path::Path) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let file = entry.unwrap();
+            let path = file.path();
+            if file.file_type().unwrap().is_dir() {
+                check(&path);
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap().to_lowercase();
+            for (n, line) in text.lines().enumerate() {
+                for product in ["claude", "codex", "anthropic", "openai", "antigravity", "sona"] {
+                    assert!(!line.contains(product), "{}:{} names {product}", path.display(), n + 1);
+                }
+            }
+        }
+    }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for p in ["protocol", "clock", "peer", "broker", "client", "tools", "adapter-mcp"] { for f in std::fs::read_dir(root.join(p).join("src")).unwrap() {
-        let f = f.unwrap().path(); let t = std::fs::read_to_string(&f).unwrap().to_lowercase();
-        for (n, l) in t.lines().enumerate() { for x in ["claude", "codex", "anthropic", "openai", "antigravity", "sona"] { assert!(!l.contains(x), "{}:{} names {x}", f.display(), n + 1); } }
-    } }
+    for package in ["protocol", "clock", "peer", "broker", "server", "client", "tools", "adapter-mcp"] {
+        check(&root.join(package).join("src"));
+    }
 }
 /// Nobody can set the time of the ordinary program. `clock.rs` finds the same word in the test build, so this looks for the right one.
 #[cfg(not(feature = "test-clock"))]

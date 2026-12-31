@@ -1,4 +1,5 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
+mod client;
 mod composer;
 use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
@@ -20,7 +21,10 @@ const HELP: &str = "em run claude|codex|agy|pi|model|server --name NAME [--tasks
                   Each uses up to 3,000 characters by default. Set EM_EXTENDED_BRIEF=1 at launch for 12,000.
     --resume      continue this agent's last conversation
     --resume-or-new  the same, or a new one if there is none; for programs that start an agent again with the same command
-em status [--all] [--json]   agents and open requests
+em client allow REQUEST      approve one local client process in your terminal
+em client revoke NAME PROJECT withdraw sending and new notes for that project
+em client revoke --exact NAME PROJECT use the absolute path from status verbatim
+em status [--all] [--json]   agents, clients and open requests
 em retry ID [ATTEMPT [SEEN]] hand an escalated or interrupted request back to the agent
 em close ID [ATTEMPT [SEEN]] close a request; nothing more is owed. Copy the numbers after the id in `em status`, if there are any:
                              the attempt, and how many findings there were";
@@ -75,7 +79,8 @@ fn main() {
         a.remove(1);
     }
     let r = match a.first().map(String::as_str) {
-        Some("broker") => em_broker::server::serve(&c.home),
+        Some("client") => client::command(&c, &a[1..]),
+        Some("broker") => em_server::serve(&c.home),
         Some("guard") if a.len() > 1 => std::process::exit(guard(&a[1..])),
         Some(em_client::taken::IN_TIME) => std::process::exit(match em_client::taken::begin(&a[1..], &em_client::taken::records()) { May::Begin => 0, May::Begun => { eprintln!("Not run again: the work of this attempt was begun before, with this same check. If that was you, look at what it has done; then go on, or repeat what failed, without the check. If you do not know of it, do nothing."); 1 } May::TooLate => { eprintln!("Too late: the time in which you may begin is over, and the command after this check was not run. Do not begin. Use the em tool `answer` with outcome `failed`, and say that you did not begin."); 1 } }),
         Some("mcp") => match (a.get(1).map(String::as_str), a.get(2)) { (Some("--as"), Some(n)) => em_tools::through::serve(&c, n), (Some("--page"), Some(n)) => em_tools::serve(&c, n.parse().ok()), _ => em_tools::serve(&c, None) },
@@ -249,11 +254,14 @@ fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
             json!({"all": a.iter().any(|x| x == "--all")}),
         )?,
     );
+    let clients = client::list(c)?;
     if a.iter().any(|x| x == "--json") {
-        println!(
-            "{}",
-            json!({"schema_version": 1, "protocol": "em/0.3", "agents": agents, "requests": reqs})
-        );
+        let mut status =
+            json!({"schema_version": 1, "protocol": "em/0.3", "agents": agents, "requests": reqs});
+        if !clients.is_empty() {
+            status["clients"] = Value::Array(clients);
+        }
+        println!("{status}");
         return Ok(());
     }
     let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
@@ -266,6 +274,7 @@ fn status(c: &Client, a: &[String]) -> anyhow::Result<()> {
             s(g, "state")
         );
     }
+    client::print_status(&clients);
     let (you, rest): (Vec<_>, Vec<_>) = reqs
         .as_array()
         .into_iter()

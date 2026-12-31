@@ -163,7 +163,7 @@ fn poisoned_state_stops_the_broker_instead_of_reusing_it() {
     let child = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "server::limits::poisoned_state_stops_the_broker_instead_of_reusing_it",
+            "limits::poisoned_state_stops_the_broker_instead_of_reusing_it",
             "--nocapture",
         ])
         .env(CHILD, "1")

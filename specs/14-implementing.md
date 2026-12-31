@@ -12,7 +12,7 @@ Elastic Message belongs to no editor, model or vendor, and a participant need no
 
 ## The smallest exchange
 
-`a` asks, `b` answers. Each side sends only the fields that are its own; the broker adds the rest.
+Both sides use acknowledged delivery in this example. `a` asks and `b` answers. Each sends its own fields and the broker adds the rest.
 
 ```
 a → broker   message.send   kind ask, to ["b"], text "Does the parser accept empty input?"
@@ -23,7 +23,7 @@ b → broker   message.send   kind reply, reply_to msg_1, text "Yes, it returns 
              the request is closed. The answer reaches a in the same way, and a owes nothing for it
 ```
 
-The same as stored messages: [ask-and-reply.jsonl](../examples/ask-and-reply.jsonl).
+See the [stored messages](../examples/ask-and-reply.jsonl). If `a` is a [paired client](client-participants.md), both sides still use `message.send`. The answer is available to `a` through history without a delivery claim.
 
 ## Nine rules that are easy to miss
 

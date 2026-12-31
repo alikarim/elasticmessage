@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c">
+<link rel="stylesheet" href="site.css?v=d549f441">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="current">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="14-implementing-elastic-message">Implementing Elastic Message</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html" class="current" aria-current="page">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html">Architecture</a><a href="protocol.html">Message format</a><a href="delivery.html">Delivery & obligations</a><a href="guarantees.html">Guarantees</a><a href="broker.html">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="14-implementing-elastic-message">Implementing Elastic Message</h1>
 <p>Elastic Message belongs to no editor, model or vendor, and a participant need not be an AI agent. Anybody may build a broker, an adapter or a tool for it, in any language. This page says what to build, what to read, and how to test it. You do not need our code.</p>
 <h2 id="choose-what-you-build">Choose what you build</h2>
 <table>
@@ -57,7 +57,7 @@
 </tr>
 </tbody></table>
 <h2 id="the-smallest-exchange">The smallest exchange</h2>
-<p><code>a</code> asks, <code>b</code> answers. Each side sends only the fields that are its own; the broker adds the rest.</p>
+<p>Both sides use acknowledged delivery in this example. <code>a</code> asks and <code>b</code> answers. Each sends its own fields and the broker adds the rest.</p>
 <pre><code>a → broker   message.send   kind ask, to [&quot;b&quot;], text &quot;Does the parser accept empty input?&quot;
              the broker stores it as msg_1, in thread thr_1. b now owes an answer
 b → broker   delivery.take  gets one item: the text to show, and a receipt
@@ -65,7 +65,7 @@ b → broker   delivery.confirm   the text was shown whole. b still owes the ans
 b → broker   message.send   kind reply, reply_to msg_1, text &quot;Yes, it returns an empty tree.&quot;
              the request is closed. The answer reaches a in the same way, and a owes nothing for it
 </code></pre>
-<p>The same as stored messages: <a href="https://github.com/alikarim/elasticmessage/blob/main/examples/ask-and-reply.jsonl">ask-and-reply.jsonl</a>.</p>
+<p>See the <a href="https://github.com/alikarim/elasticmessage/blob/main/examples/ask-and-reply.jsonl">stored messages</a>. If <code>a</code> is a <a href="clients.html">paired client</a>, both sides still use <code>message.send</code>. The answer is available to <code>a</code> through history without a delivery claim.</p>
 <h2 id="nine-rules-that-are-easy-to-miss">Nine rules that are easy to miss</h2>
 <ol>
 <li><strong>Delivered is not answered.</strong> Confirming a delivery never closes a request.</li>

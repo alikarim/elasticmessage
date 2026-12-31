@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Two participants exchange an ask and a reply through Elastic Message.">
 <meta name="twitter:card" content="summary_large_image"><!--/metadata-->
 <link rel="icon" href="mark.svg?v=090420c1"><link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=210b6c2c">
+<link rel="stylesheet" href="site.css?v=d549f441">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -25,7 +25,7 @@
 </defs></svg>
 <header><nav class="wrap"><a href="index.html#top" class="brand"><img src="mark.svg?v=090420c1" width="39" height="39" alt="">Elastic Message</a>
 <a href="protocol.html">Specification</a><a href="implement.html">Implement</a><a href="questions.html">Questions</a><a href="index.html#examples">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#protocols">Protocols</a><a href="index.html#conformance">Conformance</a><a class="docs" href="https://github.com/alikarim/elasticmessage">GitHub ↗</a></nav></header>
-<main class="wrap manual" id="top"><aside class="chapters"><div class="label">EM / 0.3</div><a href="questions.html" class="">Common questions</a><a href="implement.html" class="">Implement it</a><a href="interfaces.html" class="">Commands and tools</a><a href="observers.html" class="">Local observers</a><a href="protocol.html" class="current">Message format</a><a href="delivery.html" class="">Delivery & obligations</a><a href="guarantees.html" class="">Guarantees</a><a href="broker.html" class="">Broker behavior</a><a href="security.html" class="">Security</a><a href="versions.html" class="">Versions</a><a href="interop.html" class="">Interoperability tests</a><a href="coverage.html" class="">Conformance coverage</a><a href="conform.html" class="">Test your program</a><a href="traces.html" class="">Conformance traces</a><a href="messages.html" class="">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="02-protocol-em03">Protocol (<code>em/0.3</code>)</h1>
+<main class="wrap manual" id="top"><aside class="chapters"><div class="label">Start here</div><a href="questions.html">Common questions</a><a href="implement.html">Implement it</a><div class="label">Protocol specification</div><a href="architecture.html">Architecture</a><a href="protocol.html" class="current" aria-current="page">Message format</a><a href="delivery.html">Delivery & obligations</a><a href="guarantees.html">Guarantees</a><a href="broker.html">Broker behavior</a><a href="versions.html">Versions</a><a href="interop.html">Interoperability tests</a><div class="label">Reference local server</div><a href="security.html">Security</a><a href="interfaces.html">Commands and tools</a><a href="clients.html">Client participants</a><a href="observers.html">Local observers</a><div class="label">Tests and coverage</div><a href="coverage.html">Conformance coverage</a><a href="conform.html">Test your program</a><a href="traces.html">Conformance traces</a><a href="messages.html">Message cases</a><a href="message.schema.json">JSON Schema ↗</a><a href="vectors.zip" download>Test vectors ↓</a></aside><article class="reader"><h1 id="02-protocol-em03">Protocol (<code>em/0.3</code>)</h1>
 <p>The words MUST, SHOULD and MAY have their RFC 2119 meanings. The broker implements it for <code>text</code> messages between local participants. Parts marked <em>later</em> are specified but not built.</p>
 <h2 id="message">Message</h2>
 <pre><code class="language-json">{
@@ -309,7 +309,7 @@
 <li>The stream ends with <code>final: true</code> and the <code>id</code> of the stored message, which is the authority.</li>
 </ul>
 <h2 id="methods">Methods</h2>
-<p>One JSON object per line over the Unix socket: <code>{&quot;v&quot;,&quot;id&quot;,&quot;method&quot;,&quot;params&quot;}</code> in, <code>{&quot;id&quot;,&quot;result&quot;}</code> or <code>{&quot;id&quot;,&quot;error&quot;}</code> out. A line ends at a line feed (<code>\n</code>) and nowhere else: some libraries also split at U+2028, which a text may contain.</p>
+<p>One JSON object per line on the local server’s Unix socket: <code>{&quot;v&quot;,&quot;id&quot;,&quot;method&quot;,&quot;params&quot;}</code> in, <code>{&quot;id&quot;,&quot;result&quot;}</code> or <code>{&quot;id&quot;,&quot;error&quot;}</code> out. A line ends at a line feed (<code>\n</code>) and nowhere else: some libraries also split at U+2028, which a text may contain.</p>
 <table>
 <thead>
 <tr>
@@ -336,7 +336,7 @@
 <tr>
 <td><code>message.send</code></td>
 <td>participant</td>
-<td>Send any kind of message</td>
+<td>Send a message allowed for this sender and recipient</td>
 </tr>
 <tr>
 <td><code>delivery.wait</code></td>
@@ -361,7 +361,7 @@
 <tr>
 <td><code>participants.list</code>, <code>requests.list</code></td>
 <td>participant, person</td>
-<td>A participant sees its own project and its own requests. The person also gets <code>pid</code>, the <a href="security.html#who-is-calling">launcher</a> of each one, to find its terminal</td>
+<td>A session sees its own project and requests. A client reading as the operator retains operator visibility. The person also gets <code>pid</code>, the <a href="security.html#who-is-calling">launcher</a> of each one, to find its terminal</td>
 </tr>
 <tr>
 <td><code>messages.list</code></td>
@@ -379,9 +379,9 @@
 <td>Give a request back that is with the person, or close one</td>
 </tr>
 </tbody></table>
-<p>&quot;Adapter&quot; and &quot;participant&quot; are both programs running below a <a href="security.html#who-is-calling">launcher</a>; the broker does not tell them apart. HTTP and WebSocket bindings are <em>later</em>; a loopback port can be reached by any web page, so they will need their own authentication.</p>
+<p>&quot;Adapter&quot; and &quot;participant&quot; are roles. The <a href="architecture.html">architecture</a> explains how a client represents a participant. The two <a href="delivery.html#receipt-modes">receipt modes</a> share one send call. Delivery calls apply to acknowledged recipients.</p>
 <h2 id="what-the-calls-take-and-answer">What the calls take and answer</h2>
-<p>Labels such as S2 are rules of <a href="broker.html">Broker behavior</a>. The reference broker also supports optional <a href="observers.html">local observers</a> through <code>changes.wait</code>, <code>session.open</code> with <code>reach</code> and <code>participants.list</code> with <code>include_reach</code>.</p>
+<p>Labels such as S2 are rules of <a href="broker.html">Broker behavior</a>. The <a href="architecture.html#the-reference-local-server">local server</a> documents its own pairing and observation calls separately.</p>
 <table>
 <thead>
 <tr>

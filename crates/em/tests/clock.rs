@@ -2,16 +2,36 @@
 //! other, so a sleeping computer, a restart and a corrected clock can be played exactly, whatever the speed of the computer.
 //!     cargo test -p em --features test-clock --test clock
 mod world;
+#[path = "world/pairing.rs"]
+mod pairing;
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use world::*;
 
-struct Timed { w: World, file: PathBuf, wall: i64, passed: i64, awake: i64, boot: i64 }
+struct Timed {
+    w: World,
+    file: PathBuf,
+    wall: i64,
+    passed: i64,
+    awake: i64,
+    boot: i64,
+}
 impl Timed {
+    fn empty() -> Self {
+        let mut w = World::new();
+        let file = w.file("clock");
+        w.vars.push(("EM_TEST_CLOCK", file.clone()));
+        let t = Self { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000, boot: 1 };
+        t.write();
+        t
+    }
     /// Two agents. The clock stands still.
     fn new() -> Timed {
-        let mut w = World::new(); let file = w.file("clock"); w.vars.push(("EM_TEST_CLOCK", file.clone()));
-        let mut t = Timed { w, file, wall: 1_800_000_000, passed: 5000, awake: 1000, boot: 1 }; t.write(); t.w.start("a", &[]); t.w.start("b", &["--tasks-from", "a"]); t.pass(1); t
+        let mut t = Self::empty();
+        t.w.start("a", &[]);
+        t.w.start("b", &["--tasks-from", "a"]);
+        t.pass(1);
+        t
     }
     fn write(&self) { let new = self.file.with_extension("new"); std::fs::write(&new, format!("{} {} {} {}", self.wall * 1000, self.passed * 1000, self.awake * 1000, self.boot)).unwrap(); std::fs::rename(new, &self.file).unwrap(); }
     /// Somebody sets the computer's clock: only the time of day changes.
@@ -38,7 +58,7 @@ impl Timed {
     /// A call as this agent, straight to the broker.
     fn call(&self, who: &str, method: &str, params: Value) -> Value { let r = self.reply(who, method, params); assert!(r["error"].is_null(), "{r}"); r["result"].clone() }
     fn reply(&self, who: &str, method: &str, params: Value) -> Value {
-        let f = self.w.file(&em_broker::new_id("q")); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
+        let f = self.w.file(&em_protocol::new_id("q")); std::fs::write(&f, json!({"v": "em/0.3", "id": 1, "method": method, "params": params}).to_string() + "\n").unwrap();
         serde_json::from_str(&self.w.run(who, &format!("{NC} {}/broker.sock < {}", self.w.home(), f.display()))).unwrap()
     }
     fn send(&self, kind: &str, text: &str, life: Option<u32>) -> String { let mut p = json!({"kind": kind, "to": ["b"], "parts": [{"type": "text", "text": text}]}); if let Some(l) = life { p["expires_in_s"] = json!(l); } self.call("a", "message.send", p)["id"].as_str().unwrap().into() }
@@ -252,4 +272,66 @@ fn queued_tasks_survive_throttling_and_cancel_individually() {
         assert!(tasks.iter().any(|r| r["parts"][0]["text"] == format!("inspect {id}") &&
             reply["result"]["content"][0]["text"].as_str().unwrap().starts_with(r["id"].as_str().unwrap())));
     }
+}
+
+#[test]
+fn pairing_expires_but_a_live_grant_outlasts_idle_connections() {
+    use pairing::{Link, approve, scope};
+    let mut t = Timed::empty();
+    t.w.status();
+    let mut s = Link::new(&t.w);
+    let p = scope(&t.w);
+    let pending = s.ok("client.open", p.clone());
+    t.pass(45);
+    assert_eq!(s.ok("client.open", p.clone())["expires_in_s"], 15);
+    t.pass(15);
+    assert_ne!(s.ok("client.open", p.clone())["request"], pending["request"]);
+    approve(&t.w, &mut s, &p);
+    s.disconnect();
+    t.pass(65);
+    let mut s = Link::new(&t.w);
+    assert_eq!(s.ok("client.open", p)["state"], "open");
+    s.ok("client.close", json!({}));
+    drop(s);
+    t.pass(1);
+    // The next tick exits, so there will be no settled signal.
+    t.passed += 64;
+    t.awake += 64;
+    t.wall += 64;
+    t.write();
+    assert!(until(10, || !t.w.file("h/broker.sock").exists()));
+    // Revoking the offline route starts a fresh broker on the same test clock.
+    pairing::operator(&t.w, &["revoke", "sona", t.w.file("proj").to_str().unwrap()]);
+    t.pass(1);
+}
+
+#[test]
+fn a_client_can_follow_up_on_a_broker_notice_for_an_undelivered_note() {
+    use pairing::{Link, approve, scope};
+    let mut t = Timed::new();
+    let mut s = Link::new(&t.w);
+    approve(&t.w, &mut s, &scope(&t.w));
+    let note = s.ok(
+        "message.send",
+        json!({
+            "id":em_protocol::new_id("msg_"), "kind":"inform", "to":["b"],
+            "parts":[{"type":"text","text":"A short-lived note"}], "deliver_within_s":1
+        }),
+    );
+    t.pass(2);
+    let db = rusqlite::Connection::open(t.w.file("h/em.db")).unwrap();
+    let notice: String = db
+        .query_row(
+            "SELECT id FROM messages WHERE sender='broker' AND reply_to=?",
+            [note["id"].as_str().unwrap()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    s.ok(
+        "message.send",
+        json!({
+            "id":em_protocol::new_id("msg_"),"kind":"ask","to":["b"],"reply_to":notice,
+            "parts":[{"type":"text","text":"Did the build start?"}]
+        }),
+    );
 }

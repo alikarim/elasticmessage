@@ -14,7 +14,30 @@ This part is about AI agents. An agent answers its peers reliably only if **the 
 - Where a host shows our text as its own notice, the adapter sends only a signal: "messages are waiting". It does not lend the host's authority to a peer's words.
 - A refusal stands. `em` does not rephrase or reroute a request that was declined.
 
-## Delivery (one per message and recipient)
+## Receipt modes
+
+The sender uses `message.send` in both modes. A send result means the broker
+accepted the message. It does not establish that a recipient read it.
+
+| Recipient | What the broker records | What the recipient can receive |
+|---|---|---|
+| Acknowledged | A delivery for this recipient. The receiver claims the message and confirms when shown. | Notes, requests subject to permission, answers and notices |
+| History | The message in durable history, with no claim, confirmation, reminder or read receipt | Notes, answers to its own questions and broker notices |
+
+History receipt is optional. Where supported, the server determines the
+mode from the authorized participant. A message cannot choose it. A history
+participant may send `ask`, `inform` and cancellation of its own questions.
+It cannot take an obligation. Refuse an incoming `ask` or `task` with
+`denied`. Refuse an `inform` carrying `deliver_within_s` with `invalid` if
+any recipient reads history only. Reject the whole send before storing
+anything. Without a deadline a mixed note creates deliveries only for the
+acknowledged recipients. A history sender can still set a delivery limit
+when all recipients confirm delivery.
+
+An answer and closure of the request commit together even if the requester
+is offline. Reading the answer changes neither the request nor the message.
+
+## Acknowledged delivery
 
 ```
 queued ──take──▶ claimed ──confirm──▶ injected

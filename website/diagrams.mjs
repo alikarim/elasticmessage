@@ -54,7 +54,7 @@ if(new Set(all).size!==18||carried.length!==12) throw Error('The graph names '+a
  const part=(x,name,sub)=>out.push(box(x,36,410,78,{r:14}),text(x+205,70,name,{size:19,weight:650}),text(x+205,95,sub,{size:14.5,fill:MUTED}));
  part(50,'Client applications','CLI · IDE · Dashboard'); part(500,'Adapters','Services · Tools · Agents');
  out.push(arrow(255,114,158),arrow(705,114,158),box(50,158,860,64,{fill:'#fff0e9',stroke:ACCENT,width:2,r:14}),mark(332,173,34),text(378,196.5,'Elastic Message',{size:19,weight:680,fill:'#842800',anchor:'start'}),text(540,196,'em/0.3',{size:15,fill:'#842800',mono:true,anchor:'start'}));
- out.push(arrow(480,222,266),box(270,266,420,60,{r:14}),text(480,291,'Broker',{size:19,weight:650}),text(480,312,'keeps the rules and tracks who owes a reply',{size:13.5,fill:MUTED}));
+ out.push(arrow(480,222,266),box(270,266,420,60,{r:14}),text(480,291,'Server · Broker',{size:19,weight:650}),text(480,312,'keeps the rules and tracks who owes a reply',{size:13.5,fill:MUTED}));
  out.push(arrow(480,326,362),box(270,362,420,40,{r:14}),text(480,388,'Storage',{size:17,weight:600}));
- file('architecture.svg',h,'Architecture of Elastic Message','Client applications and adapters each speak em/0.3 directly to the broker. The broker keeps the state in its storage.',out);
+ file('architecture.svg',h,'Architecture of Elastic Message','Clients and adapters speak em/0.3 to the server. Its broker tracks obligations in durable storage.',out);
 }

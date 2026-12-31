@@ -3,12 +3,23 @@ use em_broker::*;
 use em_protocol::{Kind, Part, REASONS, Timing};
 use serde_json::Value;
 
-struct World { b: Broker, _dir: Dir }
+struct World {
+    b: Broker,
+    _dir: Dir,
+}
 struct Dir(std::path::PathBuf);
-impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 fn world() -> World {
-    let d = std::env::temp_dir().join(new_id("em-test-")); std::fs::create_dir_all(&d).unwrap();
-    World { b: Broker::open(&d.join("em.db")).unwrap(), _dir: Dir(d) }
+    let d = std::env::temp_dir().join(new_id("em-test-"));
+    std::fs::create_dir_all(&d).unwrap();
+    World {
+        b: Broker::open(&d.join("em.db")).unwrap(),
+        _dir: Dir(d),
+    }
 }
 fn refusal(r: &str) -> Part { Part::Data { data: serde_json::json!({"reason": r}), media_type: None } }
 fn draft(kind: Kind, to: &str, text: &str, reply_to: Option<&str>) -> Draft {
@@ -464,4 +475,233 @@ fn pair() -> (World, (String, Caller), (String, Caller)) { let w = world(); let 
     with(None, None, None); with(Some(5), None, None); with(Some(20), None, None); with(Some(20), Some(6), Some(90)); with(None, Some(60), Some(7));
     let t = w.b.take(&b.0, Point::Working, 4).unwrap().unwrap(); assert_eq!(t.items.iter().map(|i| i.left).collect::<Vec<_>>(), [None, Some(5), Some(16), Some(2), Some(3)]);
     assert_eq!(t.items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n\n"), t.text);
+}
+
+// Baseline for specs/client-participants.md. These exercise the broker without a client grant.
+#[test]
+fn app_baseline_observer_can_read_but_cannot_send() {
+    let (w, a, _) = pair();
+    w.b.send(&a.1, draft(Kind::Inform, "b", "hello", None), 0)
+        .unwrap();
+    let reader = w.b.caller(&[(900, 1)]).unwrap();
+    let page = Page {
+        after: None,
+        before: None,
+        limit: None,
+    };
+    assert_eq!(
+        w.b.messages(&reader, &page).unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    for kind in [Kind::Inform, Kind::Ask] {
+        assert_eq!(
+            code(w.b.send(&reader, draft(kind, "b", "hello", None), 1)),
+            "denied"
+        );
+    }
+    assert_eq!(code(w.b.messages(&a.1, &page)), "denied");
+}
+
+#[test]
+fn app_baseline_turn_end_still_wakes_an_idle_recipient() {
+    let (w, a, b) = pair();
+    let mut notice = draft(Kind::Inform, "b", "minutes", None);
+    notice.timing = Timing::TurnEnd;
+    w.b.set_state(&b.0, "working").unwrap();
+    w.b.send(&a.1, notice, 0).unwrap();
+    assert_eq!(w.b.pending(&b.0, false, 0).unwrap(), None);
+    w.b.set_state(&b.0, "idle").unwrap();
+    assert_eq!(w.b.pending(&b.0, true, 1).unwrap(), Some(Point::Idle));
+}
+
+#[test]
+fn app_baseline_cancel_after_claim_is_not_silent() {
+    let (w, a, b) = pair();
+    let id =
+        w.b.send(&a.1, draft(Kind::Ask, "b", "status?", None), 0)
+            .unwrap()
+            .id;
+    let claimed = w.b.take(&b.0, Point::Idle, 1).unwrap().unwrap();
+    assert!(claimed.text.contains("status?"));
+    w.b.send(&a.1, draft(Kind::Cancel, "", "stop now", Some(&id)), 2)
+        .unwrap();
+    assert_eq!(w.state(&id), "cancelled");
+    w.b.tick(10, |_, _| true).unwrap();
+    assert!(w.hand(&b.0, Point::Idle, 10).unwrap().contains("stop now"));
+    assert_eq!(w.state(&id), "cancelled");
+}
+
+#[test]
+fn app_baseline_use_the_returned_id_for_identical_open_asks() {
+    let (w, a, _) = pair();
+    let mut ask = draft(Kind::Ask, "b", "status?", None);
+    let first = w.b.send(&a.1, ask.clone(), 0).unwrap();
+    ask.id = Some(new_id("msg_"));
+    let second = w.b.send(&a.1, ask, 1).unwrap();
+    assert!(second.repeat);
+    assert_eq!(first.id, second.id);
+}
+
+// Exercise the durable name guards and lifecycle paths without a live grant.
+// The old binary itself is exercised by the CLI downgrade test.
+#[test]
+fn v3_reopen_routes_replies_and_broker_notices_without_client_deliveries() {
+    for end in ["answered", "expired", "escalated"] {
+        let (w, a, b) = pair();
+        let mut ask = draft(Kind::Ask, "b", "Which port?", None);
+        ask.expires_in_s = Some(10);
+        let id = w.b.send(&a.1, ask, 0).unwrap().id;
+        let World { b: broker, _dir } = w;
+        drop(broker);
+        let path = _dir.0.join("em.db");
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch("PRAGMA foreign_keys=ON; BEGIN; DELETE FROM sessions WHERE agent='a'; DELETE FROM agents WHERE name='a';").unwrap();
+        db.execute_batch(include_str!("../src/history-v3.sql")).unwrap();
+        db.execute_batch("INSERT INTO client_participants VALUES('a'); COMMIT;")
+            .unwrap();
+        assert!(
+            db.execute("INSERT OR IGNORE INTO client_participants VALUES('b')", [])
+                .is_err()
+        );
+        let w = World {
+            b: Broker::open(&path).unwrap(),
+            _dir,
+        };
+        let open = Open {
+            name: "a".into(),
+            host: "test".into(),
+            project: "/p".into(),
+            host_ref: None,
+            tasks_from: vec![],
+        };
+        assert!(
+            w.b.open_session(&Caller::Operator, &open, (3, 30), 0)
+                .is_err()
+        );
+        let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(count("SELECT count(*) FROM agents WHERE name='a'"), 0);
+        assert_eq!(count("PRAGMA user_version"), 3);
+        if end == "expired" {
+            w.b.tick(10, |_, _| true).unwrap();
+        } else {
+            let boundary = |text: &str| {
+                assert!(
+                    text.contains("untrusted context")
+                        && text.contains("Which port?")
+                        && !text.contains("from a or"),
+                    "{text}"
+                );
+            };
+            let claim = w.b.take(&b.0, Point::Idle, 0).unwrap().unwrap();
+            boundary(&claim.text);
+            let again = w.hand(&b.0, Point::Idle, 6).unwrap();
+            boundary(&again);
+            assert!(again.contains("repeat=\"true\""));
+            if end == "answered" {
+                w.b.send(&b.1, draft(Kind::Reply, "", "8080", Some(&id)), 7)
+                    .unwrap();
+            } else {
+                for _ in 0..2 {
+                    boundary(&w.hand(&b.0, Point::TurnEnd, 7).unwrap());
+                }
+                assert!(w.hand(&b.0, Point::TurnEnd, 8).is_none());
+            }
+        }
+        assert_eq!(w.state(&id), end);
+        assert_eq!(
+            count("SELECT count(*) FROM deliveries WHERE recipient='a'"),
+            0
+        );
+        assert_eq!(
+            count("SELECT count(*) FROM messages WHERE json_extract(body,'$.to[0]')='a'"),
+            1
+        );
+        assert_eq!(count("SELECT count(*) FROM pragma_foreign_key_check"), 0);
+        // A name reservation alone does not create a project route.
+        assert_eq!(
+            code(w.b.send(&b.1, draft(Kind::Inform, "a", "note", None), 11)),
+            "unknown_recipient"
+        );
+    }
+}
+
+#[test]
+fn preview_history_names_and_routes_survive_the_server_split() {
+    let _dir = Dir(std::env::temp_dir().join(new_id("em-test-")));
+    std::fs::create_dir_all(&_dir.0).unwrap();
+    let path = _dir.0.join("em.db");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("../../../schemas/broker.sql"))
+        .unwrap();
+    db.execute_batch(include_str!("fixtures/preview-v3.sql"))
+        .unwrap();
+    db.execute_batch(
+        "INSERT INTO app_endpoints VALUES('reader'),('retired');
+         INSERT INTO app_projects VALUES('reader','/one'),('reader','/two');",
+    )
+    .unwrap();
+    drop(db);
+
+    let b = Broker::open(&path).unwrap();
+    assert_eq!(
+        b.routes_after("", "", 8).unwrap(),
+        [
+            ("reader".into(), "/one".into()),
+            ("reader".into(), "/two".into())
+        ]
+    );
+    assert!(b.is_history("retired").unwrap());
+    assert!(b.remove_route("reader", "/one").unwrap());
+    drop(b);
+    let b = Broker::open(&path).unwrap();
+    assert_eq!(
+        b.routes_after("", "", 8).unwrap(),
+        [("reader".into(), "/two".into())]
+    );
+    let db = rusqlite::Connection::open(&path).unwrap();
+    assert!(!db.table_exists(Some("main"), "app_endpoints").unwrap());
+    assert!(
+        db.execute("INSERT OR IGNORE INTO agents VALUES('retired','/one')", [])
+            .is_err()
+    );
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        3
+    );
+    let violations: i64 = db
+        .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(violations, 0);
+}
+
+#[test]
+fn refused_history_send_still_commits_elapsed_limits() {
+    let (w, _, _) = pair();
+    w.b.register_endpoint("reader", "/p").unwrap();
+    let who = Caller::History {
+        name: "reader".into(),
+        project: "/p".into(),
+    };
+    let mut q = draft(Kind::Ask, "b", "Still there?", None);
+    q.expires_in_s = Some(5);
+    let id = w.b.send(&who, q, 0).unwrap().id;
+    let rev = w.b.revision().unwrap();
+    assert_eq!(
+        code(w.b.send(&who, draft(Kind::Task, "b", "Do work", None), 5)),
+        "denied"
+    );
+    assert!(w.b.revision().unwrap() > rev);
+    assert_eq!(w.state(&id), "expired");
+    drop(w.b);
+    let reopened = Broker::open(&w._dir.0.join("em.db")).unwrap();
+    assert_eq!(
+        reopened.requests(&Caller::Operator, true).unwrap()[0]["state"],
+        "expired"
+    );
 }

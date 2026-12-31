@@ -61,6 +61,7 @@ Correcting a page so that it says what the vectors already demand is not a new v
 | `em/0.2` | 2026-12-21 | First version meant for others |
 | `em/0.2`, corrected | 2026-12-26 | Two gaps are closed. A task that waits needs the permission of the session that gets it ([R7](11-guarantees.md#requests)), and a task that was begun is not declined ([R8](11-guarantees.md#requests)). No message or call has another form, and no recorded trace had another answer, so the version is the same |
 | `em/0.3` | 2026-12-27 | A request says until when it may be delivered, begun and answered. Each asking is an attempt with a number. After an interruption the receiver is asked to look whether the work was done. [What changes](#from-em02-to-em03) |
+| `em/0.3`, optional history receipt | 2026-12-30 | A participant may read replies and notes in history without a delivery loop. Both modes use `message.send`. [Receipt rules](03-delivery-and-obligations.md#receipt-modes) apply where supported. The [local pairing calls](client-participants.md) are a server extension. |
 
 ## From `em/0.2` to `em/0.3`
 

@@ -76,6 +76,26 @@ fn stat(line: &str) -> Option<(i64, bool, i64)> {
     if ["Z", "X", "x"].contains(f.first()?) { return None; }
     Some((f.get(1)?.parse().ok()?, f.get(4)?.parse::<i64>().ok()? != 0, f.get(19)?.parse().ok()?))
 }
+/// A bounded, single-line executable label for terminal prompts. Apply it
+/// both before publishing a label and when reading one from an older broker.
+pub fn program_label(path: &str) -> String {
+    let mut chars = path.chars().map(|c| {
+        if c.is_control()
+            || matches!(c, '\u{061c}' | '\u{200e}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        {
+            '�'
+        } else {
+            c
+        }
+    });
+    let mut label: String = chars.by_ref().take(200).collect();
+    if chars.next().is_some() {
+        label.pop();
+        label.push('…');
+    }
+    label
+}
+
 /// The program file of a process, for the person to read. None if the system does not say.
 #[cfg(target_os = "macos")]
 pub fn program(pid: i64) -> Option<std::path::PathBuf> {
