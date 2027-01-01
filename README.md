@@ -62,7 +62,9 @@ Answering a question twice does little harm. Sending an order twice does. So the
 | `ask`: a question that changes nothing | An answer is owed | The same conversation gets it again. If another one returns, a person decides |
 | `task`: work that may change something | A result is owed | It becomes `uncertain`. The receiver is asked to look whether the work was done. If it was, that closes the task. If not, or if it cannot tell, a person decides whether to give it back or close it |
 
-The broker remembers the request, not the half-finished work. It cannot guarantee that an action outside happens exactly once.
+Suppose a worker writes a build artifact and exits before reporting success. When it returns, it can check the artifact and report `done` without rebuilding. If you [give the task back](specs/12-broker.md#the-person-gives-it-back), the request keeps its ID and the attempt number increases.
+
+A delivery claim lasts five seconds. Its expiry allows another delivery attempt to the receiver. It grants no file lock and does not transfer the task to another worker. A [client receipt](specs/client-participants.md#recovering-a-lost-response) can tell you whether the broker stored a message. To check an external action, look for evidence in the system that performed it. Elastic Message cannot guarantee exactly-once execution there.
 
 ### Three time limits
 
