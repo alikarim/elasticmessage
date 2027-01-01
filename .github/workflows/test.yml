@@ -13,6 +13,7 @@ jobs:
       # The programs once more, with a clock that the test sets.
       - run: cargo test --locked -p em-clock --features test-clock
       - run: cargo test --locked -p em --features test-clock --test clock
+      - run: cargo test --locked -p em-remote --features test-clock
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -24,6 +25,7 @@ jobs:
       - run: cargo test --locked
       - run: cargo test --locked -p em-clock --features test-clock
       - run: cargo test --locked -p em --features test-clock --test clock
+      - run: cargo test --locked -p em-remote --features test-clock
   behaviour:
     runs-on: macos-latest
     timeout-minutes: 30

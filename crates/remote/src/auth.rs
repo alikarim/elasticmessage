@@ -29,8 +29,18 @@ pub struct Principal {
     pub expires: Duration,
 }
 
+/// A known host alone confers neither supervision nor room administration.
+#[derive(Clone, Copy, Default, Eq, PartialEq)]
+pub struct HostScopes {
+    pub supervise: bool,
+    pub admin: bool,
+}
+
 pub trait Authenticator: Send + 'static {
     fn resolve(&self, credential: &Credential) -> Option<&Principal>;
+    fn host_scopes(&self, _credential: &Credential) -> HostScopes {
+        HostScopes::default()
+    }
     fn revoke(&mut self, credential: &Credential);
 }
 

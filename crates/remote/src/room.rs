@@ -1,3 +1,4 @@
+use crate::leases::{Registry, Setup};
 use crate::{Authenticator, Authorizer, Credential, Failure, Principal, auth::Policy};
 use em_broker::Broker;
 use std::{
@@ -16,12 +17,13 @@ type Job = Box<dyn FnOnce(&mut State) + Send>;
 #[derive(Clone)]
 pub struct Room {
     id: Arc<str>,
+    pub(crate) leased: bool,
     jobs: mpsc::SyncSender<Job>,
 }
 
 #[derive(Clone)]
 pub(crate) struct Access {
-    key: Credential,
+    pub key: Credential,
     pub principal: Principal,
     pub closed: Option<watch::Receiver<Option<Failure>>>,
 }
@@ -44,6 +46,8 @@ pub(crate) struct State {
     pub broker: Broker,
     pub room: String,
     pub policy: Policy,
+    pub registry: Option<Registry>,
+    pub delivery: watch::Sender<()>,
     pub epoch: String,
     pub changes: watch::Sender<i64>,
     pending: Vec<Pending>,
@@ -60,14 +64,42 @@ impl State {
     }
 
     pub fn now(&self) -> i64 {
-        (self.origin + em_clock::elapsed().saturating_sub(self.started)).as_secs() as i64
+        self.registry.as_ref().map_or_else(
+            || (self.origin + em_clock::elapsed().saturating_sub(self.started)).as_secs() as i64,
+            |r| r.now_ms / 1000,
+        )
+    }
+
+    pub fn revision(&self) -> Result<i64, Failure> {
+        let broker = self.broker.revision().map_err(|_| Failure::Unavailable)?;
+        broker
+            .checked_add(self.registry.as_ref().map_or(0, |r| r.revision))
+            .ok_or(Failure::Unavailable)
+    }
+
+    fn prepare(&mut self, tick: bool) -> Result<(), Failure> {
+        if let Some(reg) = &mut self.registry {
+            let was = reg.now_ms;
+            reg.advance(&self.broker, tick)?;
+            if tick || was / 1000 != reg.now_ms / 1000 {
+                self.delivery.send_replace(());
+            }
+        } else if tick {
+            self.broker
+                .tick(self.now(), |a, b| self.live.contains(&(a, b)))
+                .map_err(|_| Failure::Unavailable)?;
+        }
+        Ok(())
     }
 
     fn update(&self) -> Result<(), Failure> {
-        let next = self.broker.revision().map_err(|_| Failure::Unavailable)?;
+        let next = self.revision()?;
         self.changes.send_if_modified(|rev| {
             let changed = *rev != next;
             *rev = next;
+            if changed {
+                self.delivery.send_replace(());
+            }
             changed
         });
         Ok(())
@@ -97,6 +129,7 @@ impl State {
         self.sweep();
         // HTTP waits must reauthorize even if no broker row changed.
         self.changes.send_modify(|_| {});
+        self.delivery.send_replace(());
     }
 
     fn run(mut self, jobs: mpsc::Receiver<Job>) {
@@ -106,12 +139,7 @@ impl State {
                 self.sweep();
                 let now = self.now();
                 self.broker.show(em_clock::wall().as_secs() as i64 - now);
-                if self
-                    .broker
-                    .tick(now, |a, b| self.live.contains(&(a, b)))
-                    .is_err()
-                    || self.update().is_err()
-                {
+                if self.prepare(true).is_err() || self.update().is_err() {
                     break;
                 }
                 tick = Instant::now() + TICK;
@@ -191,6 +219,17 @@ impl Room {
         tokens: impl Authenticator,
         members: impl Authorizer,
     ) -> Result<Self, Failure> {
+        Self::start_inner(id, broker, live, tokens, members, None)
+    }
+
+    pub(crate) fn start_inner(
+        id: &str,
+        broker: Broker,
+        live: HashSet<(i64, i64)>,
+        tokens: impl Authenticator,
+        members: impl Authorizer,
+        setup: Option<Setup<'_>>,
+    ) -> Result<Self, Failure> {
         if id.is_empty()
             || id.len() > 128
             || !id
@@ -210,10 +249,16 @@ impl Room {
         {
             return Err(Failure::Denied);
         }
+        let leased = setup.is_some();
+        let registry = setup
+            .map(|cfg| Registry::load(id, &broker, cfg))
+            .transpose()?;
         let latest = broker.latest().map_err(|_| Failure::Unavailable)?;
         let rev = broker.revision().map_err(|_| Failure::Unavailable)?;
         let state = State {
             broker,
+            registry,
+            delivery: watch::channel(()).0,
             room: id.into(),
             policy: Policy {
                 tokens: Box::new(tokens),
@@ -234,6 +279,7 @@ impl Room {
             .map_err(|_| Failure::Unavailable)?;
         Ok(Self {
             id: id.into(),
+            leased,
             jobs,
         })
     }
@@ -248,7 +294,7 @@ impl Room {
         let queued = self
             .jobs
             .try_send(Box::new(move |s| {
-                let outcome = f(s);
+                let outcome = s.prepare(false).and_then(|_| f(s));
                 // A refused send can still advance broker deadlines.
                 let _ = reply.send(s.update().and(outcome));
             }))

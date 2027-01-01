@@ -9,7 +9,11 @@ repository.workspace = true
 homepage.workspace = true
 description = "Single-room loopback HTTPS and WebSocket preview for Elastic Message"
 
+[features]
+test-clock = ["em-clock/test-clock"]
+
 [dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
 em-protocol = { path = "../protocol" }
 em-broker = { path = "../broker" }
 em-clock = { path = "../clock" }
