@@ -10,10 +10,12 @@ homepage.workspace = true
 description = "The em command: a client app with the broker and the adapters built in"
 
 [features]
+remote = ["dep:em-remote"]
 # The time comes from a file that a test writes. For tests only.
 test-clock = ["em-server/test-clock", "em-client/test-clock"]
 
 [dependencies]
+em-remote = { path = "../remote", optional = true }
 em-peer = { path = "../peer" }
 em-server = { path = "../server" }
 em-adapter-agy = { path = "../adapter-agy" }
