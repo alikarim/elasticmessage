@@ -91,7 +91,7 @@ flowchart TD
 A participant name (e.g., `@architect`) is permanently bound to `(room_id, owner_account_id, mode)` until explicitly retired.
 - If Alice owns `@architect` and her session expires, **Bob MUST NOT register `@architect`** and silently inherit Alice’s open obligations.
 - If Alice later starts a new session for `@architect` on her host, it attaches to the same `participant_id` with a new `session_id` and strictly higher `lease_epoch`, resuming obligation continuity cleanly.
-- Reassigning a name after retirement requires an explicit admin action that increments `participant.generation`; retired participants’ historical obligations remain bound to the prior `participant_id` and never silently transfer.
+- Explicit admin retirement advances the name reservation generation. The reference server keeps retired names permanently reserved because the broker addresses inboxes by name. Historical obligations stay with the original `participant_id`. Any implementation supporting reassignment would need an explicit admin action and a distinct, isolated broker identity.
 
 ---
 
@@ -163,6 +163,8 @@ P_effective = P_credential ∩ P_membership ∩ P_participant_mode ∩ P_ownersh
 | **`P_participant_mode`** | **`history` mode** (`Caller::History`) may ONLY `ask`, `inform`, and `cancel` its own open questions. It MUST NOT `answer`, `decline`, send `task`, call `delivery.*`, or submit `request.checked`. **`agent` mode** (`Caller::Agent`) supports acknowledged delivery, `answer`/`decline`, `task` (if authorized), and `request.checked` (debtor only). |
 | **`P_ownership`** | `session.open`, `session.ref`, `session.state`, `session.end`, `host.heartbeat`, and `delivery.*` require `principal.host_id == session.host_id` AND `principal.account_id == participant.owner_account_id`.<br>`request.checked` requires an active `Caller::Agent` session for `obligation.debtor` **only**; the requester MUST NOT submit recovery findings on the debtor’s behalf.<br>`message.send` with `kind = "task"` targeting another account’s participant is **denied by default** unless that participant’s `allow_tasks_from` explicitly lists the sender.<br>`request.retry` and `request.close` require an operator-scoped credential (`operator:decide`, never an agent session token) owned by the responsible account or room `owner` per room policy, and are always audited. |
 | **`P_broker`** | `em-broker` enforces all `em/0.3` rules (`tasks_from`, hop limits, idempotency, attempt/findings version checks, delivery receipts). |
+
+The reference server applies `allow_tasks_from` revocations to the next send, including delegated tasks. New cross-account grants take effect on the recipient’s next `session.open`, subject to that session’s `tasks_from`. Removing and re-adding a sender cannot reactivate an existing session’s old grant.
 
 ### Revocation during active connections
 

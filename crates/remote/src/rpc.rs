@@ -1,6 +1,6 @@
 //! Shared by HTTP and WebSockets. Only the room thread constructs broker callers.
 use crate::{
-    Failure, Room,
+    Failure, Room, agent,
     room::{Access, State},
 };
 use em_broker::{Caller, Draft, Page};
@@ -23,7 +23,7 @@ impl Failure {
     fn name(self) -> &'static str {
         match self {
             Self::Unauthenticated => "unauthenticated",
-            Self::Denied => "denied",
+            Self::Denied | Self::StaleEpoch => "denied",
             Self::RateLimited => "rate_limited",
             Self::TooLarge => "too_large",
             Self::Unavailable => "unavailable",
@@ -32,16 +32,19 @@ impl Failure {
 
     pub(crate) fn reply(self, id: &Value) -> Reply {
         let name = self.name();
+        let mut data = json!({"name":name});
+        if self == Failure::StaleEpoch {
+            data["reason"] = json!("stale_epoch");
+        }
         Reply {
             failure: Some(self),
-            body:
-                json!({"id":id,"error":{"code":number(name),"message":name,"data":{"name":name}}})
-                    .to_string(),
+            body: json!({"id":id,"error":{"code":number(name),"message":name,"data":data}})
+                .to_string(),
         }
     }
 }
 
-type Answer = Result<Value, Refusal>;
+pub(crate) type Answer = Result<Value, Refusal>;
 
 fn encode(id: &Value, answer: Answer) -> Reply {
     let body = match answer {
@@ -66,12 +69,13 @@ struct Frame {
     v: String,
     id: Value,
     method: String,
+    #[serde(deserialize_with = "unique_params")]
     params: Value,
 }
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Wait {
+pub(crate) struct Wait {
     epoch: Option<String>,
     after_rev: Option<u64>,
     seconds: Option<u64>,
@@ -92,7 +96,7 @@ struct Scope {
     project: String,
 }
 
-fn parse<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
+pub(crate) fn parse<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
     serde_json::from_value(value).map_err(|_| Refusal {
         code: "invalid",
         why: "invalid parameters".into(),
@@ -149,19 +153,33 @@ fn page(s: &State, mut p: Page) -> Answer {
     Ok(json!({"messages":rows,"more":more}))
 }
 
-fn participants(s: &State) -> Answer {
-    let raw = s.broker.participants(&Caller::Operator, false)?;
+fn participants(s: &State, sender: Option<&str>) -> Result<Answer, Failure> {
+    let raw = s
+        .broker
+        .participants(&Caller::Operator, false)
+        .map_err(|_| Failure::Unavailable)?;
     let mut rows = Vec::new();
     let mut bytes = 0;
     for row in raw.as_array().into_iter().flatten() {
-        let safe = json!({"name":row["name"],"state":row["state"],"project":s.room,"you":false});
+        let mut safe =
+            json!({"name":row["name"],"state":row["state"],"project":s.room,"you":false});
+        if let Some(r) = &s.registry {
+            let name = row["name"].as_str().ok_or(Failure::Unavailable)?;
+            if !r.active_recipient(name)? {
+                continue;
+            }
+            safe["remote"] = r.overlay(name, sender)?;
+        }
         bytes += safe.to_string().len() + 1;
         if bytes > PAGE_BYTES {
-            return refuse("invalid", "participant list exceeds the remote page budget");
+            return Ok(refuse(
+                "invalid",
+                "participant list exceeds the remote page budget",
+            ));
         }
         rows.push(safe);
     }
-    Ok(Value::Array(rows))
+    Ok(Ok(Value::Array(rows)))
 }
 
 fn receipt(s: &State, sender: &str, p: Value) -> Result<Answer, Failure> {
@@ -195,22 +213,43 @@ fn receipt(s: &State, sender: &str, p: Value) -> Result<Answer, Failure> {
     Ok(Ok(response))
 }
 
+fn history<'a>(s: &State, p: &'a crate::Principal) -> Result<&'a str, Failure> {
+    let name = s.policy.sender(p)?;
+    if let Some(reg) = &s.registry {
+        reg.owned(name, &p.account, "history")?;
+    }
+    Ok(name)
+}
+
 fn send(s: &State, sender: &str, draft: Draft) -> Answer {
     let caller = Caller::History {
         name: sender.into(),
         project: s.room.clone(),
     };
     let sent = s.broker.send(&caller, draft, s.now())?;
+    Ok(self::sent(sent, 0))
+}
+
+pub(crate) fn sent(sent: em_broker::Sent, now: i64) -> Value {
     let mut result = json!({"id":sent.id,"repeat":sent.repeat,"note":sent.note});
     if let Some(Value::Object(facts)) = sent.facts
         && let Some(map) = result.as_object_mut()
     {
         map.extend(facts);
     }
-    Ok(result)
+    if let Some(fields) = result.as_object_mut()
+        && let Some(left) = fields.remove("left")
+    {
+        fields.insert(
+            "left_ms".into(),
+            json!(left.as_i64().map(|l| agent::left_ms(l, now))),
+        );
+    }
+    result
 }
 
-enum Next {
+pub(crate) enum Next {
+    Delivery(agent::Waiting, watch::Receiver<()>),
     Done(Answer),
     Pending(Arc<()>, Box<Draft>),
     Wait(Wait, watch::Receiver<i64>),
@@ -218,7 +257,7 @@ enum Next {
 
 fn observe(s: &State, w: Wait, timeout: bool) -> Result<Next, Failure> {
     let rx = s.changes.subscribe();
-    let rev = s.broker.revision().map_err(|_| Failure::Unavailable)?;
+    let rev = s.revision()?;
     let changed = w.epoch.as_ref() != Some(&s.epoch) || w.after_rev != Some(rev as u64);
     if changed || timeout || w.seconds == Some(0) {
         Ok(Next::Done(Ok(
@@ -232,9 +271,20 @@ fn observe(s: &State, w: Wait, timeout: bool) -> Result<Next, Failure> {
 fn admit(s: &mut State, a: &Access, method: &str, p: Value) -> Result<Next, Failure> {
     s.check(a)?;
     let principal = &a.principal;
+    if method == "message.send" && agent::selector(&p)
+        || s.registry.is_some()
+            && (method.starts_with("session.")
+                || method.starts_with("delivery.")
+                || matches!(
+                    method,
+                    "host.heartbeat" | "request.checked" | "requests.list"
+                ))
+    {
+        return agent::admit(s, a, method, p);
+    }
     let result = match method {
         "message.send" => {
-            let sender = s.policy.sender(principal)?;
+            let sender = history(s, principal)?;
             match parse::<Draft>(p) {
                 Ok(draft) => {
                     let guard = s.reserve(sender, draft.id.clone())?;
@@ -243,11 +293,14 @@ fn admit(s: &mut State, a: &Access, method: &str, p: Value) -> Result<Next, Fail
                 Err(e) => Err(e),
             }
         }
-        "client.receipt" => receipt(s, s.policy.sender(principal)?, p)?,
+        "client.receipt" => receipt(s, history(s, principal)?, p)?,
         "changes.wait" | "participants.list" | "messages.list" if !principal.read => {
             return Err(Failure::Denied);
         }
-        "participants.list" => participants(s),
+        "participants.list" => {
+            let sender = agent::bound_sender(s, a, p)?;
+            participants(s, sender.as_deref())?
+        }
         "messages.list" => {
             parse(if p.is_null() { json!({}) } else { p }).and_then(|page_args| page(s, page_args))
         }
@@ -280,7 +333,14 @@ impl Room {
         self.run(move |s| {
             let _hold = reservation;
             s.check(&access)?;
-            let from = s.policy.sender(&access.principal)?;
+            let from = history(s, &access.principal)?;
+            if let Some(reg) = &s.registry {
+                for dest in &draft.to {
+                    if !reg.active_recipient(dest)? {
+                        return Err(Failure::Denied);
+                    }
+                }
+            }
             Ok(send(s, from, draft))
         })
         .await
@@ -294,6 +354,10 @@ impl Room {
                 Next::Done(answer) => return Ok(answer),
                 Next::Pending(reservation, draft) => {
                     return self.commit(access, reservation, *draft).await;
+                }
+                Next::Delivery(w, mut rx) => {
+                    rx.changed().await.map_err(|_| Failure::Unavailable)?;
+                    next = self.run(move |s| agent::pending(s, &access, w)).await?;
                 }
                 Next::Wait(wait, mut rx) => {
                     let until = start + Duration::from_secs(wait.seconds.unwrap_or(20).min(30));
@@ -344,6 +408,31 @@ impl Room {
             }
         }
     }
+}
+
+// Preserve duplicate detection for identity-bearing keys before a JSON
+// object can collapse them. Nested message content stays protocol data.
+pub(crate) fn unique_params<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Value, D::Error> {
+    struct Params;
+    impl<'de> serde::de::Visitor<'de> for Params {
+        type Value = Value;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("an object or null")
+        }
+        fn visit_unit<E: serde::de::Error>(self) -> Result<Value, E> {
+            Ok(Value::Null)
+        }
+        fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+            let mut fields = serde_json::Map::new();
+            while let Some((key, value)) = map.next_entry::<String, Value>()? {
+                if fields.insert(key, value).is_some() {
+                    return Err(serde::de::Error::custom("duplicate parameter"));
+                }
+            }
+            Ok(Value::Object(fields))
+        }
+    }
+    d.deserialize_any(Params)
 }
 
 fn decode(data: &[u8]) -> Result<Frame, Reply> {

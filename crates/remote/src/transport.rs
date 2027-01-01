@@ -1,6 +1,7 @@
 //! TLS terminates here. Both transports pass original EM frames to Room::dispatch.
 use crate::{
     Credential, Failure, Room,
+    agent::{self, Control},
     room::Access,
     rpc::{MAX_REPLY, MAX_REQUEST, Reply},
 };
@@ -54,7 +55,7 @@ impl Failure {
     fn status(self) -> StatusCode {
         match self {
             Self::Unauthenticated => StatusCode::UNAUTHORIZED,
-            Self::Denied => StatusCode::FORBIDDEN,
+            Self::Denied | Self::StaleEpoch => StatusCode::FORBIDDEN,
             Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
@@ -89,8 +90,8 @@ impl IntoResponse for Failure {
     }
 }
 
-async fn capabilities() -> Response {
-    let caps = json!({
+async fn capabilities(State(c): State<Connection>) -> Response {
+    let mut caps = json!({
         "v": em_protocol::VERSION,
         "auth": ["bearer"],
         "max_frame_bytes": MAX_REQUEST,
@@ -98,6 +99,30 @@ async fn capabilities() -> Response {
         "max_in_flight": IN_FLIGHT,
         "methods": ["message.send", "client.receipt", "messages.list", "participants.list", "changes.wait"]
     });
+    if c.room.leased {
+        caps["presence_ttl_s"] = json!(crate::leases::PRESENCE_MS / 1000);
+        caps["eviction_ttl_s"] = json!(crate::leases::EVICTION_MS / 1000);
+        caps["request_summaries"] = json!(true);
+        if let Some(methods) = caps["methods"].as_array_mut() {
+            methods.extend(
+                [
+                    "session.open",
+                    "session.state",
+                    "session.ref",
+                    "session.end",
+                    "session.evict",
+                    "host.heartbeat",
+                    "delivery.take",
+                    "delivery.confirm",
+                    "delivery.release",
+                    "delivery.wait",
+                    "request.checked",
+                    "requests.list",
+                ]
+                .map(Value::from),
+            );
+        }
+    }
     response(StatusCode::OK, caps.to_string())
 }
 
@@ -145,6 +170,36 @@ async fn rpc(
         c.room.run(move |s| s.check(&access)).await?;
     }
     Ok(result)
+}
+
+async fn control(
+    State(c): State<Connection>,
+    Path(path): Path<std::collections::HashMap<String, String>>,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Body,
+) -> Result<Response, Failure> {
+    let access = login(&c, &path["room"], &uri, &headers).await?;
+    let action = if let Some(sid) = path.get("session") {
+        Control::Evict(sid.clone())
+    } else if uri.path().ends_with("/participants") {
+        Control::Participants
+    } else {
+        Control::Reconcile
+    };
+    let raw = timeout(IO, to_bytes(body, MAX_REQUEST))
+        .await
+        .map_err(|_| Failure::Unavailable)?
+        .map_err(|_| Failure::TooLarge)?;
+    let text = std::str::from_utf8(&raw).map_err(|_| Failure::Denied)?;
+    em_protocol::read(text).map_err(|_| Failure::Denied)?;
+    let args = crate::rpc::unique_params(&mut serde_json::Deserializer::from_str(text))
+        .map_err(|_| Failure::Denied)?;
+    let result = c
+        .room
+        .run(move |s| agent::control(s, &access, action, args))
+        .await?;
+    Ok(response(StatusCode::OK, result.to_string()))
 }
 
 async fn upgrade(
@@ -261,12 +316,18 @@ pub async fn serve(
     let tls = TlsAcceptor::from(Arc::new(config));
     let limit = Arc::new(Semaphore::new(CONNECTIONS));
     let (stop, _) = watch::channel(());
-    let app = Router::new()
+    let mut app = Router::new()
         .route("/healthz", get(|| async { StatusCode::OK }))
         .route("/readyz", get(ready))
         .route("/v0.3/capabilities", get(capabilities))
         .route("/v0.3/rooms/{room}/rpc", post(rpc))
         .route("/v0.3/rooms/{room}/ws", get(upgrade));
+    if room.leased {
+        app = app
+            .route("/v0.3/rooms/{room}/participants", post(control))
+            .route("/v0.3/rooms/{room}/sessions/{session}/evict", post(control))
+            .route("/v0.3/rooms/{room}/reconciliation", post(control));
+    }
     loop {
         let (socket, peer) = listener.accept().await?;
         if !peer.ip().is_loopback() {
