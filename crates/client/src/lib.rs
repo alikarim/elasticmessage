@@ -18,7 +18,7 @@ use std::{
     },
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// What the broker and its helpers write is for its owner only, also if an earlier version left it open to others. A link is not
@@ -195,12 +195,36 @@ impl Client {
         let mut c = Command::new(program);
         c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
         unsafe { c.pre_exec(|| { libc::setsid(); Ok(()) }); }
-        let mut b = c.spawn()?; let mut failed = false;
-        // A new store is written safely in several steps, each of which can take long on a busy disk. A broker that ends
-        // without an error found another one that is starting, so only one that failed ends the waiting.
-        for _ in 0..400 { if up() { break; } if b.try_wait()?.is_some_and(|s| !s.success()) { failed = true; break; } std::thread::sleep(Duration::from_millis(50)); }
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut b = c.spawn()?;
+        let mut retry_at = None;
+        let mut delay = Duration::from_millis(1500);
+        let ready = loop {
+            if up() {
+                break true;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                break false;
+            }
+            if let Some(status) = b.try_wait()? {
+                if !status.success() {
+                    break false;
+                }
+                // The lock holder may be shutting down. Give a starting broker
+                // time to bind before trying again within the original deadline.
+                if now >= *retry_at.get_or_insert(now + delay) {
+                    b = c.spawn()?;
+                    retry_at = None;
+                    delay = (delay * 2).min(Duration::from_secs(6));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
         std::thread::spawn(move || b.wait());
-        if !failed && up() { return Ok(()); }
+        if ready {
+            return Ok(());
+        }
         anyhow::bail!("the broker did not start; see {}", self.home.join("broker.log").display())
     }
 }
