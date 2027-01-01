@@ -7,12 +7,12 @@ Formal state-space model for [specs/remote-servers.md](../remote-servers.md).
 - Persistent participant ownership (`partOwner`) decoupled from ephemeral sessions and leases
 - Two-store crash-consistent registration (`meta.db` journal `prepared -> broker_applied -> idle` <-> `em.db`)
 - Strict half-open lease deadlines (`now < leaseExpires`; expired at `now >= leaseExpires`)
-- Generation fencing (`lease_id`, `lease_epoch`) against partitioned zombie hosts
-- Server crashes and restarts with both known monotonic downtime and uncertain downtime (fail-closed eviction)
-- Independent in-flight external execution (`inFlight`, `externalEffects`) that outlives host termination (`SessionEnd` / `HostSilentCrash`)
-- Check-first findings (`no_evidence_found` vs `confirmed_not_done` vs `confirmed_done`) and the `SafeRetry` invariant (`NoPriorEffect /\ NoOutstandingExecution`)
-
-All eight safety invariants are purely state-derived (zero violation-flag booleans).
+- Parameterized `RestartGrace` extending live leases across known-downtime restarts (`EvictionTtl = 3`, `RestartGrace = 2`)
+- Strictly monotonic physical time (`Prop_MonotonicClocks`) with offset-bounded unknown-downtime jumps
+- Independent authorization observer (`AuthorizedContract`) decoupled from the enforcement predicate (`ValidActive`)
+- Independent unknown-downtime eviction postcondition covering both `online` and `disconnected` leases
+- Independent in-flight external execution (`inFlight`, `externalEffects`) outliving host termination (`SessionEnd` / `HostSilentCrash`)
+- Check-first findings (`no_evidence_found` vs `confirmed_not_done` vs `confirmed_done`) and `SafeRetry` temporal ordering (`NoPriorEffect` established after `NoOutstandingExecution`)
 
 ## Running the exhaustive verifier
 
@@ -22,7 +22,7 @@ Zero external dependencies (Python 3):
 python3 specs/formal/check_model.py
 ```
 
-The checker explores every reachable state via BFS, verifies all eight state-derived safety invariants, and runs twelve genuine guard-removal mutations (weakening or deleting one guard at a time without injecting flags) to confirm every guard protects a real invariant with a minimal counterexample trace.
+The checker explores every reachable state via BFS, verifies all eight safety invariants and strict clock monotonicity on every transition, confirms restart grace genuinely extends live leases, and runs 16 named fault mutations (including shared-predicate weakening, disconnected unknown-downtime retention, older-attempt completion, and a 3-epoch stale-finding check).
 
 ## Running with TLC (TLA+)
 

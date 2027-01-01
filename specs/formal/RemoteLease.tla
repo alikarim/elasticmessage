@@ -2,17 +2,19 @@
 (*
  * Stage 6 formal model for Elastic Message remote servers (specs/remote-servers.md).
  *
- * All eight safety invariants are purely state-derived (zero violation flags).
- * Removing any guard in PrepareOpen, Heartbeat, ServerCrashRestart, DeliverAck,
- * CompleteTask, ReportFinding, or OperatorRetry directly violates a real invariant.
+ * All eight safety invariants are state-derived and evaluated by independent
+ * observer predicates (never sharing implementation guards). Clock monotonicity
+ * (now' >= now /\ realNow' >= realNow) is checked as an explicit action property.
  *
  * Explicitly models:
  *  - Persistent participant ownership (partOwner) decoupled from sessions and leases
  *  - Two-store crash-consistent registration (meta.db journal <-> em.db)
  *  - Strict half-open lease deadlines (valid iff now < leaseExpires; expired at now >= leaseExpires)
- *  - Known vs. uncertain downtime on server restart (uncertain downtime fails closed)
- *  - Independent in-flight external execution (inFlight) that can outlive host termination
- *  - SafeRetry = effectProtected \/ (confirmed_not_done /\ noZombieWork /\ inFlight = {})
+ *  - Parameterized RestartGrace extending valid known-downtime restarts
+ *  - Strictly monotonic physical time with offset-bounded unknown-downtime jumps
+ *  - Independent unknown-downtime eviction postcondition for both online and disconnected leases
+ *  - Independent in-flight external execution (inFlight) outliving host termination
+ *  - SafeRetry temporal ordering: NoPriorEffect established AFTER NoOutstandingExecution
  *)
 EXTENDS Integers, FiniteSets
 
@@ -20,9 +22,10 @@ CONSTANTS
     MaxEpoch,
     MaxAttempt,
     MaxTime,
-    EvictionTtl
+    EvictionTtl,
+    RestartGrace
 
-ASSUME MaxEpoch >= 2 /\ MaxAttempt >= 2 /\ MaxTime >= 4 /\ EvictionTtl >= 2
+ASSUME MaxEpoch >= 2 /\ MaxAttempt >= 2 /\ MaxTime >= 4 /\ EvictionTtl >= 2 /\ RestartGrace >= 1
 
 Accounts == {"alice", "bob"}
 LeaseStates == {"none", "online", "disconnected", "evicted", "ended"}
@@ -30,40 +33,39 @@ ObligationStates == {"open", "accepted", "uncertain", "done", "closed"}
 Findings == {"no_evidence_found", "confirmed_not_done", "confirmed_done"}
 
 VARIABLES
-    now,               \* Server monotonic clock (0..MaxTime)
-    realNow,           \* True physical elapsed time (advances across unknown-downtime reboots)
-    partOwner,         \* Persistent participant owner ("alice")
-    activeEpoch,       \* Authoritative session generation in meta.db (0..MaxEpoch)
-    leaseState,        \* Current lease state in meta.db
-    leaseExpires,      \* Persisted server-clock deadline (valid iff now < leaseExpires)
-    leaseRealExpires,  \* True physical deadline corresponding to leaseExpires
-    evictedEpochs,     \* Subset of 1..MaxEpoch that have ever been ended/evicted/failed-closed
-    brokerSession,     \* Active session generation in em.db (0..MaxEpoch)
-    brokerOwner,       \* Owner recorded on broker session ("none" | "alice" | "bob")
-    journalState,      \* "idle" | "prepared" | "broker_applied"
-    journalEpoch,      \* Pending op generation (0..MaxEpoch)
-    journalOwner,      \* Pending op owner ("none" | "alice" | "bob")
-    hostEpochs,        \* Subset of 1..MaxEpoch still alive locally (may be partitioned zombies)
-    hostWork,          \* Function [1..MaxEpoch -> 0..MaxAttempt]: attempt each live host accepted locally
-    inFlight,          \* Subset of 1..MaxAttempt: external calls already dispatched (outlive host exit!)
-    externalEffects,   \* Count (0..MaxAttempt) of non-deduplicated external effects that landed
-    oblState,          \* Obligation state
-    oblAttempt,        \* Current obligation attempt (1..MaxAttempt)
-    oblOwner,          \* Responsible participant owner ("alice")
-    deliveryAcked,     \* Whether delivery was confirmed (delivery != completion)
-    evidenceMode,      \* Latest check-first finding for current attempt
-    resolvedAttempt,   \* Attempt number that resolved oblState = "done" (0 until done)
-    lastMutEpoch,      \* Epoch of most recent broker mutation (0 if none)
-    lastMutValid       \* Observable server-side authorization tuple at moment of last mutation:
-                       \* TRUE iff broker mutation ran while journal="idle", lease="online",
-                       \* epoch=activeEpoch=brokerSession, epoch \notin evictedEpochs, now < leaseExpires
+    now,                       \* Server monotonic clock (0..MaxTime)
+    realNow,                   \* Strictly monotonic physical clock (offset bounded relative to now)
+    partOwner,                 \* Persistent participant owner ("alice")
+    activeEpoch,               \* Authoritative session generation in meta.db (0..MaxEpoch)
+    leaseState,                \* Current lease state in meta.db
+    leaseExpires,              \* Persisted server-clock deadline (valid iff now < leaseExpires)
+    leaseRealExpires,          \* True physical deadline corresponding to leaseExpires
+    evictedEpochs,             \* Subset of 1..MaxEpoch ever ended/evicted/failed-closed
+    brokerSession,             \* Active session generation in em.db (0..MaxEpoch)
+    brokerOwner,               \* Owner recorded on broker session ("none" | "alice" | "bob")
+    journalState,              \* "idle" | "prepared" | "broker_applied"
+    journalEpoch,              \* Pending op generation (0..MaxEpoch)
+    journalOwner,              \* Pending op owner ("none" | "alice" | "bob")
+    hostEpochs,                \* Subset of 1..MaxEpoch still alive locally (may be partitioned zombies)
+    hostWork,                  \* Function [1..MaxEpoch -> 0..MaxAttempt]: attempt each live host accepted locally
+    inFlight,                  \* Subset of 1..MaxAttempt: external calls already dispatched (outlive host exit!)
+    externalEffects,           \* Count (0..MaxAttempt) of non-deduplicated external effects that landed
+    oblState,                  \* Obligation state
+    oblAttempt,                \* Current obligation attempt (1..MaxAttempt)
+    oblOwner,                  \* Responsible participant owner ("alice")
+    deliveryAcked,             \* Whether delivery was confirmed (delivery != completion)
+    evidenceMode,              \* Latest check-first finding for current attempt
+    resolvedAttempt,           \* Attempt number that resolved oblState = "done" (0 until done)
+    lastMutEpoch,              \* Epoch of most recent broker mutation (0 if none)
+    lastMutValid,              \* Independent observer evaluation (AuthorizedContract) at moment of last mutation
+    lastUnknownEvictOk         \* Independent observer: every unknown-downtime restart evicted any live lease
 
 vars == <<
     now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
     brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
     hostEpochs, hostWork, inFlight, externalEffects,
     oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-    resolvedAttempt, lastMutEpoch, lastMutValid
+    resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
 >>
 
 Init ==
@@ -92,8 +94,9 @@ Init ==
     /\ resolvedAttempt = 0
     /\ lastMutEpoch = 0
     /\ lastMutValid = TRUE
+    /\ lastUnknownEvictOk = TRUE
 
-\* Exact server authorization check for a broker mutation by epoch e.
+\* Implementation enforcement guard for broker mutations by epoch e.
 ValidActive(e) ==
     /\ journalState = "idle"
     /\ e = activeEpoch
@@ -102,6 +105,18 @@ ValidActive(e) ==
     /\ brokerSession = e
     /\ leaseState = "online"
     /\ now < leaseExpires
+
+\* Independent specification observer (never delegates to ValidActive so weakening
+\* ValidActive is detected independently).
+AuthorizedContract(e) ==
+    /\ journalState = "idle"
+    /\ e = activeEpoch
+    /\ e > 0
+    /\ e \notin evictedEpochs
+    /\ brokerSession = e
+    /\ leaseState = "online"
+    /\ now < leaseExpires
+    /\ realNow < leaseRealExpires
 
 \* Step 1 of two-store session.open: prepare journal entry in meta.db.
 PrepareOpen(acct) ==
@@ -117,7 +132,7 @@ PrepareOpen(acct) ==
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         brokerSession, brokerOwner, hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Step 2 of two-store session.open: write session to em.db.
@@ -130,7 +145,7 @@ BrokerApplyOpen ==
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         journalEpoch, journalOwner, hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Step 3 of two-store session.open: commit lease and ownership in meta.db.
@@ -148,7 +163,7 @@ CommitOpen ==
         now, realNow, partOwner, evictedEpochs, brokerSession, brokerOwner,
         hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Network partition: host remains alive locally (keeps epoch and hostWork).
@@ -161,7 +176,7 @@ NetworkDisconnect ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Host heartbeat: renews only if generation matches activeEpoch and lease is strictly unexpired (now < leaseExpires).
@@ -181,7 +196,7 @@ Heartbeat(e) ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Explicit host exit: terminates local host process, but does NOT cancel already inFlight external requests!
@@ -203,7 +218,7 @@ SessionEnd(e) ==
         journalState, journalEpoch, journalOwner,
         inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Local host crashes silently without sending session.end (inFlight external calls still survive!).
@@ -216,7 +231,7 @@ HostSilentCrash(e) ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Monotonic clock tick: lease expires at exact deadline (nextNow >= leaseExpires).
@@ -238,40 +253,41 @@ TickClock ==
         journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Server crash and restart:
-\* - downtimeKnown = TRUE: leases with nextNow >= leaseExpires expire; strictly valid leases get restart grace.
-\* - downtimeKnown = FALSE (reboot / unknown elapsed time): physical realNow may pass EvictionTtl while
-\*   server clock cannot observe it; ALL pre-restart leases MUST fail closed (evicted).
+\* - downtimeKnown = TRUE: leases with nextNow >= leaseExpires expire; strictly valid leases
+\*   extend to at least nextNow + RestartGrace.
+\* - downtimeKnown = FALSE: offset-bounded monotonic physical clock advance; ALL previously live
+\*   leases (online or disconnected) MUST fail closed (evicted).
 ServerCrashRestart(downtimeKnown, advance) ==
-    /\ downtimeKnown \in {TRUE, FALSE}
-    /\ advance \in {0, 1, 2}
-    /\ (downtimeKnown \/ advance = 0)
     /\ now + advance <= MaxTime
     /\ LET nextNow == now + advance
            nextReal == IF downtimeKnown THEN realNow + advance
-                       ELSE IF realNow + EvictionTtl <= MaxTime + EvictionTtl THEN realNow + EvictionTtl ELSE MaxTime + EvictionTtl
+                       ELSE IF realNow - now < EvictionTtl THEN now + EvictionTtl ELSE realNow
            reconciledBroker == IF journalState = "broker_applied" THEN 0 ELSE brokerSession
            reconciledOwner == IF journalState = "broker_applied" THEN "none" ELSE brokerOwner
            hadLive == leaseState \in {"online", "disconnected"}
            expired == hadLive /\ (~downtimeKnown \/ nextNow >= leaseExpires)
            stillValid == hadLive /\ downtimeKnown /\ nextNow < leaseExpires
-           graceDelta == IF stillValid /\ leaseExpires < nextNow + 1 THEN (nextNow + 1) - leaseExpires ELSE 0
+           graceDelta == IF stillValid /\ leaseExpires < nextNow + RestartGrace
+                         THEN (nextNow + RestartGrace) - leaseExpires ELSE 0
+           nextLeaseState == IF expired THEN "evicted" ELSE leaseState
        IN
         /\ now' = nextNow
         /\ realNow' = nextReal
         /\ journalState' = "idle"
         /\ journalEpoch' = 0
         /\ journalOwner' = "none"
-        /\ leaseState' = IF expired THEN "evicted" ELSE leaseState
+        /\ leaseState' = nextLeaseState
         /\ evictedEpochs' = IF expired THEN evictedEpochs \cup {activeEpoch} ELSE evictedEpochs
         /\ leaseExpires' = leaseExpires + graceDelta
         /\ leaseRealExpires' = leaseRealExpires + graceDelta
         /\ brokerSession' = IF expired THEN 0 ELSE reconciledBroker
         /\ brokerOwner' = IF expired THEN "none" ELSE reconciledOwner
         /\ oblState' = IF expired /\ oblState = "accepted" THEN "uncertain" ELSE oblState
+        /\ lastUnknownEvictOk' = IF (~downtimeKnown /\ hadLive) THEN (nextLeaseState = "evicted") ELSE lastUnknownEvictOk
     /\ UNCHANGED <<
         partOwner, activeEpoch, hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
@@ -286,12 +302,12 @@ DeliverAck(e) ==
     /\ ~deliveryAcked
     /\ deliveryAcked' = TRUE
     /\ lastMutEpoch' = e
-    /\ lastMutValid' = ValidActive(e)
+    /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
-        oblState, oblAttempt, oblOwner, evidenceMode, resolvedAttempt
+        oblState, oblAttempt, oblOwner, evidenceMode, resolvedAttempt, lastUnknownEvictOk
        >>
 
 \* Accept obligation after confirmed delivery; host locally remembers it owns oblAttempt.
@@ -303,12 +319,12 @@ AcceptTask(e) ==
     /\ oblState' = "accepted"
     /\ hostWork' = [hostWork EXCEPT ![e] = oblAttempt]
     /\ lastMutEpoch' = e
-    /\ lastMutValid' = ValidActive(e)
+    /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, inFlight, externalEffects,
-        oblAttempt, oblOwner, deliveryAcked, evidenceMode, resolvedAttempt
+        oblAttempt, oblOwner, deliveryAcked, evidenceMode, resolvedAttempt, lastUnknownEvictOk
        >>
 
 \* Live host (even if partitioned or evicted!) dispatches an external side effect for its local work.
@@ -323,11 +339,10 @@ IssueExternal(e) ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* An already-issued external request lands at the external target (independent of host or broker liveness!).
-\* Under non-idempotent targets (effectProtected = FALSE), every landing increments externalEffects.
 ExternalLands(a) ==
     /\ a \in inFlight
     /\ externalEffects < MaxAttempt
@@ -338,7 +353,7 @@ ExternalLands(a) ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Authoritative external cancellation/failure clears an in-flight call without producing an effect.
@@ -350,7 +365,7 @@ ExternalFailedCleanly(a) ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Complete obligation for the current attempt on a valid active lease after the external effect succeeded.
@@ -365,19 +380,18 @@ CompleteTask(e, a) ==
     /\ evidenceMode' = "confirmed_done"
     /\ resolvedAttempt' = a
     /\ lastMutEpoch' = e
-    /\ lastMutValid' = ValidActive(e)
+    /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
-        oblAttempt, oblOwner, deliveryAcked
+        oblAttempt, oblOwner, deliveryAcked, lastUnknownEvictOk
        >>
 
 \* Check-first finding reported by debtor on a valid active lease for current attempt.
 \* - confirmed_done requires externalEffects >= 1
 \* - confirmed_not_done requires externalEffects = 0 AFTER NoOutstandingExecution holds
 \*   (inFlight = {} /\ no zombie host holds unissued work). Checking earlier yields no_evidence_found only.
-\* - no_evidence_found can occur regardless of whether an untraced effect already landed
 ReportFinding(e, a, f) ==
     /\ e \in hostEpochs
     /\ a \in 1..MaxAttempt
@@ -391,18 +405,17 @@ ReportFinding(e, a, f) ==
     /\ oblState' = IF f = "confirmed_done" THEN "done" ELSE "uncertain"
     /\ resolvedAttempt' = IF f = "confirmed_done" THEN a ELSE resolvedAttempt
     /\ lastMutEpoch' = e
-    /\ lastMutValid' = ValidActive(e)
+    /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
-        oblAttempt, oblOwner, deliveryAcked
+        oblAttempt, oblOwner, deliveryAcked, lastUnknownEvictOk
        >>
 
 \* Authorized operator retry requires SafeRetry:
 \*   NoPriorEffect (evidenceMode = "confirmed_not_done")
 \*   AND NoOutstandingExecution (no live host still holding unissued work AND no inFlight external calls).
-\* (When external target provides DuplicateEffectPrevented/idempotency, retry cannot create a second effect.)
 OperatorRetry ==
     /\ oblState = "uncertain"
     /\ oblAttempt < MaxAttempt
@@ -417,7 +430,7 @@ OperatorRetry ==
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
-        oblOwner, resolvedAttempt, lastMutEpoch, lastMutValid
+        oblOwner, resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Authorized operator closes an unresolved uncertain obligation.
@@ -429,9 +442,10 @@ OperatorClose ==
         brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
-        resolvedAttempt, lastMutEpoch, lastMutValid
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
+\* Non-overlapping restart branches match Python's exact transition set.
 Next ==
     \/ \E acct \in Accounts : PrepareOpen(acct)
     \/ BrokerApplyOpen
@@ -441,7 +455,8 @@ Next ==
     \/ \E e \in 1..MaxEpoch : SessionEnd(e)
     \/ \E e \in 1..MaxEpoch : HostSilentCrash(e)
     \/ TickClock
-    \/ \E known \in {TRUE, FALSE}, adv \in {0, 1, 2} : ServerCrashRestart(known, adv)
+    \/ \E adv \in {0, 1, 2} : ServerCrashRestart(TRUE, adv)
+    \/ ServerCrashRestart(FALSE, 0)
     \/ \E e \in 1..MaxEpoch : DeliverAck(e)
     \/ \E e \in 1..MaxEpoch : AcceptTask(e)
     \/ \E e \in 1..MaxEpoch : IssueExternal(e)
@@ -454,7 +469,7 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-(* --- Eight Purely State-Derived Safety Invariants --- *)
+(* --- Eight State-Derived Safety Invariants + Clock Monotonicity Property --- *)
 
 Inv_ObligationNeverVanishes ==
     oblState \in ObligationStates /\ oblOwner = "alice"
@@ -476,10 +491,14 @@ Inv_NoAuthorityInheritance ==
 
 Inv_NoExpiredResurrection ==
     /\ ~(leaseState \in {"online", "disconnected"} /\ activeEpoch \in evictedEpochs)
-    /\ (leaseState = "online") => (now < leaseExpires /\ realNow < leaseRealExpires)
+    /\ (leaseState \in {"online", "disconnected"}) => (now < leaseExpires /\ realNow < leaseRealExpires)
+    /\ lastUnknownEvictOk
 
 Inv_NoOrphanedBrokerSession ==
     (journalState = "idle") =>
         (brokerSession = IF leaseState \in {"online", "disconnected"} THEN activeEpoch ELSE 0)
+
+Prop_MonotonicClocks ==
+    [][now' >= now /\ realNow' >= realNow]_vars
 
 =============================================================================

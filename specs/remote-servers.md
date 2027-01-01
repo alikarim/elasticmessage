@@ -353,15 +353,15 @@ The remote wire envelope uses a **JSON-RPC-style structure with EM-specific vers
 
 ### Eight formal safety invariants
 
-The Stage 6 state machine (`Participant`, `Session`, `LeaseEpoch`, `OperationJournal`, independent in-flight external execution, known/uncertain-downtime crash/restart, and `Obligation`) is formally modeled in [specs/formal/RemoteLease.tla](formal/RemoteLease.tla) and exhaustively verified by [specs/formal/check_model.py](formal/check_model.py) against eight purely state-derived invariants (with genuine guard-removal tests verifying every guard):
+The Stage 6 state machine (`Participant`, `Session`, `LeaseEpoch`, `OperationJournal`, independent in-flight external execution, known/uncertain-downtime crash/restart, and `Obligation`) is formally modeled in [specs/formal/RemoteLease.tla](formal/RemoteLease.tla) and exhaustively verified by [specs/formal/check_model.py](formal/check_model.py) against eight state-derived safety invariants and strict clock monotonicity (`now' >= now` and `realNow' >= realNow`), with a named fault-injection suite covering ownership, fencing, attempt matching, `SafeRetry` temporal ordering, exact deadlines, disconnected/uncertain-downtime restarts, and journal reconciliation:
 
 1. **No obligation vanishes:** An unresolved obligation never silently disappears or transfers ownership.
-2. **No stale-epoch mutation:** Every accepted broker mutation matches an active, online, unexpired `lease_epoch` outside `evictedEpochs` with a reconciled journal.
+2. **No stale-epoch mutation:** An independent authorization observer confirms every accepted broker mutation matches an active, online, unexpired `lease_epoch` outside `evictedEpochs` with a reconciled journal.
 3. **No duplicate external effect under SafeRetry:** External execution never lands more than once (`externalEffects <= 1`), even across partitioned zombies and in-flight external requests outliving host termination.
 4. **Delivery is not completion:** Acknowledging delivery never alone transitions an obligation to completed without confirmed completion evidence and an actual external effect.
-5. **No stale-attempt resolution:** A completed obligation is resolved strictly by its current `oblAttempt`, never a superseded attempt.
+5. **No stale-attempt resolution:** A completed obligation is resolved strictly by its current `oblAttempt`, never a superseded or future attempt.
 6. **No accidental authority inheritance:** Another account never inherits a persistent participant’s ownership or obligations after session expiration.
-7. **No expired-lease resurrection:** Neither a late heartbeat nor a server restart (known or uncertain downtime) resurrects an expired or evicted lease, and an online lease always satisfies `now < leaseExpires`.
+7. **No expired-lease resurrection:** Neither a late heartbeat nor a server restart (known or uncertain downtime) resurrects or retains an expired or evicted lease (`online` or `disconnected`), and all live leases satisfy `now < leaseExpires` and `realNow < leaseRealExpires`.
 8. **No orphaned broker session:** After journal reconciliation, `em.db` never retains an active session without a matching lease in `meta.db`.
 
 ### Local vs. remote applicability
