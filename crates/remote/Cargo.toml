@@ -1,0 +1,31 @@
+[package]
+name = "em-remote"
+version = "0.3.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Single-room loopback HTTPS and WebSocket preview for Elastic Message"
+
+[dependencies]
+em-protocol = { path = "../protocol" }
+em-broker = { path = "../broker" }
+em-clock = { path = "../clock" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+tokio = { version = "1.55.0", default-features = false, features = ["net", "rt", "sync", "time", "macros"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
+tokio-rustls = { version = "0.26.6", default-features = false }
+hyper = { version = "1.13.1", features = ["server", "http1"] }
+hyper-util = { version = "0.1.22", features = ["tokio", "service"] }
+
+[dev-dependencies]
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+tokio = { version = "1.55.0", features = ["io-util"] }
+tokio-tungstenite = "0.30.0"
+futures-util = { version = "0.3.34", features = ["sink"] }
+
+[lints]
+workspace = true

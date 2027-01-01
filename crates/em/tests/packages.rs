@@ -23,6 +23,40 @@ fn packages_use_only_what_they_may() {
         }
     }
     assert!(broker["features"].get("test-clock").is_none());
+    let app = list.iter().find(|p| p["name"] == "em").unwrap();
+    let remote = app["dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["name"] == "em-remote")
+        .unwrap();
+    assert_eq!(remote["optional"], true);
+    assert_eq!(
+        app["features"]["remote"],
+        serde_json::json!(["dep:em-remote"])
+    );
+    let tree = Command::new(env!("CARGO"))
+        .args([
+            "tree",
+            "--offline",
+            "--locked",
+            "-p",
+            "em",
+            "--edges",
+            "normal,build",
+            "--prefix",
+            "none",
+        ])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    assert!(tree.status.success());
+    assert!(
+        !String::from_utf8(tree.stdout)
+            .unwrap()
+            .lines()
+            .any(|line| line.starts_with("em-remote "))
+    );
     let ours = |n: &str| list.iter().any(|p| p["name"] == n);
     let uses: BTreeMap<&str, Vec<&str>> = list
         .iter()
@@ -47,6 +81,7 @@ fn packages_use_only_what_they_may() {
         ("em-peer", vec![]),
         ("em-broker", vec!["em-protocol"]),
         ("em-server", vec!["em-broker", "em-clock", "em-peer", "em-protocol"]),
+        ("em-remote", vec!["em-broker", "em-clock", "em-protocol"]),
         ("em-client", vec!["em-clock", "em-protocol"]),
         ("em-tools", vec!["em-client", "em-protocol"]),
         ("em-adapter-agy", vec!["em-client"]),
@@ -67,6 +102,7 @@ fn packages_use_only_what_they_may() {
                 "em-client",
                 "em-peer",
                 "em-protocol",
+                "em-remote",
                 "em-server",
                 "em-tools",
             ],
@@ -96,7 +132,17 @@ fn shared_packages_name_no_product() {
         }
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for package in ["protocol", "clock", "peer", "broker", "server", "client", "tools", "adapter-mcp"] {
+    for package in [
+        "protocol",
+        "clock",
+        "peer",
+        "broker",
+        "server",
+        "remote",
+        "client",
+        "tools",
+        "adapter-mcp",
+    ] {
         check(&root.join(package).join("src"));
     }
 }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/protocol", "crates/clock", "crates/peer", "crates/broker", "crates/server", "crates/client", "crates/tools", "crates/adapter-claude", "crates/adapter-codex", "crates/adapter-agy", "crates/adapter-pi", "crates/adapter-model", "crates/adapter-mcp", "crates/em", "crates/interop"]
+members = ["crates/protocol", "crates/clock", "crates/peer", "crates/broker", "crates/server", "crates/client", "crates/tools", "crates/adapter-claude", "crates/adapter-codex", "crates/adapter-agy", "crates/adapter-pi", "crates/adapter-model", "crates/adapter-mcp", "crates/em", "crates/interop", "crates/remote"]
 
 [workspace.lints.clippy]
 correctness = { level = "deny", priority = -1 }

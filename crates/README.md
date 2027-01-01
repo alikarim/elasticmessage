@@ -55,6 +55,7 @@ The SDK has [persistent connections and paired sessions](../specs/client-partici
 | [`em-peer`](peer/src/lib.rs) | Which program is calling, as the system says | nothing of ours |
 | [`em-broker`](broker/src/broker.rs) | Delivery, obligations, recovery and the SQLite store | protocol |
 | [`em-server`](server/src/lib.rs) | Local Unix socket, process identity, client approvals, clock and change notifications | broker, clock, peer, protocol |
+| [`em-remote`](remote/README.md) | Single-room loopback HTTPS and WebSocket preview | broker, clock, protocol |
 | [`em-client`](client/src/lib.rs) | The client SDK: calls, waiting, sessions, starting a broker, what an adapter offers | protocol, clock |
 | [`em-tools`](tools/src/lib.rs) | The tools an agent calls, over MCP | protocol, client |
 | [`em-adapter-agy`](adapter-agy/src/lib.rs) | Antigravity CLI (`agy`) | client |
@@ -63,10 +64,10 @@ The SDK has [persistent connections and paired sessions](../specs/client-partici
 | [`em-adapter-pi`](adapter-pi/src/lib.rs) | Pi | client |
 | [`em-adapter-model`](adapter-model/src/lib.rs) | Local Model (`model`) or OpenAI-compatible endpoint (`server`), using a companion `model-agent.mjs` beside em and Node on PATH | client |
 | [`em-adapter-mcp`](adapter-mcp/src/lib.rs) | Any program that uses MCP servers | client, tools, peer |
-| [`em`](em/src/main.rs) | The command-line app, and the one executable with all parts inside | server, client, peer, tools and the six adapters |
+| [`em`](em/src/main.rs) | The command-line app, and the one executable with all parts inside | server, client, peer, tools and the six adapters, with remote as an opt-in build feature |
 | [`em-interop`](interop/src/main.rs) | The test of translations between protocols | protocol |
 
-Only `em-server` calls `em-broker` directly. The server authenticates the caller, reads the clock and passes both to the broker. The broker records changes in the same transaction as the work. The server handles the connections waiting for those changes.
+The local server and the remote preview each call `em-broker` directly. Each server authenticates the caller, reads the clock and passes both to the broker. The broker records changes in the same transaction as the work. The server handles the connections waiting for those changes.
 
 The command, client SDK and adapters talk to the server through the protocol. [A test](em/tests/packages.rs) checks those package boundaries against Cargo and checks that the shared packages name no product.
 
