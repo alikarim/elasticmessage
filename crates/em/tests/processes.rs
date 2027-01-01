@@ -71,6 +71,34 @@ use world::*;
     assert!(ask("em/0.3").contains("result"));
     for v in ["em/0.2", "em/0.1", "em/0.30", "em/1.0", ""] { let r = ask(v); assert!(r.contains("-32602") && r.contains("em/0.3"), "{v}: {r}"); }
 }
+#[test]
+fn a_clean_exit_can_mean_the_previous_broker_is_still_leaving() {
+    use std::os::fd::AsRawFd;
+    let w = World::new();
+    let home = w.file("h");
+    std::fs::create_dir(&home).unwrap();
+    let lock = std::fs::File::create(home.join("broker.lock")).unwrap();
+    assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) }, 0);
+
+    // Signal only after a real broker has lost the lock and exited successfully.
+    let launch = r#"
+        if test -e "$2/lost"; then exec "$1" --home "$2" broker; fi
+        "$1" --home "$2" broker && touch "$2/lost"
+    "#;
+    let c = em_client::Client {
+        home: home.clone(),
+        broker: ["sh", "-c", launch, "test", EM, &w.home()]
+            .map(Into::into)
+            .to_vec(),
+    };
+    let waiting = std::thread::spawn(move || c.ensure());
+    assert!(until(5, || home.join("lost").exists()));
+    assert!(!home.join("broker.sock").exists());
+    drop(lock);
+    waiting.join().unwrap().unwrap();
+    assert!(w.status()["requests"].is_array());
+}
+
 #[test] fn a_broker_without_its_socket_makes_room_for_another() {
     let mut w = World::new(); w.start("a", &[]); w.start("b", &[]); w.tool("a", "ask", json!({"to": "b", "text": "Which port?"})); let first = w.broker();
     std::fs::remove_file(w.dir.join("h/broker.sock")).unwrap();
