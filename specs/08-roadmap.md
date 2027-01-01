@@ -10,7 +10,7 @@ Each stage ends with a measurement. If a stage misses its bar, the cause becomes
 | **3. Measure properly** | Nothing | First part done: [STAGE3.md](../probes/STAGE3.md). Then [hardening without a model](../probes/HARDENING.md) and a [second broker from the specification](../probes/SECOND-BROKER.md). Prepared: the [long benchmark](../probes/long/README.md), privacy, compaction. Left after them: larger models, enough trials for the bars of [07](07-evaluation.md) |
 | **4. More agents** | Antigravity (`agy`), Pi, Kiro, Linux | Antigravity and Pi are [built](adapters/README.md). The broker runs on Linux; the adapters were not tried there with live agents. Kiro not started |
 | **5. A screen** | [View](13-view.md), messaging and decisions | [Sona](https://github.com/alikarim/sona-ide) shows conversations and lets the person compose messages through a participant. Retry and close remain terminal decisions |
-| **6. Cross-machine communication** | Other protocols, other machines | Not started; needs a design for identity between machines. Messages were [translated and carried](10-conformance.md) through other protocols in tests only |
+| **6. Cross-machine communication** | [Remote servers](remote-servers.md), other protocols, other machines | Specified in [remote-servers.md](remote-servers.md) (identity, authorization, lease fencing, crash reconciliation, and conformance `R01–R20`); implementation not started. Messages were [translated and carried](10-conformance.md) through other protocols in tests only |
 
 The rest of stage 4, and stage 6, wait for the result of stage 3. The optional [Reach descriptor](local-observers.md#reach) helps a local supervisor identify a participant on the same computer. It provides no network transport.
 
