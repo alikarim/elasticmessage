@@ -2,9 +2,12 @@
 """
 Exhaustive BFS model checker for specs/formal/RemoteLease.tla.
 
-Verifies all seven Stage 6 safety invariants across every reachable state,
-then runs seven guard-removal mutations to confirm every invariant catches
-a concrete counterexample trace when its guard is weakened.
+Verifies all eight state-derived safety invariants and strict clock monotonicity
+(now' >= now and real_now' >= real_now) using an independent authorization observer
+(AuthorizedContract) decoupled from the implementation guard (ValidActive).
+Also confirms restart grace genuinely extends live leases, runs 15 named fault
+mutations (including shared-guard weakening, disconnected unknown-downtime
+retention, older-attempt completion, and a 3-epoch stale-finding check).
 """
 from __future__ import annotations
 
@@ -12,64 +15,105 @@ from collections import deque
 from dataclasses import dataclass, replace
 import sys
 
-MAX_EPOCH = 2
-MAX_ATTEMPT = 2
-MAX_TIME = 4
-EVICTION_TTL = 2
 ACCOUNTS = ("alice", "bob")
 FINDINGS = ("no_evidence_found", "confirmed_not_done", "confirmed_done")
 
 
 @dataclass(frozen=True)
+class Config:
+    max_epoch: int = 2
+    max_attempt: int = 2
+    max_time: int = 4
+    eviction_ttl: int = 3
+    restart_grace: int = 2
+
+
+@dataclass(frozen=True)
 class State:
     now: int = 0
+    real_now: int = 0
     part_owner: str = "alice"
     active_epoch: int = 0
     lease_state: str = "none"
     lease_expires: int = 0
+    lease_real_expires: int = 0
+    evicted_epochs: frozenset[int] = frozenset()
     broker_session: int = 0
     broker_owner: str = "none"
     journal_state: str = "idle"
     journal_epoch: int = 0
     journal_owner: str = "none"
     host_epochs: frozenset[int] = frozenset()
+    host_work: tuple[int, ...] = (0, 0)
+    in_flight: frozenset[int] = frozenset()
+    external_effects: int = 0
     obl_state: str = "open"
     obl_attempt: int = 1
     obl_owner: str = "alice"
     delivery_acked: bool = False
     evidence_mode: str = "none"
-    stale_mutation: bool = False
-    blind_retry: bool = False
-    stale_attempt_resolve: bool = False
-    resurrected: bool = False
+    resolved_attempt: int = 0
+    last_mut_epoch: int = 0
+    last_mut_valid: bool = True
+    last_unknown_evict_ok: bool = True
 
 
-def valid_active(s: State, epoch: int) -> bool:
+def valid_active(s: State, epoch: int, mutation: str | None = None) -> bool:
+    """Implementation enforcement predicate."""
+    online_ok = True if mutation == "weaken_valid_active_online" else (s.lease_state == "online")
     return (
         s.journal_state == "idle"
         and epoch == s.active_epoch
         and epoch > 0
+        and epoch not in s.evicted_epochs
+        and s.broker_session == epoch
+        and online_ok
+        and s.now < s.lease_expires
+    )
+
+
+def authorized_contract(s: State, epoch: int) -> bool:
+    """Independent specification observer (never calls valid_active)."""
+    return (
+        s.journal_state == "idle"
+        and epoch == s.active_epoch
+        and epoch > 0
+        and epoch not in s.evicted_epochs
         and s.broker_session == epoch
         and s.lease_state == "online"
         and s.now < s.lease_expires
+        and s.real_now < s.lease_real_expires
     )
+
+
+def set_host_work(hw: tuple[int, ...], epoch: int, attempt: int) -> tuple[int, ...]:
+    lst = list(hw)
+    lst[epoch - 1] = attempt
+    return tuple(lst)
 
 
 def invariants(s: State) -> list[str]:
     failures: list[str] = []
     if s.obl_state not in ("open", "accepted", "uncertain", "done", "closed") or s.obl_owner != "alice":
         failures.append("Inv_ObligationNeverVanishes")
-    if s.stale_mutation:
+    if s.last_mut_epoch != 0 and not s.last_mut_valid:
         failures.append("Inv_NoStaleEpochMutation")
-    if s.blind_retry:
-        failures.append("Inv_NoBlindUncertainRetry")
-    if s.obl_state == "done" and s.evidence_mode != "confirmed_done":
+    if s.external_effects > 1:
+        failures.append("Inv_NoDuplicateExternalEffect")
+    if s.obl_state == "done" and (s.evidence_mode != "confirmed_done" or s.external_effects < 1):
         failures.append("Inv_DeliveryNotCompletion")
-    if s.stale_attempt_resolve:
+    if s.obl_state == "done" and s.resolved_attempt != s.obl_attempt:
         failures.append("Inv_NoStaleAttemptResolution")
     if s.part_owner != "alice" or s.broker_owner not in ("none", "alice"):
         failures.append("Inv_NoAuthorityInheritance")
-    if s.resurrected or (s.lease_state == "online" and s.now >= s.lease_expires):
+    if (
+        (s.lease_state in ("online", "disconnected") and s.active_epoch in s.evicted_epochs)
+        or (
+            s.lease_state in ("online", "disconnected")
+            and (s.now >= s.lease_expires or s.real_now >= s.lease_real_expires)
+        )
+        or not s.last_unknown_evict_ok
+    ):
         failures.append("Inv_NoExpiredResurrection")
     expected_broker = s.active_epoch if s.lease_state in ("online", "disconnected") else 0
     if s.journal_state == "idle" and s.broker_session != expected_broker:
@@ -77,15 +121,15 @@ def invariants(s: State) -> list[str]:
     return failures
 
 
-def transitions(s: State, mutation: str | None = None):
+def transitions(s: State, cfg: Config, mutation: str | None = None):
     # 1. PrepareOpen(acct)
     for acct in ACCOUNTS:
-        owner_ok = True if mutation == "skip_owner_check" else (acct == s.part_owner)
+        owner_ok = True if mutation == "drop_owner_guard" else (acct == s.part_owner)
         if (
             owner_ok
             and s.journal_state == "idle"
             and s.lease_state in ("none", "evicted", "ended")
-            and s.active_epoch < MAX_EPOCH
+            and s.active_epoch < cfg.max_epoch
         ):
             yield (
                 f"PrepareOpen({acct})",
@@ -117,7 +161,8 @@ def transitions(s: State, mutation: str | None = None):
                 s,
                 active_epoch=s.journal_epoch,
                 lease_state="online",
-                lease_expires=s.now + EVICTION_TTL,
+                lease_expires=s.now + cfg.eviction_ttl,
+                lease_real_expires=s.real_now + cfg.eviction_ttl,
                 host_epochs=s.host_epochs | {s.journal_epoch},
                 journal_state="idle",
                 journal_epoch=0,
@@ -125,36 +170,35 @@ def transitions(s: State, mutation: str | None = None):
             ),
         )
 
-    # 4. NetworkDisconnect (host retains epoch in host_epochs)
+    # 4. NetworkDisconnect
     if s.journal_state == "idle" and s.lease_state == "online":
         yield ("NetworkDisconnect", replace(s, lease_state="disconnected"))
 
-    # 5. Heartbeat(epoch)
+    # 5. Heartbeat(e)
     for e in sorted(s.host_epochs):
-        can_renew = (
-            s.journal_state == "idle"
-            and e == s.active_epoch
-            and e > 0
-            and s.lease_state in ("online", "disconnected")
-            and s.now < s.lease_expires
+        state_ok = (
+            s.lease_state in ("online", "disconnected", "evicted")
+            if mutation == "drop_heartbeat_evicted_guard"
+            else s.lease_state in ("online", "disconnected")
         )
-        if can_renew:
+        not_evicted = True if mutation == "drop_heartbeat_evicted_guard" else (e not in s.evicted_epochs)
+        deadline_ok = (
+            s.now <= s.lease_expires
+            if mutation == "weaken_deadline_inclusive"
+            else (True if mutation == "drop_heartbeat_evicted_guard" else s.now < s.lease_expires)
+        )
+        if s.journal_state == "idle" and e == s.active_epoch and e > 0 and state_ok and not_evicted and deadline_ok:
             yield (
                 f"Heartbeat({e})",
-                replace(s, lease_state="online", lease_expires=s.now + EVICTION_TTL),
-            )
-        elif mutation == "allow_evicted_heartbeat" and s.lease_state == "evicted" and e == s.active_epoch:
-            yield (
-                f"Heartbeat({e})[MUTATED]",
                 replace(
                     s,
                     lease_state="online",
-                    lease_expires=s.now + EVICTION_TTL,
-                    resurrected=True,
+                    lease_expires=s.now + cfg.eviction_ttl,
+                    lease_real_expires=s.real_now + cfg.eviction_ttl,
                 ),
             )
 
-    # 6. SessionEnd(epoch)
+    # 6. SessionEnd(e) — terminates host locally; in_flight external calls remain unaffected!
     for e in sorted(s.host_epochs):
         if (
             s.journal_state == "idle"
@@ -167,170 +211,266 @@ def transitions(s: State, mutation: str | None = None):
                 replace(
                     s,
                     lease_state="ended",
+                    evicted_epochs=s.evicted_epochs | {e},
                     broker_session=0,
                     broker_owner="none",
                     host_epochs=s.host_epochs - {e},
+                    host_work=set_host_work(s.host_work, e, 0),
                     obl_state="uncertain" if s.obl_state == "accepted" else s.obl_state,
                 ),
             )
 
-    # 7. TickClock
-    if s.now < MAX_TIME:
+    # 7. HostSilentCrash(e)
+    for e in sorted(s.host_epochs):
+        yield (
+            f"HostSilentCrash({e})",
+            replace(
+                s,
+                host_epochs=s.host_epochs - {e},
+                host_work=set_host_work(s.host_work, e, 0),
+            ),
+        )
+
+    # 8. TickClock
+    if s.now < cfg.max_time:
         next_now = s.now + 1
-        expired = s.lease_state in ("online", "disconnected") and next_now >= s.lease_expires
+        next_real = s.real_now + 1
+        expired = (
+            s.lease_state in ("online", "disconnected") and next_now > s.lease_expires
+            if mutation == "weaken_deadline_inclusive"
+            else s.lease_state in ("online", "disconnected") and next_now >= s.lease_expires
+        )
         yield (
             "TickClock",
             replace(
                 s,
                 now=next_now,
+                real_now=next_real,
                 lease_state="evicted" if expired else s.lease_state,
+                evicted_epochs=(s.evicted_epochs | {s.active_epoch}) if expired else s.evicted_epochs,
                 broker_session=0 if expired else s.broker_session,
                 broker_owner="none" if expired else s.broker_owner,
                 obl_state="uncertain" if (expired and s.obl_state == "accepted") else s.obl_state,
             ),
         )
 
-    # 8. ServerCrashRestart(advance)
-    for adv in (0, 1, 2):
-        if s.now + adv <= MAX_TIME:
-            next_now = s.now + adv
-            reconciled_broker = (
-                s.broker_session
-                if mutation == "skip_journal_reconcile"
-                else (0 if s.journal_state == "broker_applied" else s.broker_session)
+    # 9. ServerCrashRestart: non-overlapping (known=True, adv in 0..2) and (known=False, adv=0)
+    for downtime_known, adv in ((True, 0), (True, 1), (True, 2), (False, 0)):
+        if s.now + adv > cfg.max_time:
+            continue
+        next_now = s.now + adv
+        if downtime_known:
+            next_real = s.real_now + adv
+        else:
+            next_real = (
+                s.now + cfg.eviction_ttl
+                if (s.real_now - s.now) < cfg.eviction_ttl
+                else s.real_now
             )
-            reconciled_owner = (
-                s.broker_owner
-                if mutation == "skip_journal_reconcile"
-                else ("none" if s.journal_state == "broker_applied" else s.broker_owner)
+        reconciled_broker = (
+            s.broker_session
+            if mutation == "drop_journal_reconcile"
+            else (0 if s.journal_state == "broker_applied" else s.broker_session)
+        )
+        reconciled_owner = (
+            s.broker_owner
+            if mutation == "drop_journal_reconcile"
+            else ("none" if s.journal_state == "broker_applied" else s.broker_owner)
+        )
+        had_live = s.lease_state in ("online", "disconnected")
+        if mutation == "drop_restart_expiry_guard":
+            expired = had_live and (not downtime_known)
+            still_valid = False
+        elif mutation == "drop_unknown_downtime_guard":
+            expired = had_live and (next_now >= s.lease_expires)
+            still_valid = had_live and (next_now < s.lease_expires)
+        elif mutation == "retain_disconnected_unknown":
+            expired = had_live and (
+                (not downtime_known and s.lease_state == "online") or next_now >= s.lease_expires
             )
-            expired = s.lease_state in ("online", "disconnected") and next_now >= s.lease_expires
-            still_valid = s.lease_state in ("online", "disconnected") and next_now < s.lease_expires
-            if mutation == "resurrect_on_restart" and expired:
+            still_valid = had_live and downtime_known and next_now < s.lease_expires
+        else:
+            expired = had_live and ((not downtime_known) or next_now >= s.lease_expires)
+            still_valid = had_live and downtime_known and next_now < s.lease_expires
+        grace_delta = max(0, (next_now + cfg.restart_grace) - s.lease_expires) if still_valid else 0
+        next_lease_state = "evicted" if expired else s.lease_state
+        next_unknown_ok = (
+            (next_lease_state == "evicted")
+            if (not downtime_known and had_live)
+            else s.last_unknown_evict_ok
+        )
+        yield (
+            f"ServerCrashRestart(known={downtime_known},adv={adv})",
+            replace(
+                s,
+                now=next_now,
+                real_now=next_real,
+                journal_state="idle",
+                journal_epoch=0,
+                journal_owner="none",
+                lease_state=next_lease_state,
+                evicted_epochs=(s.evicted_epochs | {s.active_epoch}) if expired else s.evicted_epochs,
+                lease_expires=s.lease_expires + grace_delta,
+                lease_real_expires=s.lease_real_expires + grace_delta,
+                broker_session=0 if expired else reconciled_broker,
+                broker_owner="none" if expired else reconciled_owner,
+                obl_state="uncertain" if (expired and s.obl_state == "accepted") else s.obl_state,
+                last_unknown_evict_ok=next_unknown_ok,
+            ),
+        )
+
+    # 10. DeliverAck(e)
+    for e in sorted(s.host_epochs):
+        if valid_active(s, e, mutation) and s.obl_state == "open" and not s.delivery_acked:
+            if mutation == "delivery_marks_done":
                 yield (
-                    f"ServerCrashRestart({adv})[MUTATED]",
+                    f"DeliverAck({e})",
                     replace(
                         s,
-                        now=next_now,
-                        journal_state="idle",
-                        journal_epoch=0,
-                        journal_owner="none",
-                        lease_state="online",
-                        lease_expires=next_now + 1,
-                        resurrected=True,
+                        delivery_acked=True,
+                        obl_state="done",
+                        resolved_attempt=s.obl_attempt,
+                        last_mut_epoch=e,
+                        last_mut_valid=authorized_contract(s, e),
                     ),
                 )
             else:
-                new_exp = max(s.lease_expires, next_now + 1) if still_valid else s.lease_expires
                 yield (
-                    f"ServerCrashRestart({adv})",
+                    f"DeliverAck({e})",
                     replace(
                         s,
-                        now=next_now,
-                        journal_state="idle",
-                        journal_epoch=0,
-                        journal_owner="none",
-                        lease_state="evicted" if expired else s.lease_state,
-                        lease_expires=new_exp,
-                        broker_session=0 if expired else reconciled_broker,
-                        broker_owner="none" if expired else reconciled_owner,
-                        obl_state="uncertain" if (expired and s.obl_state == "accepted") else s.obl_state,
+                        delivery_acked=True,
+                        last_mut_epoch=e,
+                        last_mut_valid=authorized_contract(s, e),
                     ),
                 )
 
-    # 9. DeliverAck(epoch)
+    # 11. AcceptTask(e)
     for e in sorted(s.host_epochs):
-        if valid_active(s, e) and s.obl_state == "open" and not s.delivery_acked:
-            if mutation == "delivery_completes":
-                yield (
-                    f"DeliverAck({e})[MUTATED]",
-                    replace(s, delivery_acked=True, obl_state="done"),
-                )
+        if valid_active(s, e, mutation) and s.obl_state == "open" and s.delivery_acked:
+            yield (
+                f"AcceptTask({e})",
+                replace(
+                    s,
+                    obl_state="accepted",
+                    host_work=set_host_work(s.host_work, e, s.obl_attempt),
+                    last_mut_epoch=e,
+                    last_mut_valid=authorized_contract(s, e),
+                ),
+            )
+
+    # 12. IssueExternal(e)
+    for e in sorted(s.host_epochs):
+        work_a = s.host_work[e - 1]
+        if work_a > 0 and work_a not in s.in_flight:
+            yield (
+                f"IssueExternal({e},a={work_a})",
+                replace(
+                    s,
+                    in_flight=s.in_flight | {work_a},
+                    host_work=set_host_work(s.host_work, e, 0),
+                ),
+            )
+
+    # 13. ExternalLands(a)
+    for a in sorted(s.in_flight):
+        if s.external_effects < cfg.max_attempt:
+            yield (
+                f"ExternalLands(a={a})",
+                replace(s, in_flight=s.in_flight - {a}, external_effects=s.external_effects + 1),
+            )
+
+    # 14. ExternalFailedCleanly(a)
+    for a in sorted(s.in_flight):
+        yield (f"ExternalFailedCleanly(a={a})", replace(s, in_flight=s.in_flight - {a}))
+
+    # 15. CompleteTask(e, a)
+    for e in sorted(s.host_epochs):
+        for a in range(1, cfg.max_attempt + 1):
+            epoch_ok = True if mutation == "drop_epoch_guard" else valid_active(s, e, mutation)
+            if mutation == "drop_attempt_guard":
+                attempt_ok = True
+            elif mutation == "drop_attempt_guard_older_only":
+                attempt_ok = a <= s.obl_attempt
             else:
-                yield (f"DeliverAck({e})", replace(s, delivery_acked=True))
-
-    # 10. AcceptTask(epoch)
-    for e in sorted(s.host_epochs):
-        if valid_active(s, e) and s.obl_state == "open" and s.delivery_acked:
-            yield (f"AcceptTask({e})", replace(s, obl_state="accepted"))
-
-    # 11. CompleteTask(epoch, attempt)
-    for e in sorted(s.host_epochs):
-        for a in range(1, MAX_ATTEMPT + 1):
-            is_valid = valid_active(s, e)
-            if is_valid and a == s.obl_attempt and s.obl_state == "accepted":
+                attempt_ok = a == s.obl_attempt
+            if epoch_ok and attempt_ok and s.obl_state == "accepted" and s.external_effects >= 1:
                 yield (
                     f"CompleteTask({e},{a})",
-                    replace(s, obl_state="done", evidence_mode="confirmed_done"),
-                )
-            elif mutation == "skip_epoch_fencing" and not is_valid and a == s.obl_attempt and s.obl_state == "accepted":
-                yield (
-                    f"CompleteTask({e},{a})[MUTATED]",
-                    replace(s, obl_state="done", evidence_mode="confirmed_done", stale_mutation=True),
-                )
-            elif mutation == "skip_attempt_check" and is_valid and a < s.obl_attempt and s.obl_state == "accepted":
-                yield (
-                    f"CompleteTask({e},{a})[MUTATED]",
-                    replace(s, obl_state="done", evidence_mode="confirmed_done", stale_attempt_resolve=True),
+                    replace(
+                        s,
+                        obl_state="done",
+                        evidence_mode="confirmed_done",
+                        resolved_attempt=a,
+                        last_mut_epoch=e,
+                        last_mut_valid=authorized_contract(s, e),
+                    ),
                 )
 
-    # 12. ReportFinding(epoch, attempt, finding)
+    # 16. ReportFinding(e, a, f)
     for e in sorted(s.host_epochs):
-        for a in range(1, MAX_ATTEMPT + 1):
-            if valid_active(s, e) and a == s.obl_attempt and s.obl_state == "uncertain":
+        for a in range(1, cfg.max_attempt + 1):
+            attempt_ok = (
+                a <= s.obl_attempt
+                if mutation == "drop_report_finding_older_only"
+                else (a == s.obl_attempt)
+            )
+            if valid_active(s, e, mutation) and attempt_ok and s.obl_state == "uncertain":
                 for f in FINDINGS:
+                    if f == "confirmed_done" and s.external_effects < 1:
+                        continue
+                    if f == "confirmed_not_done":
+                        no_zombie = True if mutation == "drop_finding_zombie_guard" else all(
+                            s.host_work[h - 1] == 0 for h in s.host_epochs
+                        )
+                        no_inflight = True if mutation == "drop_finding_inflight_guard" else (len(s.in_flight) == 0)
+                        if s.external_effects != 0 or not no_zombie or not no_inflight:
+                            continue
                     yield (
                         f"ReportFinding({e},{a},{f})",
                         replace(
                             s,
                             evidence_mode=f,
                             obl_state="done" if f == "confirmed_done" else "uncertain",
+                            resolved_attempt=a if f == "confirmed_done" else s.resolved_attempt,
+                            last_mut_epoch=e,
+                            last_mut_valid=authorized_contract(s, e),
                         ),
                     )
 
-    # 13. OperatorRetry(effect_protected)
-    if s.obl_state == "uncertain" and s.obl_attempt < MAX_ATTEMPT:
-        no_zombie = all(e == s.active_epoch for e in s.host_epochs)
-        for effect_protected in (True, False):
-            safe_retry = effect_protected or (s.evidence_mode == "confirmed_not_done" and no_zombie)
-            if safe_retry:
-                yield (
-                    f"OperatorRetry(effect_protected={effect_protected})",
-                    replace(
-                        s,
-                        obl_attempt=s.obl_attempt + 1,
-                        obl_state="open",
-                        delivery_acked=False,
-                        evidence_mode="none",
-                    ),
-                )
-            elif mutation == "allow_blind_retry":
-                yield (
-                    f"OperatorRetry(effect_protected={effect_protected})[MUTATED]",
-                    replace(
-                        s,
-                        obl_attempt=s.obl_attempt + 1,
-                        obl_state="open",
-                        delivery_acked=False,
-                        evidence_mode="none",
-                        blind_retry=True,
-                    ),
-                )
+    # 17. OperatorRetry
+    if s.obl_state == "uncertain" and s.obl_attempt < cfg.max_attempt:
+        evidence_ok = (
+            True
+            if mutation == "drop_safe_retry_evidence_guard"
+            else (s.evidence_mode == "confirmed_not_done")
+        )
+        no_zombie_ok = all(s.host_work[e - 1] == 0 for e in s.host_epochs)
+        no_inflight_ok = len(s.in_flight) == 0
+        if evidence_ok and no_zombie_ok and no_inflight_ok:
+            yield (
+                "OperatorRetry",
+                replace(
+                    s,
+                    obl_attempt=s.obl_attempt + 1,
+                    obl_state="open",
+                    delivery_acked=False,
+                    evidence_mode="none",
+                ),
+            )
 
-    # 14. OperatorClose
+    # 18. OperatorClose
     if s.obl_state == "uncertain":
-        if mutation == "drop_obligation_owner":
-            yield ("OperatorClose[MUTATED]", replace(s, obl_state="closed", obl_owner="none"))
-        else:
-            yield ("OperatorClose", replace(s, obl_state="closed"))
+        yield ("OperatorClose", replace(s, obl_state="closed"))
 
 
-def explore(mutation: str | None = None):
-    init = State()
+def explore(cfg: Config, mutation: str | None = None):
+    init = State(host_work=(0,) * cfg.max_epoch)
     visited = {init}
     parent: dict[State, tuple[State | None, str | None]] = {init: (None, None)}
     q = deque([init])
     edges = 0
+    grace_extensions = 0
     while q:
         cur = q.popleft()
         bad = invariants(cur)
@@ -343,43 +483,72 @@ def explore(mutation: str | None = None):
                     trace.append(act)
                 node = prev
             trace.reverse()
-            return False, len(visited), edges, bad, trace
-        for act, nxt in transitions(cur, mutation=mutation):
+            return False, len(visited), edges, grace_extensions, bad, trace
+        for act, nxt in transitions(cur, cfg, mutation=mutation):
             edges += 1
+            if nxt.now < cur.now or nxt.real_now < cur.real_now:
+                trace = [act]
+                node = cur
+                while node is not None:
+                    prev, prev_act = parent[node]
+                    if prev_act is not None:
+                        trace.append(prev_act)
+                    node = prev
+                trace.reverse()
+                return False, len(visited), edges, grace_extensions, ["Prop_MonotonicClocks"], trace
+            if act.startswith("ServerCrashRestart(known=True") and nxt.lease_expires > cur.lease_expires:
+                grace_extensions += 1
             if nxt not in visited:
                 visited.add(nxt)
                 parent[nxt] = (cur, act)
                 q.append(nxt)
-    return True, len(visited), edges, [], []
+    return True, len(visited), edges, grace_extensions, [], []
 
 
 def main() -> int:
-    ok, states, edges, bad, trace = explore(None)
+    base = Config()
+    ok, states, edges, grace_ext, bad, trace = explore(base, None)
     if not ok:
-        print(f"FAIL: baseline model violated {bad} after {states} states: {trace}")
+        print(f"FAIL: baseline violated {bad} after {states} states: {trace}")
         return 1
-    print(f"PASS: exhaustive BFS verified {states:,} reachable states and {edges:,} transitions (0 invariant violations)")
+    if grace_ext == 0:
+        print("FAIL: restart grace never extended any live lease in baseline configuration")
+        return 1
+    print(
+        f"PASS: exhaustive BFS verified {states:,} reachable states and {edges:,} transitions "
+        f"(0 invariant violations, 0 clock regressions, {grace_ext:,} restart-grace extensions)"
+    )
 
-    mutations = [
-        ("skip_owner_check", "Inv_NoAuthorityInheritance"),
-        ("skip_epoch_fencing", "Inv_NoStaleEpochMutation"),
-        ("allow_blind_retry", "Inv_NoBlindUncertainRetry"),
-        ("delivery_completes", "Inv_DeliveryNotCompletion"),
-        ("skip_attempt_check", "Inv_NoStaleAttemptResolution"),
-        ("allow_evicted_heartbeat", "Inv_NoExpiredResurrection"),
-        ("resurrect_on_restart", "Inv_NoExpiredResurrection"),
-        ("drop_obligation_owner", "Inv_ObligationNeverVanishes"),
-        ("skip_journal_reconcile", "Inv_NoOrphanedBrokerSession"),
+    mutations: list[tuple[str, Config, str]] = [
+        ("drop_owner_guard", base, "Inv_NoAuthorityInheritance"),
+        ("drop_epoch_guard", base, "Inv_NoStaleEpochMutation"),
+        ("weaken_valid_active_online", base, "Inv_NoStaleEpochMutation"),
+        ("drop_attempt_guard", base, "Inv_NoStaleAttemptResolution"),
+        ("drop_attempt_guard_older_only", base, "Inv_NoStaleAttemptResolution"),
+        ("drop_report_finding_older_only", Config(max_epoch=3), "Inv_NoStaleAttemptResolution"),
+        ("drop_safe_retry_evidence_guard", base, "Inv_NoDuplicateExternalEffect"),
+        ("drop_finding_zombie_guard", base, "Inv_NoDuplicateExternalEffect"),
+        ("drop_finding_inflight_guard", base, "Inv_NoDuplicateExternalEffect"),
+        ("delivery_marks_done", base, "Inv_DeliveryNotCompletion"),
+        ("drop_heartbeat_evicted_guard", base, "Inv_NoExpiredResurrection"),
+        ("weaken_deadline_inclusive", base, "Inv_NoExpiredResurrection"),
+        ("drop_restart_expiry_guard", base, "Inv_NoExpiredResurrection"),
+        ("drop_unknown_downtime_guard", base, "Inv_NoExpiredResurrection"),
+        ("retain_disconnected_unknown", base, "Inv_NoExpiredResurrection"),
+        ("drop_journal_reconcile", base, "Inv_NoOrphanedBrokerSession"),
     ]
     caught = 0
-    for mut, expected in mutations:
-        m_ok, m_states, _, m_bad, m_trace = explore(mut)
+    for mut, cfg, expected in mutations:
+        m_ok, _, _, _, m_bad, m_trace = explore(cfg, mut)
         if m_ok or expected not in m_bad:
-            print(f"FAIL: mutation {mut} was not caught by {expected} (ok={m_ok}, bad={m_bad})")
+            print(f"FAIL: mutation {mut} (MaxEpoch={cfg.max_epoch}) was NOT caught by {expected} (ok={m_ok}, bad={m_bad})")
             return 1
         caught += 1
-        print(f"CAUGHT [{caught}/{len(mutations)}] {mut} -> {expected} in {len(m_trace)} steps: {' -> '.join(m_trace)}")
-    print(f"PASS: {caught}/{len(mutations)} guard-removal mutations caught with minimal counterexamples")
+        print(
+            f"CAUGHT [{caught:02d}/{len(mutations)}] {mut} (MaxEpoch={cfg.max_epoch}) -> {expected} "
+            f"in {len(m_trace)} steps: {' -> '.join(m_trace)}"
+        )
+    print(f"PASS: {caught}/{len(mutations)} named fault mutations caught with minimal counterexamples")
     return 0
 
 

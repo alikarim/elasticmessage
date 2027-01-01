@@ -26,6 +26,8 @@ Every remote server, transport binding, storage backend, and deployment profile 
 SafeRetry = Authorized ∧ (DuplicateEffectPrevented ∨ (NoPriorEffect ∧ NoOutstandingExecution))
 ```
 
+   *Temporal ordering rule:* `NoPriorEffect` MUST be established **after** `NoOutstandingExecution` holds. Checking while an in-flight external call or live zombie still exists can establish `no_evidence_found` only, never `confirmed_not_done` (otherwise an in-flight call can land between check and retry).
+
 8. **A remote authorization decision cannot weaken broker-level restrictions.** Effective permission is always the strict intersection of remote policy and broker rules.
 9. **A server restart must never silently resurrect expired authority.**
 10. **Every unresolved obligation must retain an identifiable responsible participant or an explicit operator escalation path.**
@@ -232,14 +234,16 @@ Every session-authorized RPC (`session.ref`, `session.state`, `session.end`, `de
 
 | Elapsed since last valid heartbeat | Presence overlay (`participants.list`) | `Broker::tick` `alive()` | Behavior |
 |---|---|---|---|
-| `0 .. presence_ttl_s` (default `20s`) | `online` | `true` | Normal delivery and push. |
-| `presence_ttl_s .. eviction_ttl_s` (default `20s .. 300s`) | `disconnected` | `true` (grace window) | Remote peers see `disconnected`. Unconfirmed deliveries return to queue after `em-broker`’s 5s claim window; new messages queue durably in `em.db`. If the host reconnects before `eviction_ttl_s` and verifies the local PID is still alive, `host.heartbeat` restores `online` with the same `(lease_id, lease_epoch)`. |
-| `> eviction_ttl_s` (or explicit `session.end` / `session.evict`) | `ended` | **`false`** | Lease is permanently revoked; `Broker::tick` marks the session `gone` and triggers `em/0.3` check-first recovery. |
+| `< presence_ttl_s` (default `< 20s`) | `online` | `true` | Normal delivery and push. |
+| `presence_ttl_s .. < eviction_ttl_s` (default `20s .. < 300s`) | `disconnected` | `true` (grace window) | Remote peers see `disconnected`. Unconfirmed deliveries return to queue after `em-broker`’s 5s claim window; new messages queue durably in `em.db`. If the host reconnects strictly before `eviction_ttl_s` (`now < expires_at_broker_ms`) and verifies the local PID is still alive, `host.heartbeat` restores `online` with the same `(lease_id, lease_epoch)`. |
+| `>= eviction_ttl_s` (`now >= expires_at_broker_ms`, or explicit `session.end` / `session.evict`) | `ended` | **`false`** | At the exact deadline (`now == expires_at_broker_ms`), the lease is permanently expired and revoked; `Broker::tick` marks the session `gone` and triggers `em/0.3` check-first recovery. |
 
 ### Server restart and clock rules
 
-- Active leases persist `(lease_id, lease_epoch, expires_at_broker_ms)` in `meta.db`, measured strictly on the server’s monotonic `Time` clock (never client clocks).
-- **No resurrection on restart (Invariant 9):** Leases whose `expires_at_broker_ms` had already passed before or during downtime MUST remain expired on restart — restart grace applies **only** to leases that were still valid when the server stopped, extending their remaining window to at least `max(remaining, presence_ttl_s)` so live hosts can reconnect.
+- Active leases persist `(lease_id, lease_epoch, expires_at_broker_ms)` in `meta.db`, measured strictly on the server’s monotonic `Time` clock (never client clocks). A lease is valid strictly while `now < expires_at_broker_ms`; at `now >= expires_at_broker_ms` it is expired.
+- **No resurrection on restart (Invariant 9):**
+  - **Known monotonic downtime (`em-clock` `Since::Same`):** Leases with `now >= expires_at_broker_ms` MUST remain permanently expired. Restart grace applies **only** to leases still valid (`now < expires_at_broker_ms`), extending their remaining window to `max(expires_at_broker_ms, now + presence_ttl_s)` so live hosts can reconnect.
+  - **Uncertain downtime (`em-clock` `Since::Unknown` or `Since::Restarted`, e.g., host reboot or untrusted clock jump):** Because elapsed time cannot be bounded, the server MUST fail closed and evict **all** pre-restart leases immediately; no restart grace may be granted when downtime is unknown.
 
 ---
 
@@ -349,15 +353,15 @@ The remote wire envelope uses a **JSON-RPC-style structure with EM-specific vers
 
 ### Eight formal safety invariants
 
-The Stage 6 state machine (`Participant`, `Session`, `LeaseEpoch`, `OperationJournal`, crash/restart, and `Obligation`) is formally modeled in [specs/formal/RemoteLease.tla](formal/RemoteLease.tla) and exhaustively verified by [specs/formal/check_model.py](formal/check_model.py) against eight invariants:
+The Stage 6 state machine (`Participant`, `Session`, `LeaseEpoch`, `OperationJournal`, independent in-flight external execution, known/uncertain-downtime crash/restart, and `Obligation`) is formally modeled in [specs/formal/RemoteLease.tla](formal/RemoteLease.tla) and exhaustively verified by [specs/formal/check_model.py](formal/check_model.py) against eight state-derived safety invariants and strict clock monotonicity (`now' >= now` and `realNow' >= realNow`), with a named fault-injection suite covering ownership, fencing, attempt matching, `SafeRetry` temporal ordering, exact deadlines, disconnected/uncertain-downtime restarts, and journal reconciliation:
 
 1. **No obligation vanishes:** An unresolved obligation never silently disappears or transfers ownership.
-2. **No stale-epoch mutation:** No expired, evicted, or superseded `lease_epoch` mutates protected broker state.
-3. **No blind uncertain retry:** No `uncertain` obligation repeats without an independently established `SafeRetry` condition.
-4. **Delivery is not completion:** Acknowledging delivery never alone transitions an obligation to completed.
-5. **No stale-attempt resolution:** A stale attempt number never resolves a newer attempt.
+2. **No stale-epoch mutation:** An independent authorization observer confirms every accepted broker mutation matches an active, online, unexpired `lease_epoch` outside `evictedEpochs` with a reconciled journal.
+3. **No duplicate external effect under SafeRetry:** External execution never lands more than once (`externalEffects <= 1`), even across partitioned zombies and in-flight external requests outliving host termination.
+4. **Delivery is not completion:** Acknowledging delivery never alone transitions an obligation to completed without confirmed completion evidence and an actual external effect.
+5. **No stale-attempt resolution:** A completed obligation is resolved strictly by its current `oblAttempt`, never a superseded or future attempt.
 6. **No accidental authority inheritance:** Another account never inherits a persistent participant’s ownership or obligations after session expiration.
-7. **No expired-lease resurrection:** Neither a late heartbeat nor a server restart resurrects an expired or evicted lease.
+7. **No expired-lease resurrection:** Neither a late heartbeat nor a server restart (known or uncertain downtime) resurrects or retains an expired or evicted lease (`online` or `disconnected`), and all live leases satisfy `now < leaseExpires` and `realNow < leaseRealExpires`.
 8. **No orphaned broker session:** After journal reconciliation, `em.db` never retains an active session without a matching lease in `meta.db`.
 
 ### Local vs. remote applicability
