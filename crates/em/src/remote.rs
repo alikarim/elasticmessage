@@ -1,4 +1,5 @@
 //! Foreground remote commands. No path through local broker startup.
+mod launch;
 use em_client::remote::{Credential, Error, Mode, Profile, Profiles, Remote, Result, block_on};
 use serde_json::{Value, json};
 use std::{
@@ -15,9 +16,11 @@ use std::{
 
 pub const HELP: &str =
     "em connect ALIAS --url https://HOST:PORT --ca ROOT.der --room ROOM --incarnation ID
-    --mode observer|history [--name HISTORY] [--leaf-sha256 HEX] [--allow-remote]
+    --mode observer|history|agent [--name NAME] [--host-slot SLOT] [--leaf-sha256 HEX] [--allow-remote]
 em --server ALIAS status [--json] | watch | pending | receipt ID | recover ID
 em --server ALIAS inform NAME TEXT | ask NAME TEXT | cancel QUESTION_ID
+em --server ALIAS run claude|mcp [--name NAME] [--tasks-from A,B] [--replace] -- HOST_ARGS
+em --server ALIAS stop | reconcile ACTION --note-fd N
     Supply the bearer at the terminal prompt or append --credential-fd N for a pipe.
     Use a new alias when the room incarnation, credential or trust changes.";
 
@@ -146,7 +149,7 @@ fn configure(args: &[String]) -> Result<Profile> {
         match k.as_str() {
             "--allow-remote" if !remote => remote = true,
             "--url" | "--ca" | "--room" | "--incarnation" | "--mode" | "--name"
-            | "--leaf-sha256" => {
+            | "--leaf-sha256" | "--host-slot" => {
                 let value = iter.next().ok_or(Error::Profile)?;
                 if opts.insert(k.as_str(), value.clone()).is_some() {
                     return Err(Error::Profile);
@@ -155,9 +158,14 @@ fn configure(args: &[String]) -> Result<Profile> {
             _ => return Err(Error::Profile),
         }
     }
+    let slot = opts.remove("--host-slot");
     let mode = match (opts.remove("--mode").as_deref(), opts.remove("--name")) {
-        (Some("observer"), None) => Mode::Observer,
-        (Some("history"), Some(n)) => Mode::History(n),
+        (Some("agent"), Some(name)) => Mode::Agent {
+            name,
+            host_slot: slot.ok_or(Error::Profile)?,
+        },
+        (Some("observer"), None) if slot.is_none() => Mode::Observer,
+        (Some("history"), Some(n)) if slot.is_none() => Mode::History(n),
         _ => return Err(Error::Profile),
     };
     let f = OpenOptions::new()
@@ -185,7 +193,22 @@ fn report(v: Value) -> Result<()> {
     out.flush().map_err(|_| Error::Network)
 }
 
+pub fn selected(a: &[String]) -> bool {
+    matches!(
+        a.first().map(String::as_str),
+        Some("connect" | "--server" | "--remote-bridge" | "--remote-gate")
+    ) || std::env::var_os("EM_REMOTE_BRIDGE").is_some()
+}
+
 pub fn command(args: &[String]) -> anyhow::Result<()> {
+    if std::env::var_os("EM_REMOTE_BRIDGE").is_some()
+        || matches!(
+            args.first().map(String::as_str),
+            Some("--remote-bridge" | "--remote-gate")
+        )
+    {
+        return launch::internal(args);
+    }
     if args.len() == 2 && args[1] == "--help" {
         println!("{HELP}");
         return Ok(());
@@ -204,17 +227,28 @@ pub fn command(args: &[String]) -> anyhow::Result<()> {
             &a[..],
             ["status"]
                 | ["status", "--json"]
-                | ["watch" | "pending"]
+                | ["watch" | "pending" | "stop"]
+                | ["run", "claude" | "mcp", ..]
+                | ["reconcile", _, "--note-fd", _]
                 | ["recover" | "receipt" | "cancel", _]
                 | ["inform" | "ask", _, _]
         )
     {
-        anyhow::bail!(
-            "unsupported remote command. Agent launches and local broker commands are unavailable here.\n{HELP}"
-        )
+        anyhow::bail!("unsupported remote command. Use a listed command for this profile.\n{HELP}")
     }
     let profile = if connect {
         Some(configure(rest)?)
+    } else {
+        None
+    };
+    let note = if let ["reconcile", _, "--note-fd", n] = &a[..] {
+        if input
+            .as_ref()
+            .is_some_and(|fd| n.parse::<i32>().ok() == Some(fd.as_raw_fd()))
+        {
+            return Err(Error::Credential.into());
+        }
+        Some(pipe(n)?)
     } else {
         None
     };
@@ -235,12 +269,29 @@ pub fn command(args: &[String]) -> anyhow::Result<()> {
         }
         let p = profiles.load(alias, &credential)?;
         let pending = if a.first() == Some(&"status") {
-            profiles.pending(alias, &credential).await?
+            match profiles.pending(alias, &credential).await {
+                Ok(v) => v,
+                Err(Error::Busy) if matches!(p.mode, Mode::Agent { .. }) => {
+                    json!({"unavailable":"busy"})
+                }
+                Err(e) => return Err(e),
+            }
         } else {
             Value::Null
         };
         let r = Remote::connect(p, credential).await?;
         match &a[..] {
+            ["run", ..] => launch::run(&profiles, &r, &rest[1..]).await,
+            ["stop"] => r.supervisor(&profiles)?.recover_stop(launch::quiet).await,
+            ["reconcile", action, ..] => {
+                let f = note.ok_or(Error::Profile)?;
+                let mut text = String::new();
+                Input(&f, Instant::now() + Duration::from_secs(60))
+                    .take(16001)
+                    .read_to_string(&mut text)?;
+                report(r.supervisor(&profiles)?.reconcile(action, &text).await?)
+            }
+            ["watch"] if matches!(r.profile().mode, Mode::Agent { .. }) => Err(Error::Denied),
             ["status", ..] => {
                 let view = if r.readable() {
                     Some(r.snapshot(None).await?)
@@ -248,17 +299,24 @@ pub fn command(args: &[String]) -> anyhow::Result<()> {
                     None
                 };
                 let p = r.profile();
+                if matches!(p.mode, Mode::Agent { .. }) && a.len() == 1 {
+                    println!("Room read verified. This command opens no agent session.")
+                }
                 if a.len() == 2 {
                     return report(
                         json!({"format":"remote/1","origin":p.origin,"room":p.room,"mode":p.mode,"read":r.readable(),"snapshot":view,"pending":pending}),
                     );
                 }
-                println!(
-                    "{} · {} · {} pending sends",
-                    p.origin,
-                    p.room,
-                    pending.as_array().map_or(0, Vec::len)
-                );
+                if !pending.is_array() {
+                    println!("{} · {} · pending records in use", p.origin, p.room)
+                } else {
+                    println!(
+                        "{} · {} · {} pending records",
+                        p.origin,
+                        p.room,
+                        pending.as_array().map_or(0, Vec::len)
+                    );
+                }
                 if let Some(v) = view {
                     println!(
                         "{} participants · {} messages",

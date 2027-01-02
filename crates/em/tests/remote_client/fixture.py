@@ -80,6 +80,11 @@ def cli(alias, *args, **kwargs):
     return invoke(creds[alias], "--server", alias, *args, **kwargs)
 
 
+if "RUN_SUPERVISION" in os.environ:
+    from supervision import check
+    check(exe, env, port, ctx, origin, incarnation, setup, invoke)
+    sys.exit()
+
 # Local selection would leave an observable connection on this socket.
 Path(".em").mkdir(mode=0o700)
 local = socket.socket(socket.AF_UNIX)

@@ -15,6 +15,36 @@ fn token(t: &str) -> Credential {
 }
 #[tokio::test]
 async fn managed_room_cli_recovery_and_restore() {
+    fixture(false).await
+}
+
+#[tokio::test]
+async fn managed_room_supervision() {
+    fixture(true).await
+}
+
+// Run the managed server on an isolated em-clock. The client processes
+// inherit real clocks, so the response from the server is the only oracle.
+#[cfg(feature = "test-clock")]
+#[tokio::test]
+async fn lease_deadlines_and_reconnect() {
+    if std::env::var_os("EM_RECONNECT_TEST").is_some() {
+        fixture(true).await;
+        return;
+    }
+    let path = std::env::temp_dir().join(em_protocol::new_id("lease-clock-"));
+    fs::write(&path, "1700000000000 10000 10000 1\n").unwrap();
+    let status = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "lease_deadlines_and_reconnect", "--nocapture"])
+        .env("EM_TEST_CLOCK", &path)
+        .env("EM_RECONNECT_TEST", "1")
+        .status()
+        .unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(status.success())
+}
+
+async fn fixture(supervision: bool) {
     let dir = std::env::temp_dir().join(em_protocol::new_id("remote-client-"));
     fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
     let script =
@@ -43,6 +73,9 @@ async fn managed_room_cli_recovery_and_restore() {
         .insert("reader".into(), "reader-account".into());
     for (id, name, history, read, send) in [
         ("setup", "reader-account", None, true, true),
+        ("launch-private-fixture", "reader-account", None, true, true),
+        ("evict-fixture", "owner", None, true, true),
+        ("sender-fixture", "owner", None, true, true),
         ("read-test", "viewer", None, true, false),
         ("test-history", "reader-account", Some("reader"), true, true),
         (
@@ -60,7 +93,11 @@ async fn managed_room_cli_recovery_and_restore() {
                 history: history.map(str::to_owned),
                 read,
                 send,
-                host: (id == "setup").then(|| "test".into()),
+                host: matches!(
+                    id,
+                    "setup" | "launch-private-fixture" | "evict-fixture" | "sender-fixture"
+                )
+                .then(|| format!("fixture-host-{}", p.tokens.len())),
                 expires: Duration::MAX,
             },
         );
@@ -72,6 +109,19 @@ async fn managed_room_cli_recovery_and_restore() {
             admin: false,
         },
     );
+    for (id, admin) in [
+        ("launch-private-fixture", false),
+        ("evict-fixture", true),
+        ("sender-fixture", false),
+    ] {
+        p.scopes.insert(
+            token(id),
+            HostScopes {
+                supervise: !admin,
+                admin,
+            },
+        );
+    }
     let policy = || StorePolicy {
         metrics: token("metrics"),
         provisioners: [(token("create"), "owner".into())].into(),
@@ -120,11 +170,21 @@ async fn managed_room_cli_recovery_and_restore() {
         .arg(port.to_string())
         .arg(&receipt.incarnation)
         .current_dir(&dir);
+    if supervision {
+        cmd.env("RUN_SUPERVISION", "1");
+    }
     let result = tokio::task::spawn_blocking(move || cmd.status())
         .await
         .unwrap()
         .unwrap();
     assert!(result.success());
+    if supervision {
+        server.abort();
+        let _ = server.await;
+        drop(store);
+        fs::remove_dir_all(dir).unwrap();
+        return;
+    }
     let profiles = Profiles::open(&dir).unwrap();
     let connect = async |alias: &str, key: &str| {
         let credential = Bearer::read(key.as_bytes(), false).unwrap();

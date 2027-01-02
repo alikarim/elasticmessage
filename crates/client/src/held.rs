@@ -83,7 +83,7 @@ impl Client {
     /// The requests that an agent may still work on, and how often the person has retried each.
     fn live(&self, limit: Duration) -> anyhow::Result<BTreeMap<String, usize>> {
         Ok(self.call_in("requests.list", json!({}), limit)?.as_array().into_iter().flatten().filter(|r| r["state"] == "open" || r["state"] == "accepted")
-            .filter_map(|r| Some((r["id"].as_str()?.to_string(), r["history"].as_array().into_iter().flatten().filter(|e| e["event"] == "retried").count()))).collect())
+            .filter_map(|r| Some((r["id"].as_str()?.to_string(), r["history"].as_array().map(|events| events.iter().filter(|e| e["event"] == "retried").count()).or_else(|| usize::try_from(r["attempt"].as_u64()?.checked_sub(1)?).ok())?))).collect())
     }
     /// What this agent has not read to its end. Costs no call while nobody holds anything.
     pub fn held(&self, limit: Duration) -> anyhow::Result<Option<Held>> {

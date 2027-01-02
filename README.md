@@ -161,7 +161,7 @@ Your coding agent can help you set it up: copy the folder [`skills/elastic-messa
 
 ### Managed rooms
 
-Build with `--features remote-client` to observe a managed room or send and recover history messages over TLS 1.3. This opt-in build requires CMake. See [remote profiles, trust and recovery](crates/client/REMOTE.md).
+Build with `--features remote-client` to observe a managed room, recover history sends or supervise a foreground agent over TLS 1.3. This opt-in build requires CMake. See [remote profiles, trust and recovery](crates/client/REMOTE.md).
 
 ### Desktop integration
 

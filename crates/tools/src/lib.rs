@@ -94,14 +94,66 @@ fn inbox(c: &Client, page: usize) -> anyhow::Result<(String, Option<After>)> {
     let t = taken.text(); if size(&t) + size(&note) <= page { return Ok((note + &t, Some(After::Confirm(taken)))); }
     Ok(part(c.hold(&taken, false, limit)?, page, &note))
 }
+fn supervised(c: &Client) -> bool {
+    c.broker.is_empty()
+        && std::env::var_os("EM_REMOTE_BRIDGE").as_deref() == Some(c.home.as_os_str())
+}
 /// With a start limit, the permission comes with a check for the command that does the work. Agents like to read first, and then put it only there.
 /// Whoever asks again gets the same permission: only the first `accept` of an attempt has one (S2).
-fn accept(c: &Client, id: Option<&str>, attempt: &Value, mine: &mut HashMap<String, String>) -> anyhow::Result<String> {
-    let own = mine.entry(json!([id, attempt.as_u64().unwrap_or(1)]).to_string()).or_insert_with(|| em_protocol::new_id("msg_"));
-    let asked = passed(); let r = c.call("message.send", json!({"id": own, "attempt": attempt, "kind": "accept", "to": [], "parts": [{"type": "text", "text": "Accepted."}], "reply_to": id}))?;
-    let mut t = format!("{}. {}", r["id"].as_str().unwrap_or(""), r["note"].as_str().unwrap_or(""));
-    if let (Some(left @ 1..), Some(program)) = (r["left_ms"].as_u64(), std::env::current_exe().ok().and_then(|e| e.to_str().map(String::from))) {
-        t += &format!("\nThe person who runs you wants this: if a shell command does the work, put this check in front of that very command, on the same line, and do not run it without the check: `{} && `. Reading or looking first needs no check and does not replace it. It lets one command begin the work, and none after the time is over, for example if it was held up at a prompt.", check(&program, asked, Duration::from_millis(left), &format!("{}-{}", id.unwrap_or(""), attempt.as_u64().unwrap_or(1))));
+fn accept(
+    c: &Client,
+    id: Option<&str>,
+    attempt: &Value,
+    mine: &mut HashMap<String, String>,
+) -> anyhow::Result<String> {
+    let own = mine
+        .entry(json!([id, attempt.as_u64().unwrap_or(1)]).to_string())
+        .or_insert_with(|| em_protocol::new_id("msg_"));
+    let asked = passed();
+    let mut draft = json!({"attempt": attempt, "kind": "accept", "to": [], "parts": [{"type": "text", "text": "Accepted."}], "reply_to": id});
+    if !supervised(c) {
+        draft["id"] = json!(own);
+    }
+    let r = c.call("message.send", draft)?;
+    if supervised(c) {
+        let action = r["remote_begin"]
+            .as_str()
+            .filter(|s| em_protocol::id_ok(s, "op_"))
+            .ok_or_else(|| anyhow::anyhow!("no remote start permission"))?;
+        let exe = std::env::current_exe()?;
+        let word = |s: &std::path::Path| {
+            s.to_str()
+                .filter(|s| !s.contains('\''))
+                .map(em_client::taken::word)
+                .ok_or_else(|| anyhow::anyhow!("invalid start path"))
+        };
+        return Ok(format!(
+            "Before beginning, run this check once in front of the command that starts the work: `{} --remote-bridge {} begin {} && `. If the check fails, stop. Do not repeat the work. For target deduplication use the original request ID.",
+            word(&exe)?,
+            word(&c.home)?,
+            action
+        ));
+    }
+    let mut t = format!(
+        "{}. {}",
+        r["id"].as_str().unwrap_or(""),
+        r["note"].as_str().unwrap_or("")
+    );
+    if let (Some(left @ 1..), Some(program)) = (
+        r["left_ms"].as_u64(),
+        std::env::current_exe()
+            .ok()
+            .and_then(|e| e.to_str().map(String::from)),
+    ) {
+        t += &format!(
+            "\nThe person who runs you wants this: if a shell command does the work, put this check in front of that very command, on the same line, and do not run it without the check: `{} && `. Reading or looking first needs no check and does not replace it. It lets one command begin the work, and none after the time is over, for example if it was held up at a prompt.",
+            check(
+                &program,
+                asked,
+                Duration::from_millis(left),
+                &format!("{}-{}", id.unwrap_or(""), attempt.as_u64().unwrap_or(1))
+            )
+        );
     }
     Ok(t)
 }
@@ -156,7 +208,9 @@ fn tool(c: &Client, name: &str, a: &Value, mine: &mut HashMap<String, String>) -
         "answer" if matches!(text("outcome"), Some("not_done" | "unclear")) => {
             // The same key only as long as nobody knows whether it arrived: looking again and seeing the same is another finding.
             let once = json!(["found", text("id"), a["attempt"], text("outcome"), text("text")]).to_string(); let key = mine.entry(once.clone()).or_insert_with(|| em_protocol::new_id("fnd_")).clone();
-            c.call("request.checked", json!({"key": key, "id": text("id"), "attempt": a["attempt"], "found": text("outcome"), "note": text("text")}))?; mine.remove(&once); Ok("Noted. The person decides now; do not begin it.".into()) }
+            let mut finding = json!({"id": text("id"), "attempt": a["attempt"], "found": text("outcome"), "note": text("text")});
+            if !supervised(c) { finding["key"] = json!(key); }
+            c.call("request.checked", finding)?; mine.remove(&once); Ok("Noted. The person decides now; do not begin it.".into()) }
         "answer" if text("text").is_none() => anyhow::bail!("say something in `text`"),
         "answer" => send(text("outcome").unwrap_or("reply"), vec![], text("id")),
         "agents" => Ok(c.call("participants.list", json!({}))?.as_array().into_iter().flatten().map(|a| format!("{}{}: {}, {}", a["name"].as_str().unwrap_or(""), if a["you"] == true { " (you)" } else { "" }, a["host"].as_str().unwrap_or(""), a["state"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")),

@@ -22,6 +22,7 @@ jobs:
           cargo test --locked -p em-client --features remote-client,test-clock --lib remote::
           cargo test --locked -p em --features remote-client --bin em --test packages
           cargo test --locked -p em --features remote,remote-client --test remote_client
+          cargo test --locked -p em --features remote,remote-client,test-clock --test remote_client lease_deadlines_and_reconnect
           python3 scripts/notices.py --remote-client > "$RUNNER_TEMP/client-notices.txt"
   linux:
     runs-on: ubuntu-latest
@@ -43,6 +44,7 @@ jobs:
           cargo test --locked -p em-client --features remote-client,test-clock --lib remote::
           cargo test --locked -p em --features remote-client --bin em --test packages
           cargo test --locked -p em --features remote,remote-client --test remote_client
+          cargo test --locked -p em --features remote,remote-client,test-clock --test remote_client lease_deadlines_and_reconnect
           python3 scripts/notices.py --remote-client > "$RUNNER_TEMP/client-notices.txt"
   behaviour:
     runs-on: macos-latest

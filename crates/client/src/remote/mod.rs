@@ -1,4 +1,6 @@
 //! Managed room clients. Transport errors deliberately exclude wire text.
+mod supervision;
+pub use supervision::{LaunchHost, Supervisor};
 mod journal;
 mod profile;
 mod socket;
@@ -49,6 +51,9 @@ pub enum Error {
     Rejected,
     Storage,
     Pending,
+    LostLaunch,
+    Replace,
+    Quiescence,
     Unsettled,
     Changed,
 }
@@ -72,6 +77,13 @@ impl Error {
             Self::NotApplied => "operation was not applied",
             Self::Rejected => "broker refused this request",
             Self::Storage => "private storage unavailable or invalid",
+            Self::LostLaunch => {
+                "open outcome unknown after launch loss. Hold for expiry or operator eviction. No open was replayed"
+            }
+            Self::Quiescence => "previous launch or process group may still be active",
+            Self::Replace => {
+                "lease lost. Inspect pending work and use --replace for check-first recovery"
+            }
             Self::Pending => "unresolved send, check pending before sending again",
             Self::Unsettled => "send still in progress, check its receipt later",
             Self::Changed => "room changed during sync, refresh required",
@@ -155,6 +167,27 @@ impl Remote {
         r.request = limit("max_frame_bytes", REQUEST)?;
         r.reply = limit("max_reply_bytes", REPLY)?;
         r.flight = limit("max_in_flight", 8)?;
+        if matches!(r.profile.mode, Mode::Agent { .. })
+            && (caps["request_summaries"] != true
+                || [
+                    "session.open",
+                    "session.end",
+                    "session.state",
+                    "session.ref",
+                    "host.heartbeat",
+                    "delivery.take",
+                    "delivery.wait",
+                    "delivery.confirm",
+                    "delivery.release",
+                    "request.checked",
+                    "requests.list",
+                    "message.send",
+                ]
+                .iter()
+                .any(|m| !has("methods", m)))
+        {
+            return Err(Error::Protocol);
+        }
         if let Mode::History(_) = r.profile.mode {
             if !has("methods", "client.receipt") || !has("methods", "message.send") {
                 return Err(Error::Protocol);

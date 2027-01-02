@@ -164,7 +164,8 @@ impl Socket {
 impl Socket {
     pub(super) async fn call(&self, method: &str, p: Value) -> Result<Value> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let waiting = method == "changes.wait" && p["seconds"].as_u64().unwrap_or(0) > 0;
+        let waiting = matches!(method, "changes.wait" | "delivery.wait")
+            && p["seconds"].as_u64().unwrap_or(0) > 0;
         let body = wire::frame(id, method, p, self.max)?;
         let (answer, receive) = oneshot::channel();
         let until = Instant::now()
@@ -205,6 +206,11 @@ impl Socket {
             .await
             .map_err(|_| Error::Network)?
             .map_err(|_| Error::Network)?
+    }
+    pub(super) async fn disconnected(&self) -> Error {
+        let mut rx = self.closed.clone();
+        let _ = rx.changed().await;
+        *rx.borrow_and_update()
     }
     pub async fn wait(&self, c: &Cursor) -> Result<Cursor> {
         Cursor::parse(&self.call("changes.wait", c.query(30)).await?)

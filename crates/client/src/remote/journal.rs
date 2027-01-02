@@ -5,18 +5,18 @@ use em_protocol::{canonical, id_ok, name_ok, new_id, sha};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::{
     fs::{File, OpenOptions},
-    os::unix::{fs::OpenOptionsExt, io::AsRawFd},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
-struct Journal {
-    db: Connection,
-    _lock: File,
+pub(super) struct Journal {
+    pub(super) db: Connection,
+    _lock: profile::Exclusive,
 }
 const MAX_PENDING: i64 = 256;
 const MAX_BYTES: i64 = 16 * 1024 * 1024;
-fn file(path: &Path, create: bool) -> Result<File> {
+pub(super) fn file(path: &Path, create: bool) -> Result<File> {
     let f = OpenOptions::new()
         .read(true)
         .write(true)
@@ -28,11 +28,8 @@ fn file(path: &Path, create: bool) -> Result<File> {
     Ok(f)
 }
 impl Journal {
-    fn open(path: PathBuf, binding: String) -> Result<Self> {
-        let lock = file(&path.with_extension("lock"), true)?;
-        if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err(Error::Busy);
-        }
+    pub(super) fn open(path: PathBuf, binding: String) -> Result<Self> {
+        let lock = profile::Exclusive::acquire(file(&path.with_extension("lock"), true)?)?;
         for suffix in ["sqlite-wal", "sqlite-shm", "sqlite-journal"] {
             let p = path.with_extension(suffix);
             match p.symlink_metadata() {
@@ -235,6 +232,9 @@ impl Profiles {
         let p = self.load(alias, c)?;
         if p.mode == Mode::Observer {
             return Ok(json!([]));
+        }
+        if matches!(p.mode, Mode::Agent { .. }) {
+            return supervision::pending(self, &p, c);
         }
         let j = open(self.database(&p, c)).await?;
         tokio::task::spawn_blocking(move || j.lock().map_err(|_| Error::Storage)?.pending())

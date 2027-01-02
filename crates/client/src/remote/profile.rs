@@ -78,6 +78,7 @@ impl Credential {
 pub enum Mode {
     Observer,
     History(String),
+    Agent { name: String, host_slot: String },
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -105,6 +106,7 @@ impl Profile {
                 .pin
                 .as_ref()
                 .is_some_and(|p| p.len() != 64 || !p.bytes().all(|b| b.is_ascii_hexdigit()))
+            || matches!(&self.mode,Mode::Agent{name,host_slot} if !name_ok(name) || host_slot.is_empty() || host_slot.len()>128 || !host_slot.bytes().all(|b|b.is_ascii_alphanumeric() || b"_-".contains(&b)))
             || matches!(&self.mode,Mode::History(n) if !name_ok(n))
         {
             return Err(Error::Profile);
@@ -171,6 +173,30 @@ fn binding(p: &Profile, c: &Credential) -> String {
     ])))
 }
 
+// A concurrent fork can keep the open file description alive until exec,
+// even with CLOEXEC. Explicitly release after the last protected operation.
+pub(super) struct Exclusive(File);
+impl Exclusive {
+    pub(super) fn acquire(f: File) -> Result<Self> {
+        f.try_lock().map_err(|e| match e {
+            std::fs::TryLockError::WouldBlock => Error::Busy,
+            std::fs::TryLockError::Error(_) => Error::Storage,
+        })?;
+        Ok(Self(f))
+    }
+}
+impl std::ops::Deref for Exclusive {
+    type Target = File;
+    fn deref(&self) -> &File {
+        &self.0
+    }
+}
+impl Drop for Exclusive {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 pub struct Profiles(PathBuf);
 impl Profiles {
     /// Use a dedicated directory directly under a trusted home, outside projects.
@@ -201,11 +227,7 @@ impl Profiles {
         p.validate()?;
         let path = self.path(alias)?;
         // Serialize publishers. Rename a complete single-link inode.
-        use std::os::fd::AsRawFd;
-        let dir = File::open(&self.0)?;
-        if unsafe { libc::flock(dir.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err(Error::Busy);
-        }
+        let dir = Exclusive::acquire(File::open(&self.0)?)?;
         match path.symlink_metadata() {
             Ok(_) => return Err(Error::Exists),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
@@ -332,6 +354,19 @@ mod tests {
             assert_eq!(binding(&saved, &c), binding(&sample(), &c));
             fs::remove_dir_all(home).unwrap();
         }
+    }
+    #[test]
+    fn c02_release_while_an_inherited_descriptor_is_open() {
+        let dir = std::env::temp_dir().join(new_id("private-"));
+        crate::private_dir(&dir).unwrap();
+        let take = || Exclusive::acquire(File::open(&dir).unwrap());
+        let first = take().unwrap();
+        let inherited = first.try_clone().unwrap();
+        assert!(matches!(take(), Err(Error::Busy)));
+        drop(first);
+        drop(take().unwrap());
+        drop(inherited);
+        fs::remove_dir(dir).unwrap();
     }
     #[test]
     fn c02_private_profiles() {
