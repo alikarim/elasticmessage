@@ -774,3 +774,4 @@ async fn r16_metadata_write_failure_between_commits() {
             .any(|e| e.kind == crate::AuditKind::Recovery)
     );
 }
+mod managed;

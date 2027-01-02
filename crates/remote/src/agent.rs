@@ -172,6 +172,7 @@ fn send(s: &State, a: &Access, caller: &Caller, name: &str, d: Draft, now: i64) 
             return Err(Failure::Denied);
         }
     }
+    s.check(a)?;
     Ok(s.broker
         .send(caller, d, now / 1000)
         .map(|out| sent(out, now)))

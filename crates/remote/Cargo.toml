@@ -7,12 +7,13 @@ publish = false
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "Single-room loopback HTTPS and WebSocket preview for Elastic Message"
+description = "Managed and standalone loopback HTTPS and WebSocket preview for Elastic Message"
 
 [features]
 test-clock = ["em-clock/test-clock"]
 
 [dependencies]
+libc = "0.2"
 rusqlite = { version = "0.44", features = ["bundled"] }
 em-protocol = { path = "../protocol" }
 em-broker = { path = "../broker" }

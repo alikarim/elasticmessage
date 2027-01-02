@@ -29,6 +29,9 @@ struct Manifest {
 pub(crate) struct Directory {
     pub path: PathBuf,
     pub creating: bool,
+    pub managed: bool,
+    pub health: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    pub ticket: Option<crate::room::Ticket>,
     manifest: PathBuf,
     expected: Manifest,
     _lock: File,
@@ -55,6 +58,22 @@ impl Directory {
         mode: OpenMode,
         evidence: Box<dyn EvidencePolicy>,
     ) -> Result<Self> {
+        Self::open(room, path, mode, evidence, None, None)
+    }
+    pub(crate) fn open(
+        room: &str,
+        path: &Path,
+        mode: OpenMode,
+        evidence: Box<dyn EvidencePolicy>,
+        inc: Option<&str>,
+        ticket: Option<crate::room::Ticket>,
+    ) -> Result<Self> {
+        if ticket
+            .as_ref()
+            .is_some_and(|t| Some(t.incarnation.as_str()) != inc)
+        {
+            return Err(Failure::Unavailable);
+        }
         let name = path.file_name().ok_or(Failure::Unavailable)?;
         let mut ext = name.to_os_string();
         ext.push(".activation");
@@ -83,7 +102,8 @@ impl Directory {
         let expected = Manifest {
             room: room.into(),
             incarnation: if creating {
-                em_protocol::new_id("inc_")
+                inc.map(str::to_owned)
+                    .unwrap_or_else(|| em_protocol::new_id("inc_"))
             } else {
                 Self::read(&manifest)?.incarnation
             },
@@ -91,7 +111,13 @@ impl Directory {
             broker: identity(&path.join("em.db"), false)?,
             directory,
         };
+        if inc.is_some_and(|i| i != expected.incarnation) {
+            return Err(Failure::Unavailable);
+        }
         let d = Self {
+            managed: inc.is_some(),
+            health: None,
+            ticket,
             path: path.into(),
             creating,
             manifest,
@@ -105,6 +131,11 @@ impl Directory {
                 path.join("meta.db"),
                 rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
             )?;
+            if db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))?
+                != if d.managed { 3 } else { 2 }
+            {
+                return Err(Failure::Unavailable);
+            }
             d.check_activation(&db)?;
             let facts = Facts::open(&path.join("em.db"))?;
             facts.integrity()?;
@@ -176,5 +207,67 @@ impl Directory {
             self.creating = false;
         }
         self.validate()
+    }
+}
+
+// Stopped v2 adoption is a local administrative action. Copy while owning
+// the source lock, then fence that source before publishing the catalog row.
+impl Directory {
+    pub fn preflight(room: &str, source: &Path) -> Result<Self> {
+        let old = Self::acquire(room, source, OpenMode::Resume, Box::new(crate::DenyAll))?;
+        let db = Connection::open(source.join("meta.db"))?;
+        lifecycle::integrity(&db)?;
+        let busy = db.prepare(
+            "SELECT 1 FROM leases WHERE state IN ('online','disconnected')
+             UNION ALL SELECT 1 FROM operations WHERE state NOT IN ('Confirmed','Aborted')
+             UNION ALL SELECT 1 FROM expiry_targets UNION ALL SELECT 1 FROM activation WHERE phase<>'active'"
+        )?.exists([])?;
+        if busy {
+            return Err(Failure::Conflict);
+        }
+        Ok(old)
+    }
+    pub fn import(room: &str, source: &Path, target: &Path, inc: &str) -> Result<()> {
+        let marker = source.join("restore_hold");
+        if marker.try_exists()? {
+            identity(&marker, false)?;
+            if fs::read(&marker)? != inc.as_bytes() {
+                return Err(Failure::Unavailable);
+            }
+            return Ok(());
+        }
+        let old = Self::preflight(room, source)?;
+        let mut next = Self::open(
+            room,
+            target,
+            OpenMode::CreateNew,
+            Box::new(crate::DenyAll),
+            Some(inc),
+            None,
+        )?;
+        for name in ["meta.db", "em.db"] {
+            let conn = Connection::open(source.join(name))?;
+            conn.execute(
+                "VACUUM INTO ?",
+                [target.join(name).to_str().ok_or(Failure::Unavailable)?],
+            )?;
+        }
+        let mut meta = Connection::open(target.join("meta.db"))?;
+        let tx = meta.transaction()?;
+        tx.execute_batch(include_str!("managed.sql"))?;
+        tx.execute("UPDATE activation SET incarnation=?", [inc])?;
+        tx.commit()?;
+        drop(meta);
+        next.publish()?;
+        old.validate()?;
+        let mut hold = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(marker)?;
+        hold.write_all(inc.as_bytes())?;
+        hold.sync_all()?;
+        old._lock.sync_all()?;
+        Ok(())
     }
 }

@@ -1,6 +1,7 @@
 //! One serialized room, with a separate owner registry and server-clock leases.
 mod directory;
 mod journal;
+mod managed;
 mod operator;
 mod witness;
 use crate::{EvidencePolicy, RetryContext, RetryProof, rpc::Answer};
@@ -98,6 +99,7 @@ pub(crate) struct Registry {
     elapsed_ms: i64,
     pub revision: i64,
     failed: bool,
+    pub(crate) gate: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     audit_events: std::cell::RefCell<std::collections::VecDeque<AuditEvent>>,
 }
 

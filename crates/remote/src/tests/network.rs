@@ -98,6 +98,9 @@ impl Drop for Server {
 
 impl Server {
     async fn start(room: Room) -> Self {
+        Self::listen(room, None).await
+    }
+    async fn listen(room: Room, managed: Option<LocalRoomStore>) -> Self {
         let (cert, key) = identity();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
@@ -109,7 +112,10 @@ impl Server {
             .with_root_certificates(roots)
             .with_no_client_auth();
         let connector = TlsConnector::from(Arc::new(config));
-        let task = tokio::spawn(serve(listener, room.clone(), provider(), vec![cert], key));
+        let task = match managed {
+            Some(store) => tokio::spawn(serve_store(listener, store, provider(), vec![cert], key)),
+            None => tokio::spawn(serve(listener, room.clone(), provider(), vec![cert], key)),
+        };
         Self {
             address,
             connector,
