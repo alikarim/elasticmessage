@@ -162,7 +162,14 @@ fn take(s: &State, f: &Fence, point: Point, now: i64) -> Answer {
     Ok(data)
 }
 
-fn send(s: &State, a: &Access, caller: &Caller, name: &str, d: Draft, now: i64) -> Result<Answer> {
+fn send(
+    s: &State,
+    a: &Access,
+    caller: &Caller,
+    name: &str,
+    mut d: Draft,
+    now: i64,
+) -> Result<Answer> {
     let reg = registry(s)?;
     if !a.principal.send {
         return Err(Failure::Denied);
@@ -172,6 +179,8 @@ fn send(s: &State, a: &Access, caller: &Caller, name: &str, d: Draft, now: i64) 
             return Err(Failure::Denied);
         }
     }
+    s.check(a)?;
+    reg.reserve_message(&mut d, name)?;
     s.check(a)?;
     Ok(s.broker
         .send(caller, d, now / 1000)

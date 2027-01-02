@@ -4,7 +4,11 @@ mod audit;
 mod budget;
 mod catalog;
 mod lifecycle;
+mod recovery;
 mod resident;
+mod tracker;
+pub use recovery::{OfflineRestore, RecoveryItem};
+pub(crate) use tracker::Tracker;
 
 use crate::{
     Authenticator, Authorizer, Credential, DenyAll, EvidencePolicy, Failure, HostScopes,
@@ -205,7 +209,8 @@ pub struct LocalRoomStore(Arc<Inner>);
 struct Inner {
     root: PathBuf,
     slots: HashMap<String, Arc<Slot>>,
-    catalog: Mutex<Connection>,
+    catalog: Arc<Mutex<Connection>>,
+    recovery: Option<Credential>,
     identity: (u64, u64),
     policy: StorePolicy,
     limits: Limits,
@@ -244,8 +249,40 @@ fn take(sem: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit> {
 
 impl LocalRoomStore {
     pub fn open(root: &Path, mode: OpenMode, policy: StorePolicy, limits: Limits) -> Result<Self> {
+        Self::configured(root, mode, policy, limits, None)
+    }
+    /// Dedicated local identity. Supply newly issued room credentials on
+    /// reopen after a restore, before review and explicit resume.
+    pub fn open_with_recovery(
+        root: &Path,
+        mode: OpenMode,
+        policy: StorePolicy,
+        limits: Limits,
+        key: Credential,
+    ) -> Result<Self> {
+        Self::configured(root, mode, policy, limits, Some(key))
+    }
+    fn offline(
+        root: &Path,
+        mode: OpenMode,
+        policy: StorePolicy,
+        limits: Limits,
+        key: Option<Credential>,
+    ) -> Result<Inner> {
+        if let Some(key) = key.as_ref()
+            && (&policy.metrics == key
+                || policy.provisioners.contains_key(key)
+                || policy.rooms.values().any(|p| {
+                    p.tokens.contains_key(key)
+                        || p.administrators.contains_key(key)
+                        || p.operators.contains_key(key)
+                        || p.scopes.contains_key(key)
+                }))
+        {
+            return Err(Failure::Denied);
+        }
         let root = std::path::absolute(root)?;
-        let inner = Inner::open(
+        let mut inner = Inner::open(
             &root
                 .parent()
                 .ok_or(Failure::Unavailable)?
@@ -255,6 +292,27 @@ impl LocalRoomStore {
             policy,
             limits,
         )?;
+        inner.recovery = key;
+        inner.remember_policy()?;
+        Ok(inner)
+    }
+    // A queue-capacity fixture needs every data slot. Normal periodic audit
+    // collection takes a data slot of its own, even if the sample times out.
+    #[cfg(test)]
+    pub(crate) fn without_maintenance(root: &Path, policy: StorePolicy) -> Result<Self> {
+        let inner = Self::offline(root, OpenMode::CreateNew, policy, Limits::default(), None)?;
+        inner.recover()?;
+        inner.measure()?;
+        Ok(Self(Arc::new(inner)))
+    }
+    fn configured(
+        root: &Path,
+        mode: OpenMode,
+        policy: StorePolicy,
+        limits: Limits,
+        key: Option<Credential>,
+    ) -> Result<Self> {
+        let inner = Self::offline(root, mode, policy, limits, key)?;
         inner.recover()?;
         inner.measure()?;
         let store = Self(Arc::new(inner));

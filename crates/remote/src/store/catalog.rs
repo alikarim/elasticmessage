@@ -40,7 +40,7 @@ pub(super) fn private(path: &Path, dir: bool) -> Result<(u64, u64)> {
     }
     Ok((m.dev(), m.ino()))
 }
-fn validate(root: &Path) -> Result<(u64, u64)> {
+pub(super) fn validate(root: &Path) -> Result<(u64, u64)> {
     private(root, true)?;
     private(&root.join("slots"), true)?;
     let control = root.join("control");
@@ -124,7 +124,12 @@ impl Inner {
             lock.sync_all()?;
             File::open(root.canonicalize()?.parent().ok_or(Failure::Unavailable)?)?.sync_all()?;
         }
-        if db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? != 1
+        if db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? == 1 {
+            let tx = db.transaction()?;
+            tx.execute_batch(include_str!("recovery.sql"))?;
+            tx.commit()?;
+        }
+        if db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? != 2
             || db.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))? != "ok"
             || db.prepare("PRAGMA foreign_key_check")?.exists([])?
         {
@@ -133,7 +138,8 @@ impl Inner {
         Ok(Self {
             root: root.to_owned(),
             slots,
-            catalog: Mutex::new(db),
+            catalog: Arc::new(Mutex::new(db)),
+            recovery: None,
             identity,
             policy,
             limits,

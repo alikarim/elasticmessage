@@ -1027,6 +1027,9 @@ impl Broker {
 }
 pub fn kind(k: Kind) -> String { serde_json::to_value(k).unwrap().as_str().unwrap().into() }
 
+mod restore;
+pub use restore::RestoreCounts;
+
 #[cfg(test)]
 mod tests {
     use super::*;

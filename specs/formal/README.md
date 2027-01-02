@@ -32,4 +32,13 @@ If [TLA+ Tools](https://github.com/tlaplus/tlaplus) (`tlc`) is installed:
 
 ```sh
 tlc -config specs/formal/RemoteLease.cfg specs/formal/RemoteLease.tla
+tlc -config specs/formal/Restore.cfg specs/formal/RemoteLease.tla
 ```
+
+## Bounded restore configuration
+
+The [second configuration](Restore.cfg) explores one backup, two generations, two crashes, a queued or claimed task and an independent old worker. The original configuration still exercises lease restart. The Python command above runs both.
+
+The restore search reaches 627 distinct states and 1,570 transitions. TLC includes the initial state in its 1,571 generated states. The Python search also checks successful resume and retry from both origins and catches 15 restore mutations. They cover premature publication, inherited authority, stale review, mixed slots, loss of the index or restore identity, premature timeout processing and rollback of external work.
+
+These finite checks model the ordering guarantees. The [process-exit tests](../../crates/remote/src/tests/network/leases/journal/managed/restore.rs) exercise the actual catalog, SQLite files and listener. Filesystem power loss and rollback of the trusted control store remain outside the model.

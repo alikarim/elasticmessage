@@ -82,7 +82,12 @@ impl Inner {
                 if result == "conflict" {
                     return Err(Failure::Conflict);
                 }
-                return serde_json::from_str(&result).map_err(|_| Failure::Unavailable);
+                let old: Receipt =
+                    serde_json::from_str(&result).map_err(|_| Failure::Unavailable)?;
+                if self.record(id)?.is_none_or(|r| r.inc != old.incarnation) {
+                    return Err(Failure::Conflict);
+                }
+                return Ok(old);
             }
             return Err(Failure::Unavailable);
         }
@@ -124,6 +129,9 @@ impl Inner {
                 }
                 Ok(())
             })?;
+        }
+        if let Some(current) = &r {
+            self.check_restore_gate(current, method)?;
         }
         if method == "import" {
             Directory::preflight(id, Path::new(target.ok_or(Failure::Denied)?))?;
@@ -308,6 +316,7 @@ impl Inner {
                 local.due = None;
                 match method {
                     "resume" => {
+                        r.seal = None;
                         local.due = Some(Instant::now() + Duration::from_secs(60));
                         "active"
                     }
@@ -414,11 +423,12 @@ impl Inner {
                 let item = item?;
                 let path = item.path();
                 let name = item.file_name();
-                let known = ["meta.db", "em.db"].iter().any(|db| {
-                    ["", "-shm", "-wal", "-journal"]
-                        .iter()
-                        .any(|suffix| name == std::ffi::OsStr::new(&format!("{db}{suffix}")))
-                });
+                let known = name == "restore_hold"
+                    || ["meta.db", "em.db"].iter().any(|db| {
+                        ["", "-shm", "-wal", "-journal"]
+                            .iter()
+                            .any(|suffix| name == std::ffi::OsStr::new(&format!("{db}{suffix}")))
+                    });
                 if !known {
                     return Err(Failure::Unavailable);
                 }
@@ -443,7 +453,7 @@ impl Inner {
     }
 }
 
-fn seal(path: &Path, checkpoint: bool) -> Result<String> {
+pub(super) fn seal(path: &Path, checkpoint: bool) -> Result<String> {
     catalog::private(path, true)?;
     let lock = File::open(path)?;
     lock.try_lock().map_err(|_| Failure::Unavailable)?;

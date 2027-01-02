@@ -314,7 +314,7 @@ async fn m04_m05_pins_and_cursor_churn() {
 #[tokio::test]
 async fn m07_control_bypasses_all_data_slots() {
     let d = Pair::new();
-    let store = new(&d);
+    let store = LocalRoomStore::without_maintenance(&d.0.join("root"), policy()).unwrap();
     let a = create(&store, ID).await;
     let p = permit(&store, &a).await.unwrap();
     let access = p.room.login(ID, key(ALICE)).await.unwrap();
@@ -331,6 +331,7 @@ async fn m07_control_bypasses_all_data_slots() {
         let access = access.clone();
         waiting.push(p.room.run(move |s| s.check(&access)));
     }
+    assert_eq!(p.room.queued(), 64);
     assert_eq!(p.room.run(|_| Ok(())).await, Err(Failure::RateLimited));
     let control = store.clone();
     let task = tokio::spawn(async move {
@@ -351,7 +352,8 @@ async fn m07_control_bypasses_all_data_slots() {
     tx.send(()).unwrap();
     head.await.unwrap();
     task.await.unwrap().unwrap();
-    assert!(start.elapsed() < Duration::from_millis(200));
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_millis(200), "{elapsed:?}");
     for f in waiting {
         assert_eq!(f.await, Err(Failure::Denied));
     }
@@ -463,7 +465,7 @@ async fn m06_socket_budget_cancellation_and_independent_progress() {
 #[tokio::test]
 async fn m07_suspension_stops_live_leases_and_queued_calls() {
     let d = Pair::new();
-    let store = new(&d);
+    let store = LocalRoomStore::without_maintenance(&d.0.join("root"), policy()).unwrap();
     let a = create(&store, ID).await;
     let server = listener(&store).await;
     assert_eq!(
@@ -497,10 +499,16 @@ async fn m07_suspension_stops_live_leases_and_queued_calls() {
     });
     started.await.unwrap();
     let mut waiting = Vec::new();
+    let (tx_started, rx_started) = std::sync::mpsc::channel();
     for _ in 0..64 {
         let access = access.clone();
-        waiting.push(p.room.run(move |s| s.check(&access)));
+        let started = tx_started.clone();
+        waiting.push(p.room.run(move |s| {
+            started.send(()).unwrap();
+            s.check(&access)
+        }));
     }
+    assert_eq!(p.room.queued(), 64);
     let control = store.clone();
     let task = tokio::spawn(async move {
         control
@@ -514,10 +522,14 @@ async fn m07_suspension_stops_live_leases_and_queued_calls() {
     tx.send(()).unwrap();
     head.await.unwrap();
     task.await.unwrap().unwrap();
-    assert!(start.elapsed() < Duration::from_millis(200));
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_millis(200), "{elapsed:?}");
     for f in waiting {
         assert!(f.await.is_err());
     }
+    // Data queued before admission closed must not begin in the gaps
+    // between suspension, audit collection and closing the worker.
+    assert_eq!(rx_started.try_iter().count(), 0);
     let db = Connection::open(slot(&d, ID).join("meta.db")).unwrap();
     assert_eq!(
         db.query_row("SELECT state FROM leases", [], |row| row
@@ -1171,3 +1183,5 @@ async fn m09_recover_pinned_set_before_ready() {
             .is_ok()
     );
 }
+
+mod restore;

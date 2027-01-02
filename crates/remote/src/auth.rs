@@ -139,6 +139,10 @@ pub struct RetryContext<'a> {
     pub room: &'a str,
     pub operator: &'a str,
     pub obligation: &'a str,
+    /// Bind evidence to the current authority, covering all attempts up
+    /// to this outside-image high water, including work absent from the copy.
+    pub incarnation: &'a str,
+    pub through_attempt: u64,
     pub debtor: &'a str,
     pub attempt: u64,
     pub snapshot: &'a str,

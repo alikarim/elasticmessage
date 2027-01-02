@@ -14,7 +14,7 @@ test-clock = ["em-clock/test-clock"]
 
 [dependencies]
 libc = "0.2"
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled","backup"] }
 em-protocol = { path = "../protocol" }
 em-broker = { path = "../broker" }
 em-clock = { path = "../clock" }

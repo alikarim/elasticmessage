@@ -85,6 +85,37 @@ impl State {
             .ok_or(Failure::Unavailable)
     }
 
+    pub(crate) fn cut_sources(
+        &mut self,
+    ) -> Result<
+        (
+            &crate::store::Tracker,
+            &rusqlite::Connection,
+            &rusqlite::Connection,
+        ),
+        Failure,
+    > {
+        self.sweep();
+        if !self.pending.is_empty() {
+            return Err(Failure::Conflict);
+        }
+        self.prepare(true)?;
+        let reg = self.registry.as_ref().ok_or(Failure::Unavailable)?;
+        let (m, b) = reg.backup_sources(&self.broker)?;
+        Ok((
+            reg.directory()?
+                .tracker
+                .as_ref()
+                .ok_or(Failure::Unavailable)?,
+            m,
+            b,
+        ))
+    }
+    pub(crate) fn catch_up(&mut self) -> Result<(), Failure> {
+        self.prepare(true)?;
+        self.update()
+    }
+
     fn prepare(&mut self, tick: bool) -> Result<(), Failure> {
         if let Some(reg) = &mut self.registry {
             let was = reg.now_ms;
@@ -374,6 +405,13 @@ impl Room {
         let (reply, receive) = oneshot::channel();
         let queued = self.jobs.lane.send(
             Box::new(move |s| {
+                // A backup, restore or suspension can hold the gate across
+                // several writer barriers. Recheck queued data before opening
+                // a transaction in the gaps between those barriers.
+                if s.gate.load(Ordering::Acquire) != 0 {
+                    let _ = reply.send(Err(Failure::Denied));
+                    return;
+                }
                 let mut outcome = s.prepare(false).and_then(|_| f(s));
                 if let Some(r) = &mut s.registry {
                     if let Err(err) = &outcome {

@@ -1,7 +1,7 @@
 use super::*;
 use std::io::Write;
 
-const KINDS: [&str; 21] = [
+const KINDS: [&str; 24] = [
     "create",
     "import",
     "suspend",
@@ -23,6 +23,9 @@ const KINDS: [&str; 21] = [
     "overload",
     "invalid",
     "unavailable",
+    "backup",
+    "quarantined",
+    "reviewed",
 ];
 const ROTATE: u64 = 4 << 20;
 
@@ -31,7 +34,7 @@ pub(super) struct Telemetry {
     pub sink_errors: AtomicUsize,
     pub ticks: AtomicUsize,
     pub lag: AtomicUsize,
-    counts: [AtomicUsize; 21],
+    counts: [AtomicUsize; 24],
     pending: [AtomicUsize; 6],
     dropped: AtomicUsize,
     latency: [AtomicUsize; 6],

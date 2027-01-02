@@ -1,6 +1,6 @@
 # Loopback transport preview
 
-The [Stage 6.5a library](../../specs/remote-servers.md) serves multiple durable rooms over loopback TLS. Embedders can also open one standalone room or supply a preconfigured preview fixture. The default CLI is unchanged. The `remote` feature on `em` opts into the build dependency. It adds no command, listener or background service.
+The [Stage 6.5b library](../../specs/remote-servers.md) serves multiple durable rooms over loopback TLS. Embedders can also open one standalone room or supply a preconfigured preview fixture. The default CLI is unchanged. The `remote` feature on `em` opts into the build dependency. It adds no command, listener or background service.
 
 ## Run the tests
 
@@ -38,7 +38,23 @@ Send subsequent changes to `POST /v0.3/rooms/review_A/state`. Omit `room` from t
 | `reopen` | Archived | Verifies the seal and returns the unchanged archive to suspended state. |
 | `delete` | Archived | Requires the exact `inventory` from the archive receipt. Commits a permanent ID tombstone before file reclamation. |
 
-The store locks its root and owns `control/catalog.db`, generated lowercase directories under `slots/`, and their sibling manifests. Keep the catalog outside any room image. Managed remote metadata uses version 3. Standalone rooms retain metadata version 2. The broker schema is unchanged. To adopt a stopped standalone pair, use the local `import` method with provisioning authority. End sessions and settle the journal first. Import copies the pair under lock, issues a new incarnation, and leaves the source fenced with `restore_hold`. Keep that marker in place. Backup restore and R20 quarantine are deferred to Stage 6.5b.
+The store locks its root and owns `control/catalog.db`, generated lowercase directories under `slots/`, and their sibling manifests. Keep the catalog outside any room image. Managed remote metadata uses version 3. Standalone rooms retain metadata version 2. The broker schema is unchanged. To adopt a stopped standalone pair, use the local `import` method with provisioning authority. End sessions and settle the journal first. Import copies the pair under lock, issues a new incarnation, and leaves the source fenced with `restore_hold`. Keep that marker in place.
+
+### Managed backup and recovery
+
+Use `LocalRoomStore::open_with_recovery` with a dedicated local recovery credential, distinct from every room and server role. The standard constructor has no backup or restore authority. These controls are local to the embedder. The network listener remains loopback-only.
+
+1. Call `backup(key, room, operation, version)` on an active room. Keep the receipt's `inventory` value as the backup ID. The room worker gates admission, checks the journal and copies both databases with SQLite online backup under one barrier. The store syncs and registers the image before releasing the barrier. A reader can keep an earlier WAL view. The backup reads the worker's current committed view.
+2. Call `restore(key, room, operation, version, image)` on an active or suspended room. Use a fresh operation ID. To recover when the original pair is missing, stop the store and use `LocalRoomStore::restore_offline` with the surviving catalog and an `OfflineRestore` request. Keep any current credentials in the policy through this step. A retry with identical parameters returns the original receipt.
+3. Restore closes the old worker, reserves a new incarnation, revokes previously configured room credentials and stages a separate slot. Startup rebuilds an interrupted installation from the registered image. The catalog publishes one verified pair in **suspended** state. A failed recovery keeps admission closed. Investigate the original error and preserve the catalog, images and slot files.
+4. Reopen with newly issued room credentials after publication. A new administrator calls `recovery_items` with the new incarnation, reconciles each page offline, and returns that exact page to `acknowledge_recovery`. Repeat until the page is empty. Each page contains at most 64 references. A missing reference can represent an operation that had an external effect. Acknowledgement records the administrator's review and grants no execution authority.
+5. Issue a separate versioned `resume` and refresh observer cursors. Reauthorize grants and open fresh sessions. Restore holds all live tasks as uncertain and questions as escalated, including untimed work. Pending deliveries are withdrawn. Earlier evidence remains historical. Inspect each held request again before deciding whether to close or retry it.
+
+For managed retries, the evidence provider receives the current incarnation and the highest reserved attempt as `through_attempt`. Cover every earlier attempt, including possible activity beyond the snapshot. The deduplication key for a managed obligation is its original message ID in the room. A target must enforce that key across incarnations. For an absence proof, first exclude outstanding execution, including calls already dispatched by old workers. Keep the barrier through redispatch. Leave the default `DenyAll` policy in place when that guarantee is unavailable.
+
+**Capacity and trust.** Protect the entire store root. The trusted catalog must survive rollback and remain under one writer. A coordinated rollback of the catalog and all trusted copies is outside this recovery model. Each database is limited to 512 MiB for backup. The worker checks a five-second copy budget between batches and before publication. This preview retains up to four registered images and sixteen restore generations per room. It retains prior slots and recovery receipts for offline review. Budget disk space for those copies even after the active slot is deleted.
+
+From the first backup, the catalog tracks up to 65,536 work references per room, including live requests at the cut and later reservations. A failed send may consume a reservation. At capacity fresh sends return 429. Existing receipts, session stops, evictions, expiry and revocations have separate admission. This preview has no automatic image or recovery-index collection. Keep the original IDs when investigating an ambiguous result.
 
 ### Capacity and telemetry
 
@@ -54,7 +70,7 @@ The [managed tests](src/tests/network/leases/journal/managed.rs) exercise these 
 
 Use `Room::open_durable(id, path, mode, tokens, members)`. Choose `OpenMode::CreateNew` in a trusted local parent with a new directory name. Choose `OpenMode::Resume` for the same room and original pair of files. Supply current credentials and policy on every startup. The embedding program owns revocation across restarts. Use `serve` and the local revocation methods described below.
 
-The worker locks the directory, verifies the sibling `<directory>.activation` manifest and reconciles the [journal](src/leases/journal.sql) before readiness. Keep the manifest outside snapshots and give the worker exclusive access to both databases. A `restore_hold` file inside the directory, missing or mismatched identities, an unresolved write or unavailable storage prevents activation. Keep the endpoint offline or pass `Room::unavailable(id)` to `serve` to return 503. A new room requires a fresh path. A restored room must remain offline. In-place file rollback can evade file identity checks. Restore quarantine belongs to Stage 6.5b.
+The worker locks the directory, verifies the sibling `<directory>.activation` manifest and reconciles the [journal](src/leases/journal.sql) before readiness. Keep the manifest outside snapshots and give the worker exclusive access to both databases. A `restore_hold` file inside the directory, missing or mismatched identities, an unresolved write or unavailable storage prevents activation. Keep the endpoint offline or pass `Room::unavailable(id)` to `serve` to return 503. A new room requires a fresh path. A restored room must remain offline. In-place file rollback can evade file identity checks. Use managed recovery for R20.
 
 ### Embedding the original preview fixture
 

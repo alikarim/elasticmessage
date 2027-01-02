@@ -144,6 +144,15 @@ impl Registry {
         if !self.durable() {
             return Ok(None);
         }
+        if let Some(t) = self.tracker()
+            && t.access(|db| {
+                Ok(db
+                    .prepare("SELECT 1 FROM charges WHERE room=? AND op=? AND inc<>?")?
+                    .exists(params![t.id, key.id, t.inc])?)
+            })?
+        {
+            return Err(Failure::Conflict);
+        }
         let mut stmt = self.meta.prepare(
             "SELECT actor_key,method,request_hash,status,result,state FROM operations WHERE
              room_id=? AND operation_id=?",
@@ -210,6 +219,23 @@ impl Registry {
             params![self.room, charge],
             |r| r.get(0),
         )?;
+        let (used, account) = if let Some(t) = self.tracker() {
+            t.access(|db| {
+                let n: i64 = db.query_row(
+                    "SELECT COALESCE((SELECT keys FROM floors WHERE room=?),0)",
+                    [&t.id],
+                    |r| r.get(0),
+                )?;
+                let a: i64 = db.query_row(
+                    "SELECT count(*) FROM charges WHERE room=? AND account=?",
+                    params![t.id, charge],
+                    |r| r.get(0),
+                )?;
+                Ok((used.max(n), account.max(a)))
+            })?
+        } else {
+            (used, account)
+        };
         let mut owners = self.meta.prepare(
             "SELECT owner_account_id FROM leases JOIN participants USING(participant_id)
              WHERE state IN ('online','disconnected')",
@@ -228,16 +254,22 @@ impl Registry {
         } else {
             1
         };
-        if !stopping && self.backlogged()?
-            || used + live + cost > ROOM_CAP
-            || account + reserved + cost > ACCOUNT_CAP
+        if !stopping
+            && (self.backlogged()?
+                || used + live + cost > ROOM_CAP
+                || account + reserved + cost > ACCOUNT_CAP)
             || opening && live >= LIVE_CAP
         {
             return Err(Failure::RateLimited);
         }
         Ok(charge)
     }
-    pub(super) fn record_meta(&self, key: &Key, value: &Value) -> Result<()> {
+    pub(super) fn record_meta(
+        &self,
+        key: &Key,
+        value: &Value,
+        intent: Option<&Intent>,
+    ) -> Result<()> {
         if !self.durable() {
             return Ok(());
         }
@@ -246,6 +278,7 @@ impl Registry {
         self.meta.execute("INSERT INTO
              operations(room_id,account_key,actor_key,method,operation_id,hash_version,request_hash,prepared_ms,state,binding,status,result)
              VALUES(?,?,?,?,?,1,?,?,'Confirmed',?,200,?)",params![self.room,charge,key.actor,key.method,key.id,key.hash,self.now_ms,key.hash,data])?;
+        self.reserve_change(&key.id, &charge, intent)?;
         cut("meta_before_commit");
         Ok(())
     }
@@ -260,7 +293,7 @@ impl Registry {
         if intent.meta_only() {
             let result = intent.result_without_broker();
             self.install(&intent, &result, self.now_ms)?;
-            self.record_meta(key, &result)?;
+            self.record_meta(key, &result, Some(&intent))?;
             return Ok(result);
         }
         self.execute(
@@ -293,6 +326,7 @@ impl Registry {
              VALUES(?,?,?,?,?,1,?,?,'Prepared',?,?)",params![self.room,charge,key.actor,key.method,key.id,key.hash,at,binding,data])?;
         let seq = self.meta.last_insert_rowid();
         self.reserve_intent(seq, intent, at)?;
+        self.reserve_change(&key.id, &charge, Some(intent))?;
         cut("before_prepare");
         self.boundary()?;
         cut("prepared");
