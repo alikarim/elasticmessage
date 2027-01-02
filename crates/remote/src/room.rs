@@ -3,11 +3,16 @@ use crate::{Authenticator, Authorizer, Credential, Failure, Principal, auth::Pol
 use em_broker::Broker;
 use std::{
     collections::HashSet,
-    sync::{Arc, Weak, mpsc},
+    sync::{
+        Arc, Weak,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 use tokio::sync::{oneshot, watch};
 
+mod lane;
+pub(crate) use lane::Ticket;
 const TICK: Duration = Duration::from_millis(200);
 const CAPACITY: usize = 64;
 
@@ -19,7 +24,7 @@ pub struct Room {
     id: Arc<str>,
     pub(crate) leased: bool,
     pub(crate) durable: bool,
-    jobs: mpsc::SyncSender<Job>,
+    jobs: Arc<lane::Sender>,
 }
 
 #[derive(Clone)]
@@ -45,6 +50,8 @@ struct Pending {
 
 pub(crate) struct State {
     pub broker: Broker,
+    stop: bool,
+    gate: Arc<AtomicUsize>,
     pub room: String,
     pub policy: Policy,
     pub registry: Option<Registry>,
@@ -126,34 +133,20 @@ impl State {
         self.pending.retain(|entry| entry.live.strong_count() > 0);
     }
 
-    fn invalidate(&mut self) {
+    pub(crate) fn invalidate(&mut self) {
         self.sweep();
         // HTTP waits must reauthorize even if no broker row changed.
         self.changes.send_modify(|_| {});
         self.delivery.send_replace(());
     }
 
-    fn run(mut self, jobs: mpsc::Receiver<Job>) {
-        let mut tick = Instant::now();
-        loop {
-            if Instant::now() >= tick {
-                self.sweep();
-                let now = self.now();
-                self.broker.show(em_clock::wall().as_secs() as i64 - now);
-                if self.prepare(true).is_err() || self.update().is_err() {
-                    break;
-                }
-                tick = Instant::now() + TICK;
-            }
-            match jobs.recv_timeout(tick.saturating_duration_since(Instant::now())) {
-                Ok(job) => job(&mut self),
-                Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-            }
-        }
-    }
-
     pub fn check(&self, access: &Access) -> Result<(), Failure> {
+        if self.registry.as_ref().is_some_and(|r| !r.healthy()) {
+            return Err(Failure::Unavailable);
+        }
+        if self.gate.load(Ordering::Acquire) != 0 {
+            return Err(Failure::Denied);
+        }
         if let Some(reason) = access.closed.as_ref().and_then(|s| *s.borrow()) {
             return Err(reason);
         }
@@ -243,7 +236,7 @@ impl Room {
             members,
             Some(Setup {
                 path,
-                adapter: CrossStore::Journal(dir),
+                adapter: CrossStore::Journal(Box::new(dir)),
             }),
         )
     }
@@ -260,11 +253,15 @@ impl Room {
             id: id.into(),
             leased: true,
             durable: true,
-            jobs: mpsc::sync_channel(0).0,
+            jobs: {
+                let sender = lane::Sender::default();
+                sender.lane.close();
+                Arc::new(sender)
+            },
         }
     }
 
-    fn valid(id: &str) -> Result<(), Failure> {
+    pub(crate) fn valid(id: &str) -> Result<(), Failure> {
         if id.is_empty()
             || id.len() > 128
             || !id
@@ -316,12 +313,29 @@ impl Room {
             });
         }
         let leased = setup.is_some();
-        let registry = setup
+        let jobs = Arc::new(lane::Sender::default());
+        let lane = jobs.lane.clone();
+        let ticket = setup
+            .as_ref()
+            .and_then(|s| s.adapter.journal())
+            .and_then(|d| d.ticket.clone());
+        let mut registry = setup
             .map(|cfg| Registry::load(id, &broker, cfg))
             .transpose()?;
+        if let Some(r) = &mut registry {
+            r.gate = lane.gate.clone();
+            if let Some(t) = &ticket {
+                r.revision = r
+                    .revision
+                    .checked_add(t.revision)
+                    .ok_or(Failure::Unavailable)?;
+            }
+        }
         let latest = broker.latest().map_err(|_| Failure::Unavailable)?;
         let rev = broker.revision().map_err(|_| Failure::Unavailable)?;
         let state = State {
+            stop: false,
+            gate: lane.gate.clone(),
             broker,
             registry,
             delivery: watch::channel(()).0,
@@ -331,18 +345,18 @@ impl Room {
                 members: Box::new(members),
             },
             live,
-            epoch: em_protocol::new_id("epoch_"),
+            epoch: ticket.map_or_else(|| em_protocol::new_id("epoch_"), |t| t.epoch),
             changes: watch::channel(rev).0,
             pending: Vec::new(),
             sockets: Vec::new(),
             origin: em_clock::wall().max(Duration::from_secs(latest.max(0) as u64)),
             started: em_clock::elapsed(),
         };
-        let (jobs, receive) = mpsc::sync_channel(CAPACITY);
-        std::thread::Builder::new()
-            .name("em-room".into())
-            .spawn(move || state.run(receive))
-            .map_err(|_| Failure::Unavailable)?;
+        *jobs.join.lock().unwrap() = Some(
+            std::thread::Builder::new()
+                .name("em-room".into())
+                .spawn(move || lane.run(state))?,
+        );
         Ok(Self {
             id: id.into(),
             leased,
@@ -358,9 +372,8 @@ impl Room {
         f: impl FnOnce(&mut State) -> Result<T, Failure> + Send + 'static,
     ) -> impl Future<Output = Result<T, Failure>> + Send + 'static {
         let (reply, receive) = oneshot::channel();
-        let queued = self
-            .jobs
-            .try_send(Box::new(move |s| {
+        let queued = self.jobs.lane.send(
+            Box::new(move |s| {
                 let mut outcome = s.prepare(false).and_then(|_| f(s));
                 if let Some(r) = &mut s.registry {
                     if let Err(err) = &outcome {
@@ -387,11 +400,9 @@ impl Room {
                 }
                 // A refused send can still advance broker deadlines.
                 let _ = reply.send(s.update().and(outcome));
-            }))
-            .map_err(|e| match e {
-                mpsc::TrySendError::Full(_) => Failure::RateLimited,
-                mpsc::TrySendError::Disconnected(_) => Failure::Unavailable,
-            });
+            }),
+            false,
+        );
         async move {
             queued?;
             receive.await.map_err(|_| Failure::Unavailable)?
@@ -422,20 +433,22 @@ impl Room {
     }
 
     pub async fn revoke_credential(&self, key: Credential) -> Result<(), Failure> {
-        self.run(move |s| {
+        self.priority(move |s| {
             s.policy.tokens.revoke(&key);
             s.invalidate();
             Ok(())
-        })
+        })?
         .await
+        .map_err(|_| Failure::Unavailable)?
     }
 
     pub async fn revoke_member(&self, account: String) -> Result<(), Failure> {
-        self.run(move |s| {
+        self.priority(move |s| {
             s.policy.members.revoke(&account);
             s.invalidate();
             Ok(())
-        })
+        })?
         .await
+        .map_err(|_| Failure::Unavailable)?
     }
 }

@@ -351,6 +351,7 @@ impl Room {
                     }
                 }
             }
+            s.check(&access)?;
             Ok(send(s, from, draft))
         })
         .await

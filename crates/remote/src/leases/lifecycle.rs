@@ -8,13 +8,13 @@ pub(crate) struct Setup<'a> {
 }
 
 pub(crate) enum CrossStore {
-    Journal(Directory),
+    Journal(Box<Directory>),
     #[cfg(test)]
     Disposable,
 }
 
 impl CrossStore {
-    fn journal(&self) -> Option<&Directory> {
+    pub(crate) fn journal(&self) -> Option<&Directory> {
         match self {
             Self::Journal(d) => Some(d),
             #[cfg(test)]
@@ -73,7 +73,16 @@ impl Registry {
         meta.busy_timeout(Duration::ZERO)?;
         let version: i64 = meta.pragma_query_value(None, "user_version", |r| r.get(0))?;
         if !match &setup.adapter {
-            CrossStore::Journal(d) => version == if d.creating { 0 } else { 2 },
+            CrossStore::Journal(d) => {
+                version
+                    == if d.creating {
+                        0
+                    } else if d.managed {
+                        3
+                    } else {
+                        2
+                    }
+            }
             #[cfg(test)]
             CrossStore::Disposable => matches!(version, 0 | 1),
         } {
@@ -96,6 +105,9 @@ impl Registry {
             )?;
             if let Some(d) = setup.adapter.journal() {
                 tx.execute_batch(include_str!("journal.sql"))?;
+                if d.managed {
+                    tx.execute_batch(include_str!("managed.sql"))?;
+                }
                 tx.execute(
                     "INSERT INTO activation VALUES(?,?,'creating',1,NULL,0)",
                     params![room, d.incarnation()],
@@ -138,8 +150,16 @@ impl Registry {
             elapsed_ms: elapsed,
             revision: 0,
             failed: false,
+            gate: Default::default(),
             audit_events: Default::default(),
         };
+        let reload = s.adapter.journal().and_then(|d| d.ticket.as_ref());
+        if let Some(t) = reload
+            && (unknown || t.anchor != broker || t.boot != boot || s.pinned()?)
+        {
+            return Err(Failure::Unavailable);
+        }
+        let cold = reload.is_some();
         let mut unknown = unknown;
         let mut cut = now_ms;
         if s.durable() {
@@ -172,13 +192,15 @@ impl Registry {
         } else {
             // Expire first, including equality. Grace does not renew presence.
             s.expire(b)?;
-            s.meta.execute(
-                &format!(
-                    "UPDATE leases SET expires_at_broker_ms=MAX(expires_at_broker_ms,?1)
+            if !cold {
+                s.meta.execute(
+                    &format!(
+                        "UPDATE leases SET expires_at_broker_ms=MAX(expires_at_broker_ms,?1)
                 WHERE {LIVE} AND expires_at_broker_ms>?2"
-                ),
-                params![cut + PRESENCE_MS, now_ms],
-            )?;
+                    ),
+                    params![cut + PRESENCE_MS, now_ms],
+                )?;
+            }
         }
         // Commit the restart cut before resampling. Re-entry reuses its
         // original deadline for grace even if this process dies again.

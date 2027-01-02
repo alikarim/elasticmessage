@@ -1,21 +1,60 @@
-# Single-room transport preview
+# Loopback transport preview
 
-The [Stage 6.4 library](../../specs/remote-servers.md#8-cross-store-crash-consistency-and-operation-idempotency) serves one room over loopback TLS. Embedders can open a durable room or supply a preconfigured preview fixture. The default CLI is unchanged. The `remote` feature on `em` opts into the build dependency. It adds no command, listener or background service.
+The [Stage 6.5a library](../../specs/remote-servers.md) serves multiple durable rooms over loopback TLS. Embedders can also open one standalone room or supply a preconfigured preview fixture. The default CLI is unchanged. The `remote` feature on `em` opts into the build dependency. It adds no command, listener or background service.
 
 ## Run the tests
 
 ```sh
 cargo test --locked -p em-remote
+cargo test --locked -p em-remote --features test-clock
 cargo check --locked -p em --features remote
 ```
 
 The [network tests](src/tests/network.rs) use the local `openssl` command to create a temporary localhost certificate. Each test server binds a loopback port chosen by the OS. The client trusts the test certificate and verifies the hostname. The question-and-reply test sends over HTTPS, observes the reply over WSS and recovers the receipt after reconnecting. Its worker receives and replies directly through the test fixture.
 
-## Embedding a durable room
+## Embedding a managed store
+
+Call `LocalRoomStore::open(root, mode, policy, limits)` on a blocking thread. Supply a new directory name in a trusted private parent for `OpenMode::CreateNew`. Use `OpenMode::Resume` with the original root and current policy after a restart. Treat startup failure as unavailable. Pass a clone of the store to `serve_store` with a loopback listener, rustls provider, certificate chain and private key. TLS 1.3 is required.
+
+Give each allowed room ID a `RoomPolicy` with an owner, explicitly delegated administrators, tokens, membership, host scopes and any dedicated operator subjects. The optional evidence provider defaults to `DenyAll`. Set separate provisioning and metrics credentials on `StorePolicy`. Provisioners may create rooms for their own account. Grant the owner a dedicated administrator credential for later changes. Use `RoomStore::revoke` locally for a member or credential. It records the revocation in the catalog and closes the room’s current connections. Reconnect unaffected clients. Provisioned membership comes from the embedder on each boot and persisted revocations still apply.
+
+### Creating and changing a room
+
+Send a bearer-authenticated `POST /v0.3/rooms` with the following JSON body.
+
+```json
+{"room":"review_A","action":"create","expected_version":0,"operation_id":"op_0000000001"}
+```
+
+Use the returned `incarnation` as the single `X-EM-Incarnation` header on managed RPCs, participant changes, evictions, reconciliation and WebSocket upgrades. Each HTTP request resolves its room independently. A socket retains one room for its lifetime. IDs contain 1–128 ASCII letters, digits, underscores or hyphens. Case matters. Percent-encoded aliases are rejected.
+
+Send subsequent changes to `POST /v0.3/rooms/review_A/state`. Omit `room` from the body and use the last receipt’s version. Choose a new operation ID for each change. Replay the same input to recover a lost receipt. A changed payload or stale version returns 409. A historical reply describes the original outcome.
+
+| Action | Starting state | Result |
+| --- | --- | --- |
+| `suspend` | Active | Closes admission, interrupts waits, evicts sessions through the journal and stops the worker. |
+| `resume` | Suspended | Rechecks the pair and opens admission for fresh sessions. |
+| `archive` | Suspended | Requires drained work and deliveries. Returns an inventory seal over the stopped files. Retains history and receipts. |
+| `reopen` | Archived | Verifies the seal and returns the unchanged archive to suspended state. |
+| `delete` | Archived | Requires the exact `inventory` from the archive receipt. Commits a permanent ID tombstone before file reclamation. |
+
+The store locks its root and owns `control/catalog.db`, generated lowercase directories under `slots/`, and their sibling manifests. Keep the catalog outside any room image. Managed remote metadata uses version 3. Standalone rooms retain metadata version 2. The broker schema is unchanged. To adopt a stopped standalone pair, use the local `import` method with provisioning authority. End sessions and settle the journal first. Import copies the pair under lock, issues a new incarnation, and leaves the source fenced with `restore_hold`. Keep that marker in place. Backup restore and R20 quarantine are deferred to Stage 6.5b.
+
+### Capacity and telemetry
+
+The default limits allow 1,024 catalog names, 64 per owner, 16 resident workers, four per owner, two simultaneous loads and two maintenance slots. Startup fits the worker and socket budgets to the process descriptor limit. After 60 idle seconds a worker without leases, queued work, subscriptions or unexported events can unload. A one-use in-process ticket preserves its cursor. Actual restarts rotate observer epochs and reconcile possible live leases before readiness. Disconnected leases pin workers through grace. Retry a cold load after a 429 when capacity returns.
+
+Managed listeners share up to 128 connections. Active room permits are capped at 32 per room and eight per account. The server reserves 64 MiB of message buffers overall and 8 MiB per room. Ordinary calls use a 256-call pool, 16 waits per room and token buckets of 128 calls per account per room and 2,048 globally per second. Session stops bypass the ordinary rate and call limits. The disk watermark defaults to 32 GiB with a 64 MiB reserve. The periodic measurement includes the catalog, archives, WAL and logs. Allow extra disk space for writes between samples.
+
+Use the dedicated metrics credential with `GET /metrics`. JSON includes lifecycle totals, capacity, lease counts, audit backlog and process counters. The six latency buckets cover activation then drain, each at 0–10 ms, 11–100 ms and above 100 ms. An incomplete sample is identified explicitly. The asynchronous sink appends allowlisted events to `control/audit.jsonl` and retains four prior files, rotating at 4 MiB. Deduplicate repeated `event_id` values within a store after an interrupted acknowledgement. Reject incomplete final lines. The room outbox holds 8,192 events and the catalog holds 65,536. Ordinary admission slows before capacity so safety events have space. Rejection counters are aggregated separately and dropped telemetry is counted.
+
+The [managed tests](src/tests/network/leases/journal/managed.rs) exercise these boundaries with disposable rooms. The independent [broker fault tests](src/tests/network/leases/journal/crashes.rs) continue to run under the same opt-in clock.
+
+## Embedding a standalone durable room
 
 Use `Room::open_durable(id, path, mode, tokens, members)`. Choose `OpenMode::CreateNew` in a trusted local parent with a new directory name. Choose `OpenMode::Resume` for the same room and original pair of files. Supply current credentials and policy on every startup. The embedding program owns revocation across restarts. Use `serve` and the local revocation methods described below.
 
-The worker locks the directory, verifies the sibling `<directory>.activation` manifest and reconciles the [journal](src/leases/journal.sql) before readiness. Keep the manifest outside snapshots and give the worker exclusive access to both databases. A `restore_hold` file inside the directory, missing or mismatched identities, an unresolved write or unavailable storage prevents activation. Keep the endpoint offline or pass `Room::unavailable(id)` to `serve` to return 503. A new room requires a fresh path. A restored room must remain offline. In-place file rollback can evade file identity checks. Restore quarantine belongs to Stage 6.5.
+The worker locks the directory, verifies the sibling `<directory>.activation` manifest and reconciles the [journal](src/leases/journal.sql) before readiness. Keep the manifest outside snapshots and give the worker exclusive access to both databases. A `restore_hold` file inside the directory, missing or mismatched identities, an unresolved write or unavailable storage prevents activation. Keep the endpoint offline or pass `Room::unavailable(id)` to `serve` to return 503. A new room requires a fresh path. A restored room must remain offline. In-place file rollback can evade file identity checks. Restore quarantine belongs to Stage 6.5b.
 
 ### Embedding the original preview fixture
 
@@ -40,9 +79,9 @@ HTTP rejects bad credentials, denied authority, oversized requests, overload and
 
 ## Limits and exclusions
 
-- The listener permits 32 connections. The room queue holds 64 jobs. Each socket has eight in-flight calls including queued responses. A revision watch keeps only the latest change. A stalled socket write has a five-second deadline.
+- The standalone listener permits 32 connections. The room queue holds 64 jobs. Each socket has eight in-flight calls including queued responses. A revision watch keeps only the latest change. A stalled socket write has a five-second deadline.
 - A request may contain up to 256 KiB across all fragments. Responses are bounded at 512 KiB. Message pages target 192 KiB and return whole messages. A larger individual message can travel alone if it fits. Use `more` and the returned sequence numbers to continue in the requested direction.
-- Local pairing methods return `unknown_method`. Remote session control, delivery, task execution, operator decisions, unbounded request history, persistent ownership, lease recovery and cross-store operations are outside this preview. The fixture live set stays fixed for the lifetime of a room. Use a fresh store per run.
+- Local pairing methods return `unknown_method`. Remote session control, delivery, task execution, operator decisions, unbounded request history, persistent ownership, lease recovery and cross-store operations are outside the original disposable fixture. The fixture live set stays fixed for the lifetime of a room. Use a fresh store per run.
 
 ## Durable participants and leases
 

@@ -6,7 +6,7 @@ Elastic Message defines [messages and calls](02-protocol.md), [delivery and obli
 
 The reference local server uses a Unix socket, kernel process identity (`em-peer`), and a controlling terminal. Those mechanisms exist only on one computer. This specification defines how a **remote Elastic Message server** establishes identity, enforces authorization, maintains participant continuity, tracks liveness without inspecting remote OS processes, reconciles crashes, and carries `em/0.3` calls over TLS.
 
-The [Stage 6.4 library](../crates/remote/README.md) implements one durable room over loopback TLS. Multi-room administration, restore quarantine, public network service and the remote CLI are later stages. The endpoint list below describes the full target.
+The [Stage 6.5a library](../crates/remote/README.md#embedding-a-managed-store) serves managed rooms and standalone pairs over loopback TLS 1.3. Managed data routes require the room incarnation. Restore quarantine, public network service and the remote CLI are later stages. The endpoint list below describes the full target.
 
 ---
 
@@ -360,7 +360,7 @@ The remote wire envelope uses a **JSON-RPC-style structure with EM-specific vers
 
 ## 10. Operational lifecycle, retention, and security boundaries
 
-**Stage 6.4 restore hold.** The trusted directory owner must mark a restore with `restore_hold` before replacing files. A marker, missing or mismatched sibling activation manifest, wrong incarnation or mismatched file identities blocks activation before delivery. Keep the endpoint offline or serve 503. File identities cannot detect an undeclared in-place rollback of the same files. Stage 6.5 must quarantine even untimed queued work before a restored room can reopen. A hold alone does not satisfy R20.
+**Stage 6.4 restore hold.** The trusted directory owner must mark a restore with `restore_hold` before replacing files. A marker, missing or mismatched sibling activation manifest, wrong incarnation or mismatched file identities blocks activation before delivery. Keep the endpoint offline or serve 503. File identities cannot detect an undeclared in-place rollback of the same files. Stage 6.5b must quarantine even untimed queued work before a restored room can reopen. A hold alone does not satisfy R20.
 
 - **Retention & backup:** Rooms transition `active → suspended → archived → deleted`. Backups MUST snapshot `meta.db` and `rooms/<room_id>/em.db` consistently (via SQLite online backup / WAL checkpoint) and record an explicit restore marker so restored uncertain obligations never auto-repeat (Conformance `R20`).
 - **Observability:** Emit structured audit events (excluding message bodies and credentials) plus counters for active rooms, online/disconnected/evicted sessions, AuthZ denials, lease expirations, journal reconciliations, and rate-limit hits.
@@ -444,7 +444,8 @@ Keep protocol, local server, remote server, and client transport version-locked 
 | **6.2** | `crates/remote`: single-room HTTPS/WS transport + `Authenticator` / `Authorizer` + `em-broker` wrapper |
 | **6.3** | Persistent participant registry, two-stage leases, generation fencing, and reconnection |
 | **6.4** | Cross-store operation journal (`meta.db` ↔ `em.db`) and `operation_id` idempotency |
-| **6.5** | Multi-room `RoomStore`, quotas, backpressure, audit log, and room lifecycle |
+| **6.5a** | Multi-room `RoomStore`, quotas, backpressure, audit log, and room lifecycle |
+| **6.5b** | Consistent backup, ordered restore and broker-owned R20 quarantine |
 | **6.6** | Remote transport in `crates/client` (`em connect` / `--server`) |
 | **6.7** | **Profile A validation:** two-machine remote Sona IDE collaboration (read-only view + communication + opt-in tasks) |
 | **6.8** | **Profile B validation:** self-hosted service endpoint reference example (e.g., store orders/refunds alongside MCP) |

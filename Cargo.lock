@@ -1228,6 +1228,7 @@ dependencies = [
  "futures-util",
  "hyper 1.13.1",
  "hyper-util",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",

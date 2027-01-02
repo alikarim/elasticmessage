@@ -4,7 +4,7 @@ use std::{collections::HashMap, time::Duration};
 
 /// Digest of an opaque, high-entropy bearer. Keep the secret out of queues and logs.
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct Credential(String);
+pub struct Credential(pub(crate) String);
 
 impl Credential {
     pub fn bearer(secret: &str) -> Result<Self, Failure> {
@@ -79,7 +79,7 @@ pub trait Authorizer: Send + 'static {
     fn revoke(&mut self, account: &str);
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Membership {
     pub roles: HashMap<String, Role>,
     pub history_owners: HashMap<String, String>,

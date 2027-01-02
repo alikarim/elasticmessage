@@ -44,6 +44,13 @@ pub(crate) struct Key {
     expires: Duration,
 }
 impl Key {
+    pub(super) fn stop(session: &str) -> Self {
+        let mut k = Self::system();
+        k.id = format!("stop.{}", sha(session.as_bytes()));
+        k.method = "session.evict".into();
+        k.hash = digest(&json!(["suspend", session]));
+        k
+    }
     pub(super) fn system() -> Self {
         let internal = digest(&json!(["system", "expire"]));
         Self {
@@ -221,7 +228,8 @@ impl Registry {
         } else {
             1
         };
-        if used + live + cost > ROOM_CAP
+        if !stopping && self.backlogged()?
+            || used + live + cost > ROOM_CAP
             || account + reserved + cost > ACCOUNT_CAP
             || opening && live >= LIVE_CAP
         {
@@ -289,7 +297,11 @@ impl Registry {
         self.boundary()?;
         cut("prepared");
         if !intent.revocation()
-            && (!guard() || key.expires <= em_clock::wall() || !self.still_current(intent)?)
+            && (!guard()
+                || !self.healthy()
+                || self.gate.load(std::sync::atomic::Ordering::Acquire) != 0
+                || key.expires <= em_clock::wall()
+                || !self.still_current(intent)?)
         {
             self.abort(seq, intent, Payload::Absent)?;
             return Err(Failure::NotApplied);
