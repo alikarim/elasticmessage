@@ -61,6 +61,9 @@ fn packages_use_only_what_they_may() {
         app["features"]["remote-client"],
         serde_json::json!(["em-client/remote-client"])
     );
+    // The optional graph may require downloads absent from a local-only build.
+    #[cfg(feature = "remote-client")]
+    remote_client_does_not_build_the_server();
     let ours = |n: &str| list.iter().any(|p| p["name"] == n);
     let uses: BTreeMap<&str, Vec<&str>> = list
         .iter()
@@ -167,7 +170,6 @@ fn shared_packages_name_no_product() {
 }
 
 #[cfg(feature = "remote-client")]
-#[test]
 fn remote_client_does_not_build_the_server() {
     let client = Command::new(env!("CARGO"))
         .args([
