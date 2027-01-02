@@ -6,7 +6,7 @@ Elastic Message defines [messages and calls](02-protocol.md), [delivery and obli
 
 The reference local server uses a Unix socket, kernel process identity (`em-peer`), and a controlling terminal. Those mechanisms exist only on one computer. This specification defines how a **remote Elastic Message server** establishes identity, enforces authorization, maintains participant continuity, tracks liveness without inspecting remote OS processes, reconciles crashes, and carries `em/0.3` calls over TLS.
 
-The [Stage 6.5b library](../crates/remote/README.md#embedding-a-managed-store) serves managed rooms and standalone pairs over loopback TLS 1.3. Managed data routes require the room incarnation. Managed backup and R20 restore are local embedding operations. Public network service and the remote CLI remain later stages. The endpoint list below describes the full target.
+The [Stage 6.5b library](../crates/remote/README.md#embedding-a-managed-store) serves managed rooms and standalone pairs over loopback TLS 1.3. Managed data routes require the room incarnation. Managed backup and R20 restore are local embedding operations. The [opt-in remote client](../crates/client/REMOTE.md) supports observation and history messaging (6.6a). Remote agent supervision and public network service remain later stages. The endpoint list below describes the full target.
 
 ---
 
@@ -450,7 +450,8 @@ Keep protocol, local server, remote server, and client transport version-locked 
 | **6.4** | Cross-store operation journal (`meta.db` ↔ `em.db`) and `operation_id` idempotency |
 | **6.5a** | Multi-room `RoomStore`, quotas, backpressure, audit log, and room lifecycle |
 | **6.5b** | Consistent backup, ordered restore and broker-owned R20 quarantine |
-| **6.6** | Remote transport in `crates/client` (`em connect` / `--server`) |
+| **6.6a** | Remote transport in `crates/client` (`em connect` / `--server`) for observer and history profiles |
+| **6.6b** | Supervised local agent launches, lease continuity and late evidence |
 | **6.7** | **Profile A validation:** two-machine remote Sona IDE collaboration (read-only view + communication + opt-in tasks) |
 | **6.8** | **Profile B validation:** self-hosted service endpoint reference example (e.g., store orders/refunds alongside MCP) |
 | **6.9** | Deterministic clock + fault-injection conformance suite (`R01–R20` + shared `em-conform` cases) |

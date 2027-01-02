@@ -13,12 +13,16 @@ def run(*cmd):
 
 
 def collect():
+    if sys.argv[1:] not in ([], ['--remote-client']):
+        sys.exit('usage: notices.py [--remote-client]')
+    extra = ['--features', 'remote-client'] if sys.argv[1:] else []
+
     target = re.search(r'^host: (.*)$', run('rustc', '-vV'), re.M)[1]
     tree = run('cargo', 'tree', '--locked', '-p', 'em', '--target', target,
-               '--prefix', 'none', '--edges', 'normal,build', '--format', '{p}')
+               '--prefix', 'none', '--edges', 'normal,build', '--format', '{p}', *extra)
     wanted = {tuple(line.split()[:2]) for line in tree.splitlines()}
     metadata = json.loads(run('cargo', 'metadata', '--locked', '--format-version', '1',
-                              '--filter-platform', target))
+                              '--filter-platform', target, *extra))
     print('Elastic Message third-party notices for', target)
     print('Includes build dependencies. Bundled SQLite is in the public domain.')
     groups = {}

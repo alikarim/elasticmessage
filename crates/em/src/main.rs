@@ -1,6 +1,8 @@
 //! The `em` command. For the person: run, status, retry, close. The rest is started by hosts.
 mod client;
 mod composer;
+#[cfg(feature = "remote-client")]
+mod remote;
 mod worktree;
 use em_adapter_agy::Agy;
 use em_adapter_claude::Claude;
@@ -57,6 +59,14 @@ fn main() {
     let composer = std::env::var("EM_COMPOSER").ok();
     unsafe { std::env::remove_var("EM_COMPOSER") };
     let mut a: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(feature = "remote-client")]
+    if matches!(a.first().map(String::as_str), Some("connect" | "--server")) {
+        if let Err(e) = remote::command(&a) {
+            eprintln!("em remote: {e}");
+            std::process::exit(2);
+        }
+        return;
+    }
     let home = if a.first().is_some_and(|x| x == "--home") && a.len() > 1 {
         a.remove(0);
         PathBuf::from(a.remove(0))

@@ -3,6 +3,8 @@
 pub mod adapter;
 pub mod brief;
 mod connection;
+#[cfg(feature = "remote-client")]
+pub mod remote;
 pub use connection::{Connection, PairedSession, Pairing};
 pub mod held;
 pub mod taken;

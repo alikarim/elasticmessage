@@ -10,6 +10,7 @@ homepage.workspace = true
 description = "The em command: a client app with the broker and the adapters built in"
 
 [features]
+remote-client = ["em-client/remote-client"]
 remote = ["dep:em-remote"]
 # The time comes from a file that a test writes. For tests only.
 test-clock = ["em-server/test-clock", "em-client/test-clock"]
@@ -35,9 +36,14 @@ name = "clock"
 required-features = ["test-clock"]
 
 [dev-dependencies]
+tokio = { version = "1.55.0", default-features = false, features = ["rt", "net", "time", "macros"] }
 em-protocol = { path = "../protocol" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 
 [lints]
 workspace = true
+
+[[test]]
+name = "remote_client"
+required-features = ["remote-client", "remote"]
