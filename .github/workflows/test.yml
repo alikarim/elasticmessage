@@ -14,6 +14,15 @@ jobs:
       - run: cargo test --locked -p em-clock --features test-clock
       - run: cargo test --locked -p em --features test-clock --test clock
       - run: cargo test --locked -p em-remote --features test-clock
+      - name: Opt-in remote client
+        run: |
+          cmake --version
+          cargo build --locked -p em --features remote-client
+          cargo test --locked -p em-client --features remote-client
+          cargo test --locked -p em-client --features remote-client,test-clock --lib remote::
+          cargo test --locked -p em --features remote-client --bin em --test packages
+          cargo test --locked -p em --features remote,remote-client --test remote_client
+          python3 scripts/notices.py --remote-client > "$RUNNER_TEMP/client-notices.txt"
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -26,6 +35,15 @@ jobs:
       - run: cargo test --locked -p em-clock --features test-clock
       - run: cargo test --locked -p em --features test-clock --test clock
       - run: cargo test --locked -p em-remote --features test-clock
+      - name: Opt-in remote client
+        run: |
+          cmake --version
+          cargo build --locked -p em --features remote-client
+          cargo test --locked -p em-client --features remote-client
+          cargo test --locked -p em-client --features remote-client,test-clock --lib remote::
+          cargo test --locked -p em --features remote-client --bin em --test packages
+          cargo test --locked -p em --features remote,remote-client --test remote_client
+          python3 scripts/notices.py --remote-client > "$RUNNER_TEMP/client-notices.txt"
   behaviour:
     runs-on: macos-latest
     timeout-minutes: 30

@@ -159,6 +159,10 @@ cargo build --locked --release -p em
 
 Your coding agent can help you set it up: copy the folder [`skills/elastic-message`](skills/elastic-message/SKILL.md) into your project, to `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. You start the agents yourself.
 
+### Managed rooms
+
+Build with `--features remote-client` to observe a managed room or send and recover history messages over TLS 1.3. This opt-in build requires CMake. See [remote profiles, trust and recovery](crates/client/REMOTE.md).
+
 ### Desktop integration
 
 The optional `model` and `server` adapters use Node and a trusted companion program, `model-agent.mjs`, installed beside `em` by the desktop application. They take `-- --config /absolute/path/to/config` after the usual launch options. The companion controls inference, endpoint credentials and conversation history. The adapter provides messaging tools and refreshes the current brief on each turn. On context recovery it can supply metadata for up to eight visible open requests. A configured remote endpoint sees the prompts sent to it.
