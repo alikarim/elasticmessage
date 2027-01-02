@@ -6,6 +6,8 @@ Elastic Message defines [messages and calls](02-protocol.md), [delivery and obli
 
 The reference local server uses a Unix socket, kernel process identity (`em-peer`), and a controlling terminal. Those mechanisms exist only on one computer. This specification defines how a **remote Elastic Message server** establishes identity, enforces authorization, maintains participant continuity, tracks liveness without inspecting remote OS processes, reconciles crashes, and carries `em/0.3` calls over TLS.
 
+The [Stage 6.4 library](../crates/remote/README.md) implements one durable room over loopback TLS. Multi-room administration, restore quarantine, public network service and the remote CLI are later stages. The endpoint list below describes the full target.
+
 ---
 
 ## 1. Fundamental remote invariants
@@ -262,15 +264,28 @@ stateDiagram-v2
     BrokerApplied --> MetadataCommitted
     MetadataCommitted --> Confirmed
     Prepared --> Aborted
+    Prepared --> Reconciliation
     BrokerApplied --> Reconciliation
+    Reconciliation --> BrokerApplied
     Reconciliation --> MetadataCommitted
 ```
 
-1. **Prepare (`meta.db`):** Write journal row `(operation_id, room_id, kind, request_hash, allocated_lease, state = Prepared)`.
-2. **Apply (`em.db`):** Execute the corresponding `em-broker` call.
-3. **Commit (`meta.db`):** Atomically update ownership/lease tables and set journal `state = MetadataCommitted`, storing the serialized response payload.
-4. **Startup / lazy room reconciliation:** Before serving traffic for a room, replay any `Prepared` or `BrokerApplied` journal rows deterministically (inspecting `em.db` to see whether the broker write landed, finishing `MetadataCommitted` or aborting).
-5. **Fail closed:** If `meta.db` is unavailable or a session has an unreconciled journal entry, all privileged mutations for that room MUST fail closed (`unavailable` / `denied`).
+The room has one writer. Keep admission closed throughout recovery and serialize ticks, permissions and application on that writer. Acquire a `meta.db` writer reservation before privileged work, including broker-only writes. Reacquire it after each durable boundary. A lost reservation or uncertain commit closes admission with `503 unavailable`.
+
+| Durable phase | Required behavior |
+|---|---|
+| `Prepared` | Commit the normalized request digest, actor, target preimage, operation ID, broker clock cut and any reserved lease pair. An abandoned allocation stays consumed. |
+| `BrokerApplied` | Inspect the target after the broker call and persist its positive witness. A cursor change alone proves nothing about this operation. |
+| `MetadataCommitted` | Check the witness again. Atomically install ownership or lease changes, any decision audit and the original result. |
+| `Confirmed` | Release the saved result. Discard the transient intent and witness. A socket acknowledgement is unnecessary. |
+| `Aborted` | Record a proven refusal or a provably unapplied, interrupted operation. Return the stored broker error or `409 conflict` with reason `not_applied` respectively. |
+| `Reconciliation` | Preserve the pending intent while resolving partial application. Missing or contradictory evidence keeps the room unavailable. |
+
+Registration or retirement of an agent, grant edits and late notes change only metadata and commit atomically with their receipts. History registration and retirement also change the broker route. Retirement preserves the history name. The journal covers broker changes with durable receipts, including reference and state updates, findings and operator decisions.
+
+On startup, resolve the pending operation **before** ticking the broker or interpreting a missing binding as death. For a pending open, require exactly one new `starting` session with the reserved pair, participant, project, host, empty initial reference and frozen grants. Recover its original random session ID and the debtor's `owed` and `undecided` counts. Install the original deadline. A proven absence consumes the reservation without opening a session. A pending end or eviction finishes only against its original fence. A partial expiry resumes its frozen target set. A decision requires the matching operator event and exact resulting attempt and state. Recovery cannot issue a fresh retry.
+
+Validate both directions of the bindings and apply the restart rules in section 7 before opening admission. Persist the first recovery cut and remember unknown downtime through further crashes. The cut bounds broker time from below and limits the grace extension. Unknown downtime includes every previously live lease in the sweep, including an open recovered from broker evidence.
 
 ### Distinct identifiers and retry semantics
 
@@ -286,6 +301,10 @@ Every remote request separates correlation from mutation identity:
 | `lease_epoch` | Strictly increasing fencing generation for session authority. |
 | `attempt` | Specific attempt number of an `em/0.3` obligation. |
 
+For the durable single-room profile, participant registration, retirement, grants, session open, reference, state, end, eviction, retry and close require an `operation_id`. Supply an `op_` ID in the body or the `Idempotency-Key` HTTP header. If both are present they must agree. Use body parameters over WSS. Authenticate each replay. Bind the receipt to the room, stable account and host or operator subject, method and versioned canonical input. Sort distinct sender sets. Omitted `tasks_from` selects all permitted senders and `[]` selects none. A changed method or payload from the original actor returns 409. Another actor receives 403. A replay carries the current RPC correlation ID and the original outcome. Replaying a historical open confers no authority.
+
+The profile keeps up to 65,536 lifetime client receipts per room and 16,384 per account. Each of at most 256 live leases reserves one stop slot against both limits. Refuse new work that would consume reserves with 429. Replay and expiry remain available. The internal `system.expire` batch has separate capacity. Remove its targets and journal row together after completion. Intent, witness and result limits are 16 KiB, 2 KiB and 2 KiB respectively. Check grants (128) and effective task senders (256) before preparing. For `request.checked`, scope the finding key by participant, obligation and attempt, and store a digest of `[found, note]` in the intent. Keep the receipt after the broker's five most recent findings rotate.
+
 Required retry behavior when the same `operation_id` is replayed with an identical `request_hash` (replaying the same `operation_id` with different parameters MUST return `conflict`):
 
 | Mutation | Idempotent replay behavior |
@@ -293,9 +312,19 @@ Required retry behavior when the same `operation_id` is replayed with an identic
 | `session.open` | Returns the original `{ session_id, lease_id, lease_epoch, ... }` without opening a second session. |
 | `session.end` | Returns `null` if already ended by that operation/session. |
 | `session.evict` | Preserves original eviction outcome without re-evicting a newer replacement session. |
+| `session.ref`, `session.state` | Delayed retries return the saved outcome without undoing a newer update. |
 | `request.retry` | Never creates a second attempt (combined with `em/0.3`’s `attempt` + `findings` guard). |
 | `request.close` | Preserves original closure outcome. |
 | Room / membership / host pairing | Returns existing resource or `conflict` on mismatched parameters; never creates duplicates. |
+
+### Operator decisions in the durable profile
+
+A dedicated `operator:decide` credential with room read permission identifies the operator. Host, supervisor, admin and history credentials cannot decide. The responsible account owns the debtor. Room owners need explicit delegation in addition to the dedicated scope. The default grants neither operator authority nor retry proof.
+
+- `request.inspect` takes the original message `id`. It returns parties, state, attempt, findings total, retained findings, late notes and a snapshot digest. Continue with `after` set to `next` and the same `snapshot`. Pages stop at record boundaries within 192 KiB. A stale snapshot returns 409.
+- `request.close` and `request.retry` require `operation_id`, `id`, `attempt`, `findings` (the full current attempt count) and `snapshot`. The snapshot binds the reviewed account, policy revision, obligation event, findings, notes, grant revision and debtor lease. A close records an operator decision without certifying any external effect.
+- Retry additionally requires uncertain or escalated work and a `proof` reference. A task must still have an online eligible recipient and sender permission. The local `EvidencePolicy` must verify target deduplication or enforce quiescence through redispatch with a later authoritative absence observation. Verify before and after preparation. A finding or an operator assertion alone is insufficient. The default `DenyAll` refuses retries.
+- Link each prepared decision outcome to the actor digest, room, action, obligation, attempt, findings count, snapshot and proof digests, time and recovery flag. Keep bearer secrets, raw proofs, notes and message text out of the decision audit.
 
 ---
 
@@ -315,7 +344,7 @@ The remote wire envelope uses a **JSON-RPC-style structure with EM-specific vers
 | `POST /v0.3/rooms/{room_id}/participants` | Register or retire a persistent participant and configure `allow_tasks_from`. |
 | `POST /v0.3/hosts/pair` · `DELETE /v0.3/hosts/{host_id}` | Host registration and revocation. |
 | `POST /v0.3/rooms/{room_id}/sessions/{session_id}/evict` | Explicit eviction of a stale/abandoned session. |
-| `POST /v0.3/rooms/{room_id}/reconciliation` | Record late evidence from a fenced/expired session without restoring session authority. |
+| `POST /v0.3/rooms/{room_id}/reconciliation` | Record late evidence from a fenced session. The body `operation_id` identifies the external action. A **distinct, required** HTTP `Idempotency-Key` identifies this note append. Reuse that header and unchanged body to recover the original `note_id` without restoring session authority. |
 | `GET /healthz` · `GET /readyz` · `GET /metrics` | Operational health and metrics (no room/message data on unauthenticated probes). |
 
 ### Ordering, reconnection, and backpressure
@@ -330,6 +359,8 @@ The remote wire envelope uses a **JSON-RPC-style structure with EM-specific vers
 ---
 
 ## 10. Operational lifecycle, retention, and security boundaries
+
+**Stage 6.4 restore hold.** The trusted directory owner must mark a restore with `restore_hold` before replacing files. A marker, missing or mismatched sibling activation manifest, wrong incarnation or mismatched file identities blocks activation before delivery. Keep the endpoint offline or serve 503. File identities cannot detect an undeclared in-place rollback of the same files. Stage 6.5 must quarantine even untimed queued work before a restored room can reopen. A hold alone does not satisfy R20.
 
 - **Retention & backup:** Rooms transition `active → suspended → archived → deleted`. Backups MUST snapshot `meta.db` and `rooms/<room_id>/em.db` consistently (via SQLite online backup / WAL checkpoint) and record an explicit restore marker so restored uncertain obligations never auto-repeat (Conformance `R20`).
 - **Observability:** Emit structured audit events (excluding message bodies and credentials) plus counters for active rooms, online/disconnected/evicted sessions, AuthZ denials, lease expirations, journal reconciliations, and rate-limit hits.
@@ -365,6 +396,8 @@ The Stage 6 state machine (`Participant`, `Session`, `LeaseEpoch`, `OperationJou
 6. **No accidental authority inheritance:** Another account never inherits a persistent participant’s ownership or obligations after session expiration.
 7. **No expired-lease resurrection:** Neither a late heartbeat nor a server restart (known or uncertain downtime) resurrects or retains an expired or evicted lease (`online` or `disconnected`), and all live leases satisfy `now < leaseExpires` and `realNow < leaseRealExpires`.
 8. **No orphaned broker session:** After journal reconciliation, `em.db` never retains an active session without a matching lease in `meta.db`.
+
+The `Prop_Recovery` action property also checks matching recovery of a broker-applied open, preservation of the original cut across crashes and eviction after unknown downtime. The bounded model abstracts database evidence. The [journal tests](../crates/remote/src/tests/network/leases/journal/crashes.rs) check the concrete SQLite rows across abrupt process exits.
 
 ### Local vs. remote applicability
 

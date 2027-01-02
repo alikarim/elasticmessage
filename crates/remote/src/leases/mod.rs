@@ -1,19 +1,42 @@
 //! One serialized room, with a separate owner registry and server-clock leases.
-//! Production deliberately has no CrossStore implementation until journal recovery.
+mod directory;
+mod journal;
+mod operator;
+mod witness;
+use crate::{EvidencePolicy, RetryContext, RetryProof, rpc::Answer};
+pub(crate) use directory::Directory;
+pub use directory::OpenMode;
+pub(crate) use journal::Key;
+pub(crate) use operator::operator;
 mod facts;
 mod lifecycle;
 
 use crate::{Failure, Principal};
 use em_broker::{Broker, Caller, Open};
 use facts::Facts;
-use lifecycle::CrossStore;
+pub(crate) use lifecycle::CrossStore;
 #[cfg(test)]
-pub(crate) use lifecycle::Disposable;
+pub(crate) use lifecycle::CrossStore::Disposable;
 pub(crate) use lifecycle::Setup;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
+
+/// Bounded, room-local telemetry for the embedding operator. No wire data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AuditEvent {
+    pub broker_ms: i64,
+    pub kind: AuditKind,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuditKind {
+    Denied,
+    Conflict,
+    Replay,
+    Recovery,
+    RateLimited,
+}
 
 type Result<T> = std::result::Result<T, Failure>;
 const MAX_ID: i64 = (1 << 53) - 1;
@@ -69,12 +92,13 @@ pub(crate) struct Note {
 pub(crate) struct Registry {
     meta: Connection,
     facts: Facts,
-    adapter: Box<dyn CrossStore>,
+    adapter: CrossStore,
     room: String,
     pub now_ms: i64,
     elapsed_ms: i64,
     pub revision: i64,
     failed: bool,
+    audit_events: std::cell::RefCell<std::collections::VecDeque<AuditEvent>>,
 }
 
 #[derive(Deserialize)]
@@ -94,12 +118,28 @@ pub(crate) enum Participant {
 }
 
 impl Registry {
+    pub fn event(&self, kind: AuditKind) {
+        let mut events = self.audit_events.borrow_mut();
+        if events.len() == 256 {
+            events.pop_front();
+        }
+        events.push_back(AuditEvent {
+            broker_ms: self.now_ms,
+            kind,
+        });
+    }
+
+    pub fn recent_events(&self) -> Vec<AuditEvent> {
+        self.audit_events.borrow().iter().copied().collect()
+    }
+
     pub fn participant(
         &mut self,
         b: &Broker,
         p: &Principal,
         admin: bool,
         action: Participant,
+        key: &Key,
     ) -> Result<Value> {
         let result = match action {
             Participant::Register { name, mode } => {
@@ -115,6 +155,7 @@ impl Registry {
                 }
                 self.apply(
                     b,
+                    key,
                     lifecycle::Change::Register {
                         name,
                         mode,
@@ -133,7 +174,7 @@ impl Registry {
                 {
                     return Err(Failure::Denied);
                 }
-                self.apply(b, lifecycle::Change::Retire { name })?
+                self.apply(b, key, lifecycle::Change::Retire { name })?
             }
             Participant::Grants {
                 name,
@@ -144,7 +185,7 @@ impl Registry {
                 if allow_tasks_from.len() > 128 {
                     return Err(Failure::TooLarge);
                 }
-                let tx = self.meta.transaction()?;
+                let tx = self.meta.savepoint()?;
                 let mut senders = HashSet::new();
                 for sender in allow_tasks_from {
                     let id: String = tx
@@ -172,6 +213,7 @@ impl Registry {
                     params![recipient, json!(senders).to_string()],
                 )?;
                 tx.commit()?;
+                self.record_meta(key, &Value::Null)?;
                 Value::Null
             }
         };
@@ -192,11 +234,12 @@ impl Registry {
     }
 
     fn next_epoch(&self, id: &str) -> Result<i64> {
-        let n: i64 = self.meta.query_row(
-            "SELECT COALESCE(MAX(lease_epoch),0)+1 FROM leases WHERE participant_id=?",
-            [id],
-            |r| r.get(0),
-        )?;
+        let sql = if self.durable() {
+            "SELECT last_reserved+1 FROM epoch_floor WHERE participant_id=?"
+        } else {
+            "SELECT COALESCE(MAX(lease_epoch),0)+1 FROM leases WHERE participant_id=?"
+        };
+        let n: i64 = self.meta.query_row(sql, [id], |r| r.get(0))?;
         if n > MAX_ID {
             return Err(Failure::Unavailable);
         }
@@ -210,13 +253,29 @@ impl Registry {
         AND (s.owner_account_id=t.owner_account_id OR EXISTS(SELECT 1 FROM allow_tasks_from g
           WHERE g.recipient=t.participant_id AND g.sender=s.participant_id AND g.first_epoch<=?2))";
 
-    fn permitted(&self, target: &str, epoch: i64) -> Result<Vec<String>> {
-        let mut stmt = self
-            .meta
-            .prepare(&format!("{} ORDER BY s.name", Self::PERMITTED))?;
-        Ok(stmt
-            .query_map(params![target, epoch], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?)
+    fn permitted(
+        &self,
+        target: &str,
+        epoch: i64,
+        subset: Option<&[String]>,
+    ) -> Result<Vec<String>> {
+        // Bound the expanded default, even in rooms with many retired hosts.
+        let mut stmt = self.meta.prepare(&format!(
+            "{} AND (?3 IS NULL OR s.name IN (SELECT value FROM json_each(?3)))
+             ORDER BY s.name LIMIT 257",
+            Self::PERMITTED
+        ))?;
+        let selected = subset.map(|v| json!(v).to_string());
+        let senders = stmt
+            .query_map(params![target, epoch, selected], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        if senders.len() > 256 {
+            return Err(Failure::TooLarge);
+        }
+        if subset.is_some_and(|v| v != senders) {
+            return Err(Failure::Denied);
+        }
+        Ok(senders)
     }
 
     pub fn can_task(&self, target: &str, sender: &str) -> Result<bool> {
@@ -243,30 +302,26 @@ impl Registry {
         p: &Principal,
         name: String,
         subset: Option<Vec<String>>,
+        key: &Key,
     ) -> Result<Value> {
         let id = self.owned(&name, &p.account, "agent")?;
         if self.live(&name)?.is_some() {
             return Err(Failure::Denied);
         }
         let lease_epoch = self.next_epoch(&id)?;
-        let lease_id: i64 =
-            self.meta
-                .query_row("SELECT COALESCE(MAX(lease_id),0)+1 FROM leases", [], |r| {
-                    r.get(0)
-                })?;
+        let lease_id: i64 = self.meta.query_row(
+            if self.durable() {
+                "SELECT next_lease FROM activation"
+            } else {
+                "SELECT COALESCE(MAX(lease_id),0)+1 FROM leases"
+            },
+            [],
+            |r| r.get(0),
+        )?;
         if lease_id > MAX_ID {
             return Err(Failure::Unavailable);
         }
-        let mut allowed = self.permitted(&name, lease_epoch)?;
-        if let Some(subset) = subset {
-            let selected: HashSet<_> = subset.iter().collect();
-            if selected.len() != subset.len()
-                || subset.iter().any(|n| allowed.binary_search(n).is_err())
-            {
-                return Err(Failure::Denied);
-            }
-            allowed.retain(|n| selected.contains(n));
-        }
+        let allowed = self.permitted(&name, lease_epoch, subset.as_deref())?;
         let open = Open {
             name,
             project: self.room.clone(),
@@ -278,7 +333,7 @@ impl Registry {
             lease_id,
             epoch: lease_epoch,
         };
-        self.apply(b, lifecycle::Change::Open { open, id, identity })
+        self.apply(b, key, lifecycle::Change::Open { open, id, identity })
     }
 
     pub fn live(&self, name: &str) -> Result<Option<Fence>> {
@@ -302,7 +357,7 @@ impl Registry {
     pub fn for_eviction(&self, session: &str) -> Result<Fence> {
         self.meta
             .query_row(
-                &format!("SELECT lease_id,lease_epoch FROM leases WHERE session_id=? AND {LIVE}"),
+                "SELECT lease_id,lease_epoch FROM leases WHERE session_id=?",
                 [session],
                 |row| {
                     Ok(Fence {
@@ -403,8 +458,8 @@ impl Registry {
         Ok(json!({"expires_at_broker_ms":expiry}))
     }
 
-    pub fn end(&mut self, b: &Broker, f: &Fence, evict: bool) -> Result<Value> {
-        self.apply(b, lifecycle::Change::End { f, evict })
+    pub fn end(&mut self, b: &Broker, f: &Fence, evict: bool, key: &Key) -> Result<Value> {
+        self.apply(b, key, lifecycle::Change::End { f, evict })
     }
 
     pub fn overlay(&self, target: &str, sender: Option<&str>) -> Result<Value> {
@@ -431,7 +486,7 @@ impl Registry {
         self.facts.debtor(id, name)
     }
 
-    pub fn note(&mut self, p: &Principal, n: Note) -> Result<Value> {
+    pub fn note(&mut self, p: &Principal, n: Note, key: &Key) -> Result<Value> {
         if !em_protocol::id_ok(&n.session_id, "ses_")
             || !em_protocol::id_ok(&n.operation_id, "op_")
             || !em_protocol::id_ok(&n.obligation_id, "msg_")
@@ -480,6 +535,8 @@ impl Registry {
         if inserted == 0 {
             return Err(Failure::RateLimited);
         }
-        Ok(json!({"note_id":id}))
+        let result = json!({"note_id":id});
+        self.record_meta(key, &result)?;
+        Ok(result)
     }
 }

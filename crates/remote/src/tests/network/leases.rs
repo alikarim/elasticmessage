@@ -16,6 +16,8 @@ macro_rules! isolate {
     };
 }
 
+mod journal;
+
 const REG: &str = "/v0.3/rooms/room_a/participants";
 const NOTES: &str = "/v0.3/rooms/room_a/reconciliation";
 const OWNER: &str = "test-admin";
@@ -94,7 +96,7 @@ impl Pair {
             members,
             Some(Setup {
                 path: &self.0,
-                adapter: Box::new(Disposable),
+                adapter: Disposable,
             }),
         )
     }
@@ -455,7 +457,7 @@ async fn r19_room_quota_is_shared_across_obligations_and_reopens() {
         let result = s
             .room
             .run(move |state| {
-                crate::agent::control(state, &a, crate::agent::Control::Reconcile, note)
+                crate::agent::control(state, &a, crate::agent::Control::Reconcile(None), note)
             })
             .await
             .unwrap();

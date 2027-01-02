@@ -43,7 +43,8 @@ VARIABLES
     evictedEpochs,             \* Subset of 1..MaxEpoch ever ended/evicted/failed-closed
     brokerSession,             \* Active session generation in em.db (0..MaxEpoch)
     brokerOwner,               \* Owner recorded on broker session ("none" | "alice" | "bob")
-    journalState,              \* "idle" | "prepared" | "broker_applied"
+    recoveryCut,               \* First restart cut, retained across recovery crashes
+    journalState,              \* idle, prepared, broker_applied, recovering, recovering_unknown
     journalEpoch,              \* Pending op generation (0..MaxEpoch)
     journalOwner,              \* Pending op owner ("none" | "alice" | "bob")
     hostEpochs,                \* Subset of 1..MaxEpoch still alive locally (may be partitioned zombies)
@@ -62,7 +63,7 @@ VARIABLES
 
 vars == <<
     now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-    brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+    brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
     hostEpochs, hostWork, inFlight, externalEffects,
     oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
     resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -80,6 +81,7 @@ Init ==
     /\ brokerSession = 0
     /\ brokerOwner = "none"
     /\ journalState = "idle"
+    /\ recoveryCut = 0
     /\ journalEpoch = 0
     /\ journalOwner = "none"
     /\ hostEpochs = {}
@@ -128,8 +130,10 @@ PrepareOpen(acct) ==
     /\ journalState' = "prepared"
     /\ journalEpoch' = activeEpoch + 1
     /\ journalOwner' = acct
+    /\ leaseExpires' = now + EvictionTtl
+    /\ leaseRealExpires' = realNow + EvictionTtl
     /\ UNCHANGED <<
-        now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
+        now, realNow, partOwner, activeEpoch, leaseState, recoveryCut, evictedEpochs,
         brokerSession, brokerOwner, hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -143,7 +147,7 @@ BrokerApplyOpen ==
     /\ journalState' = "broker_applied"
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        journalEpoch, journalOwner, hostEpochs, hostWork, inFlight, externalEffects,
+        journalEpoch, journalOwner, recoveryCut, hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
@@ -160,7 +164,7 @@ CommitOpen ==
     /\ journalEpoch' = 0
     /\ journalOwner' = "none"
     /\ UNCHANGED <<
-        now, realNow, partOwner, evictedEpochs, brokerSession, brokerOwner,
+        now, realNow, partOwner, evictedEpochs, brokerSession, brokerOwner, recoveryCut,
         hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -173,7 +177,7 @@ NetworkDisconnect ==
     /\ leaseState' = "disconnected"
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -193,7 +197,7 @@ Heartbeat(e) ==
     /\ leaseRealExpires' = realNow + EvictionTtl
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -215,7 +219,7 @@ SessionEnd(e) ==
     /\ oblState' = IF oblState = "accepted" THEN "uncertain" ELSE oblState
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseExpires, leaseRealExpires,
-        journalState, journalEpoch, journalOwner,
+        journalState, journalEpoch, journalOwner, recoveryCut,
         inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -228,7 +232,7 @@ HostSilentCrash(e) ==
     /\ hostWork' = [hostWork EXCEPT ![e] = 0]
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -236,6 +240,7 @@ HostSilentCrash(e) ==
 
 \* Monotonic clock tick: lease expires at exact deadline (nextNow >= leaseExpires).
 TickClock ==
+    /\ journalState = "idle"
     /\ now < MaxTime
     /\ LET nextNow == now + 1
            nextReal == realNow + 1
@@ -250,7 +255,7 @@ TickClock ==
         /\ oblState' = IF expired /\ oblState = "accepted" THEN "uncertain" ELSE oblState
     /\ UNCHANGED <<
         partOwner, activeEpoch, leaseExpires, leaseRealExpires,
-        journalState, journalEpoch, journalOwner,
+        journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -266,8 +271,11 @@ ServerCrashRestart(downtimeKnown, advance) ==
     /\ LET nextNow == now + advance
            nextReal == IF downtimeKnown THEN realNow + advance
                        ELSE IF realNow - now < EvictionTtl THEN now + EvictionTtl ELSE realNow
-           reconciledBroker == IF journalState = "broker_applied" THEN 0 ELSE brokerSession
-           reconciledOwner == IF journalState = "broker_applied" THEN "none" ELSE brokerOwner
+           pending == journalState \in {"broker_applied", "recovering", "recovering_unknown"}
+           phase == IF ~downtimeKnown \/ journalState = "recovering_unknown"
+                    THEN "recovering_unknown" ELSE "recovering"
+           firstCut == IF journalState = "broker_applied" THEN nextNow ELSE recoveryCut
+           burned == journalState = "prepared"
            hadLive == leaseState \in {"online", "disconnected"}
            expired == hadLive /\ (~downtimeKnown \/ nextNow >= leaseExpires)
            stillValid == hadLive /\ downtimeKnown /\ nextNow < leaseExpires
@@ -277,22 +285,50 @@ ServerCrashRestart(downtimeKnown, advance) ==
        IN
         /\ now' = nextNow
         /\ realNow' = nextReal
-        /\ journalState' = "idle"
-        /\ journalEpoch' = 0
-        /\ journalOwner' = "none"
-        /\ leaseState' = nextLeaseState
+        /\ activeEpoch' = IF burned THEN journalEpoch ELSE activeEpoch
+        /\ recoveryCut' = IF pending THEN firstCut ELSE 0
+        /\ journalState' = IF pending THEN phase ELSE "idle"
+        /\ journalEpoch' = IF pending THEN journalEpoch ELSE 0
+        /\ journalOwner' = IF pending THEN journalOwner ELSE "none"
+        /\ leaseState' = IF burned THEN "ended" ELSE nextLeaseState
         /\ evictedEpochs' = IF expired THEN evictedEpochs \cup {activeEpoch} ELSE evictedEpochs
         /\ leaseExpires' = leaseExpires + graceDelta
         /\ leaseRealExpires' = leaseRealExpires + graceDelta
-        /\ brokerSession' = IF expired THEN 0 ELSE reconciledBroker
-        /\ brokerOwner' = IF expired THEN "none" ELSE reconciledOwner
+        /\ brokerSession' = IF expired THEN 0 ELSE brokerSession
+        /\ brokerOwner' = IF expired THEN "none" ELSE brokerOwner
         /\ oblState' = IF expired /\ oblState = "accepted" THEN "uncertain" ELSE oblState
         /\ lastUnknownEvictOk' = IF (~downtimeKnown /\ hadLive) THEN (nextLeaseState = "evicted") ELSE lastUnknownEvictOk
     /\ UNCHANGED <<
-        partOwner, activeEpoch, hostEpochs, hostWork, inFlight, externalEffects,
+        partOwner, hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid
        >>
+
+\* Match the exact positive witness. Until this action completes, admission
+\* remains closed. A crash here re-enters ServerCrashRestart.
+FinishRecovery ==
+    /\ journalState \in {"recovering", "recovering_unknown"}
+    /\ brokerSession = journalEpoch
+    /\ brokerOwner = journalOwner
+    /\ LET expired == journalState = "recovering_unknown" \/ now >= leaseExpires
+           grace == IF ~expired /\ recoveryCut + RestartGrace > leaseExpires
+                    THEN recoveryCut + RestartGrace - leaseExpires ELSE 0
+       IN
+        /\ activeEpoch' = journalEpoch
+        /\ leaseState' = IF expired THEN "evicted" ELSE "online"
+        /\ leaseExpires' = leaseExpires + grace
+        /\ leaseRealExpires' = leaseRealExpires + grace
+        /\ brokerSession' = IF expired THEN 0 ELSE brokerSession
+        /\ brokerOwner' = IF expired THEN "none" ELSE brokerOwner
+        /\ evictedEpochs' = IF expired THEN evictedEpochs \cup {journalEpoch} ELSE evictedEpochs
+        /\ hostEpochs' = IF expired THEN hostEpochs ELSE hostEpochs \cup {journalEpoch}
+    /\ journalState' = "idle"
+    /\ journalEpoch' = 0
+    /\ journalOwner' = "none"
+    /\ recoveryCut' = 0
+    /\ UNCHANGED <<now, realNow, partOwner, hostWork, inFlight, externalEffects,
+        oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
+        resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk>>
 
 \* Delivery confirmation (does NOT complete the obligation).
 DeliverAck(e) ==
@@ -305,7 +341,7 @@ DeliverAck(e) ==
     /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblState, oblAttempt, oblOwner, evidenceMode, resolvedAttempt, lastUnknownEvictOk
        >>
@@ -322,7 +358,7 @@ AcceptTask(e) ==
     /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode, resolvedAttempt, lastUnknownEvictOk
        >>
@@ -336,7 +372,7 @@ IssueExternal(e) ==
     /\ hostWork' = [hostWork EXCEPT ![e] = 0]
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -350,7 +386,7 @@ ExternalLands(a) ==
     /\ externalEffects' = externalEffects + 1
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -362,7 +398,7 @@ ExternalFailedCleanly(a) ==
     /\ inFlight' = inFlight \ {a}
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, externalEffects,
         oblState, oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -383,7 +419,7 @@ CompleteTask(e, a) ==
     /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, lastUnknownEvictOk
        >>
@@ -408,7 +444,7 @@ ReportFinding(e, a, f) ==
     /\ lastMutValid' = AuthorizedContract(e)
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, lastUnknownEvictOk
        >>
@@ -417,6 +453,7 @@ ReportFinding(e, a, f) ==
 \*   NoPriorEffect (evidenceMode = "confirmed_not_done")
 \*   AND NoOutstandingExecution (no live host still holding unissued work AND no inFlight external calls).
 OperatorRetry ==
+    /\ journalState = "idle"
     /\ oblState = "uncertain"
     /\ oblAttempt < MaxAttempt
     /\ evidenceMode = "confirmed_not_done"
@@ -428,18 +465,19 @@ OperatorRetry ==
     /\ evidenceMode' = "none"
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblOwner, resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
        >>
 
 \* Authorized operator closes an unresolved uncertain obligation.
 OperatorClose ==
+    /\ journalState = "idle"
     /\ oblState = "uncertain"
     /\ oblState' = "closed"
     /\ UNCHANGED <<
         now, realNow, partOwner, activeEpoch, leaseState, leaseExpires, leaseRealExpires, evictedEpochs,
-        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner,
+        brokerSession, brokerOwner, journalState, journalEpoch, journalOwner, recoveryCut,
         hostEpochs, hostWork, inFlight, externalEffects,
         oblAttempt, oblOwner, deliveryAcked, evidenceMode,
         resolvedAttempt, lastMutEpoch, lastMutValid, lastUnknownEvictOk
@@ -450,6 +488,7 @@ Next ==
     \/ \E acct \in Accounts : PrepareOpen(acct)
     \/ BrokerApplyOpen
     \/ CommitOpen
+    \/ FinishRecovery
     \/ NetworkDisconnect
     \/ \E e \in 1..MaxEpoch : Heartbeat(e)
     \/ \E e \in 1..MaxEpoch : SessionEnd(e)
@@ -497,6 +536,18 @@ Inv_NoExpiredResurrection ==
 Inv_NoOrphanedBrokerSession ==
     (journalState = "idle") =>
         (brokerSession = IF leaseState \in {"online", "disconnected"} THEN activeEpoch ELSE 0)
+
+Prop_Recovery ==
+    [][(journalState \in {"recovering","recovering_unknown"}) =>
+        IF journalState' # "idle" THEN
+            /\ recoveryCut' = recoveryCut
+            /\ journalEpoch' = journalEpoch
+            /\ (journalState = "recovering_unknown" => journalState' = "recovering_unknown")
+        ELSE
+            /\ activeEpoch' = journalEpoch
+            /\ IF journalState = "recovering_unknown" \/ now >= leaseExpires
+               THEN leaseState' = "evicted" /\ brokerSession' = 0
+               ELSE leaseState' = "online" /\ brokerSession' = journalEpoch]_vars
 
 Prop_MonotonicClocks ==
     [][now' >= now /\ realNow' >= realNow]_vars

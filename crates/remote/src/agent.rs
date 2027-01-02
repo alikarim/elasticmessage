@@ -17,7 +17,6 @@ type Result<T> = std::result::Result<T, Failure>;
 struct Open {
     name: String,
     tasks_from: Option<Vec<String>>,
-    operation_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,12 +40,12 @@ struct Receipt {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Checked {
-    id: String,
-    attempt: u64,
-    key: String,
-    found: String,
-    note: String,
+pub(crate) struct Checked {
+    pub id: String,
+    pub attempt: u64,
+    pub key: String,
+    pub found: String,
+    pub note: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -178,6 +177,38 @@ fn send(s: &State, a: &Access, caller: &Caller, name: &str, d: Draft, now: i64) 
         .map(|out| sent(out, now)))
 }
 
+pub(crate) fn operation_id(p: &mut Value) -> Result<Option<String>> {
+    p.as_object_mut()
+        .ok_or(Failure::Denied)?
+        .remove("operation_id")
+        .map(|id| {
+            id.as_str()
+                .filter(|s| em_protocol::id_ok(s, "op_"))
+                .map(str::to_owned)
+                .ok_or(Failure::Denied)
+        })
+        .transpose()
+}
+fn normalize(p: &mut Value, field: &str, cap: usize) -> Result<()> {
+    if let Some(raw) = p.get_mut(field) {
+        let list = raw.as_array_mut().ok_or(Failure::Denied)?;
+        if list.len() > cap {
+            return Err(Failure::TooLarge);
+        }
+        if list
+            .iter()
+            .any(|v| !v.as_str().is_some_and(em_protocol::name_ok))
+        {
+            return Err(Failure::Denied);
+        }
+        list.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+        if list.windows(2).any(|w| w[0] == w[1]) {
+            return Err(Failure::Denied);
+        }
+    }
+    Ok(())
+}
+
 // Agent mutations complete in the serialized admission job. There is no
 // authorization token carried across an await or into another transaction.
 pub(crate) fn admit(s: &mut State, a: &Access, method: &str, mut p: Value) -> Result<Next> {
@@ -192,24 +223,41 @@ pub(crate) fn admit(s: &mut State, a: &Access, method: &str, mut p: Value) -> Re
     let principal = &a.principal;
     if method == "session.open" {
         supervisor(s, a, false)?;
-        let open = args!(Open);
-        if open
-            .operation_id
-            .is_some_and(|id| !em_protocol::id_ok(&id, "op_"))
-        {
-            return Err(Failure::Denied);
-        }
+        let id = operation_id(&mut p)?;
+        normalize(&mut p, "tasks_from", 256)?;
         let r = s.registry.as_mut().ok_or(Failure::Denied)?;
+        let key = r.key(principal, method, id, &p, None)?;
+        let open = args!(Open);
+        r.owned(&open.name, &principal.account, "agent")?;
+        if let Some(saved) = r.replay(&key)? {
+            return Ok(Next::Done(saved));
+        }
         return Ok(Next::Done(Ok(r.open(
             &s.broker,
             principal,
             open.name,
             open.tasks_from,
+            &key,
         )?)));
     }
-    let f = fence(&mut p)?;
     let admin = method == "session.evict";
     let grace = admin || matches!(method, "session.end" | "host.heartbeat");
+    let mutation = matches!(
+        method,
+        "session.ref" | "session.state" | "session.end" | "session.evict"
+    );
+    let key = if mutation {
+        supervisor(s, a, admin)?;
+        let id = operation_id(&mut p)?;
+        let key = registry(s)?.key(principal, method, id, &p, None)?;
+        if let Some(saved) = registry(s)?.replay(&key)? {
+            return Ok(Next::Done(saved));
+        }
+        Some(key)
+    } else {
+        None
+    };
+    let f = fence(&mut p)?;
     let c = agent(s, a, &f, grace, admin)?;
     let Caller::Agent { name, session } = &c else {
         return Err(Failure::Denied);
@@ -224,21 +272,38 @@ pub(crate) fn admit(s: &mut State, a: &Access, method: &str, mut p: Value) -> Re
             if method == "host.heartbeat" {
                 Ok(reg.heartbeat(&f)?)
             } else {
-                Ok(reg.end(&s.broker, &f, admin)?)
+                Ok(reg.end(&s.broker, &f, admin, key.as_ref().ok_or(Failure::Denied)?)?)
             }
         }
-        "session.state" => s
-            .broker
-            .set_state(session, &args!(StateArgs).state)
-            .map(|_| Value::Null),
-        "session.ref" => {
-            let r = args!(Reference).r#ref;
-            if r.is_empty() || r.len() > 256 || r.chars().any(char::is_control) {
+        "session.state" | "session.ref" => {
+            let reference = method == "session.ref";
+            let target = if reference {
+                args!(Reference).r#ref
+            } else {
+                args!(StateArgs).state
+            };
+            if target.is_empty()
+                || target.len() > 256
+                || target.chars().any(char::is_control)
+                || !reference && !matches!(target.as_str(), "working" | "idle" | "blocked")
+            {
                 return Err(Failure::Denied);
             }
-            s.broker
-                .set_ref(session, &r, now / 1000)
-                .map(|_| Value::Null)
+            if registry(s)?.durable() {
+                registry(s)?.set(
+                    &s.broker,
+                    key.as_ref().ok_or(Failure::Denied)?,
+                    f,
+                    reference,
+                    target,
+                )?
+            } else if reference {
+                s.broker
+                    .set_ref(session, &target, now / 1000)
+                    .map(|_| Value::Null)
+            } else {
+                s.broker.set_state(session, &target).map(|_| Value::Null)
+            }
         }
         "delivery.wait" => {
             let w = args!(Wait);
@@ -268,6 +333,11 @@ pub(crate) fn admit(s: &mut State, a: &Access, method: &str, mut p: Value) -> Re
             if !principal.send || !registry(s)?.debtor(&q.id, name)? {
                 return Err(Failure::Denied);
             }
+            if registry(s)?.durable() {
+                return Ok(Next::Done(
+                    registry(s)?.checked(&s.broker, principal, &c, f, q)?,
+                ));
+            }
             s.broker
                 .checked(
                     &c,
@@ -291,11 +361,11 @@ pub(crate) fn admit(s: &mut State, a: &Access, method: &str, mut p: Value) -> Re
 
 pub(crate) enum Control {
     Participants,
-    Reconcile,
+    Reconcile(Option<String>),
     Evict(String),
 }
 
-pub(crate) fn control(s: &mut State, a: &Access, action: Control, p: Value) -> Result<Value> {
+pub(crate) fn control(s: &mut State, a: &Access, action: Control, mut p: Value) -> Result<Value> {
     s.check(a)?;
     let admin = matches!(action, Control::Evict(_))
         || matches!(action, Control::Participants) && p["action"] == "retire";
@@ -303,6 +373,15 @@ pub(crate) fn control(s: &mut State, a: &Access, action: Control, p: Value) -> R
     let reg = s.registry.as_mut().ok_or(Failure::Denied)?;
     match action {
         Control::Participants => {
+            let id = operation_id(&mut p)?;
+            normalize(&mut p, "allow_tasks_from", 128)?;
+            let method = match p["action"].as_str() {
+                Some("register") => "participant.register",
+                Some("retire") => "participant.retire",
+                Some("grants") => "participant.grants",
+                _ => return Err(Failure::Denied),
+            };
+            let key = reg.key(&a.principal, method, id, &p, None)?;
             let change: Participant = parse(p).map_err(|_| Failure::Denied)?;
             if let Participant::Register { name, mode } = &change
                 && mode == "history"
@@ -310,12 +389,25 @@ pub(crate) fn control(s: &mut State, a: &Access, action: Control, p: Value) -> R
             {
                 return Err(Failure::Denied);
             }
-            reg.participant(&s.broker, &a.principal, admin, change)
+            if let Some(saved) = reg.replay(&key)? {
+                return saved.map_err(|_| Failure::Denied);
+            }
+            reg.participant(&s.broker, &a.principal, admin, change, &key)
         }
-        Control::Reconcile => reg.note(&a.principal, parse(p).map_err(|_| Failure::Denied)?),
+        Control::Reconcile(id) => {
+            if id.is_some() && id.as_deref() == p["operation_id"].as_str() {
+                return Err(Failure::Denied);
+            }
+            let key = reg.key(&a.principal, "reconciliation.note", id, &p, None)?;
+            if let Some(saved) = reg.replay(&key)? {
+                return saved.map_err(|_| Failure::Denied);
+            }
+            reg.note(&a.principal, parse(p).map_err(|_| Failure::Denied)?, &key)
+        }
         Control::Evict(session) => {
             // Resolve the exact path ID. A later session of the same name
             // cannot become the target of an old eviction request.
+            let id = operation_id(&mut p)?;
             let f: Fence = if p == json!({}) {
                 reg.for_eviction(&session)?
             } else {
@@ -324,8 +416,12 @@ pub(crate) fn control(s: &mut State, a: &Access, action: Control, p: Value) -> R
             if f.session_id != session {
                 return Err(Failure::Denied);
             }
+            let key = reg.key(&a.principal, "session.evict", id, &json!(f), None)?;
+            if let Some(saved) = reg.replay(&key)? {
+                return saved.map_err(|_| Failure::Denied);
+            }
             reg.authorize(&s.broker, &a.principal, &f, true, true)?;
-            reg.end(&s.broker, &f, true)
+            reg.end(&s.broker, &f, true, &key)
         }
     }
 }

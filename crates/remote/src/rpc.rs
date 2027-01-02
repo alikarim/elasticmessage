@@ -25,6 +25,7 @@ impl Failure {
             Self::Unauthenticated => "unauthenticated",
             Self::Denied | Self::StaleEpoch => "denied",
             Self::RateLimited => "rate_limited",
+            Self::Conflict | Self::NotApplied => "conflict",
             Self::TooLarge => "too_large",
             Self::Unavailable => "unavailable",
         }
@@ -35,6 +36,9 @@ impl Failure {
         let mut data = json!({"name":name});
         if self == Failure::StaleEpoch {
             data["reason"] = json!("stale_epoch");
+        }
+        if self == Failure::NotApplied {
+            data["reason"] = json!("not_applied");
         }
         Reply {
             failure: Some(self),
@@ -271,6 +275,12 @@ fn observe(s: &State, w: Wait, timeout: bool) -> Result<Next, Failure> {
 fn admit(s: &mut State, a: &Access, method: &str, p: Value) -> Result<Next, Failure> {
     s.check(a)?;
     let principal = &a.principal;
+    if matches!(
+        method,
+        "request.inspect" | "request.retry" | "request.close"
+    ) {
+        return Ok(Next::Done(crate::leases::operator(s, a, method, p)?));
+    }
     if method == "message.send" && agent::selector(&p)
         || s.registry.is_some()
             && (method.starts_with("session.")
@@ -357,6 +367,7 @@ impl Room {
                 }
                 Next::Delivery(w, mut rx) => {
                     rx.changed().await.map_err(|_| Failure::Unavailable)?;
+                    drop(rx);
                     next = self.run(move |s| agent::pending(s, &access, w)).await?;
                 }
                 Next::Wait(wait, mut rx) => {
@@ -382,13 +393,25 @@ impl Room {
         a: &Access,
         data: &[u8],
     ) -> impl Future<Output = Reply> + Send + 'static {
+        self.dispatch_key(a, data, None)
+    }
+    pub(crate) fn dispatch_key(
+        &self,
+        a: &Access,
+        data: &[u8],
+        header: Option<String>,
+    ) -> impl Future<Output = Reply> + Send + 'static {
         let access = a.clone();
         let queued = decode(data).map(
             |Frame {
                  id, method, params, ..
              }| {
                 let who = access.clone();
-                let admitted = self.run(move |s| admit(s, &who, &method, params));
+                let admitted = self.run(move |s| {
+                    let mut params = params;
+                    merge_key(&mut params, header)?;
+                    admit(s, &who, &method, params)
+                });
                 (id, admitted)
             },
         );
@@ -408,6 +431,21 @@ impl Room {
             }
         }
     }
+}
+
+pub(crate) fn merge_key(p: &mut Value, header: Option<String>) -> Result<(), Failure> {
+    if let Some(id) = header {
+        if !p.is_object() {
+            return Err(Failure::Denied);
+        }
+        if p.get("operation_id")
+            .is_some_and(|v| v.as_str() != Some(&id))
+        {
+            return Err(Failure::Conflict);
+        }
+        p["operation_id"] = Value::String(id);
+    }
+    Ok(())
 }
 
 // Preserve duplicate detection for identity-bearing keys before a JSON

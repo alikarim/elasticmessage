@@ -6,7 +6,7 @@ use rusqlite::{Connection, OpenFlags, params};
 use serde_json::{Value, json};
 use std::path::Path;
 
-pub(super) struct Facts(Connection);
+pub(super) struct Facts(pub(super) Connection);
 
 impl Facts {
     pub fn open(path: &Path) -> Result<Self> {
@@ -17,6 +17,9 @@ impl Facts {
         Ok(Self(db))
     }
 
+    pub fn integrity(&self) -> Result<()> {
+        super::lifecycle::integrity(&self.0)
+    }
     pub fn empty(&self) -> Result<bool> {
         Ok(self.0.query_row(
             "SELECT NOT EXISTS(SELECT 1 FROM agents) AND NOT EXISTS(SELECT 1 FROM client_participants)

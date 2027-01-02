@@ -3,7 +3,7 @@
 use super::*;
 
 const WALL: i64 = 1_700_000_000_000;
-fn write_clock(path: &Path, elapsed: i64, boot: i64) {
+pub(super) fn write_clock(path: &Path, elapsed: i64, boot: i64) {
     let tmp = path.with_extension("next");
     fs::write(&tmp, format!("{WALL} {elapsed} 10000 {boot}\n")).unwrap();
     fs::rename(tmp, path).unwrap();
@@ -254,13 +254,23 @@ async fn r13_wait_rechecks_claim_without_a_cursor_change() {
     .await;
     waiting(&s).await;
     step(&s, 4999).await;
-    assert_eq!(
-        s.room
-            .run(|s| Ok(s.delivery.receiver_count()))
-            .await
-            .unwrap(),
-        1
-    );
+    // Receiver lifetimes may overlap when the wait re-subscribes.
+    // Test the claim boundary itself, independent of task scheduling.
+    let session = b["session_id"].as_str().unwrap().to_owned();
+    s.room
+        .run(move |state| {
+            assert_eq!(state.registry.as_ref().unwrap().now_ms, WALL + 4999);
+            assert!(
+                state
+                    .broker
+                    .pending(&session, false, state.now())
+                    .unwrap()
+                    .is_none()
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
     step(&s, 5000).await;
     assert_eq!(read(&mut ws).await["result"]["pending"], "working");
     assert_eq!(s.ok(BOB, "changes.wait", json!({})).await, cursor);

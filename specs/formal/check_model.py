@@ -5,7 +5,7 @@ Exhaustive BFS model checker for specs/formal/RemoteLease.tla.
 Verifies all eight state-derived safety invariants and strict clock monotonicity
 (now' >= now and real_now' >= real_now) using an independent authorization observer
 (AuthorizedContract) decoupled from the implementation guard (ValidActive).
-Also confirms restart grace genuinely extends live leases, runs 15 named fault
+Also confirms restart grace genuinely extends live leases, runs 19 named fault
 mutations (including shared-guard weakening, disconnected unknown-downtime
 retention, older-attempt completion, and a 3-epoch stale-finding check).
 """
@@ -41,6 +41,7 @@ class State:
     broker_session: int = 0
     broker_owner: str = "none"
     journal_state: str = "idle"
+    recovery_cut: int = 0
     journal_epoch: int = 0
     journal_owner: str = "none"
     host_epochs: frozenset[int] = frozenset()
@@ -138,6 +139,8 @@ def transitions(s: State, cfg: Config, mutation: str | None = None):
                     journal_state="prepared",
                     journal_epoch=s.active_epoch + 1,
                     journal_owner=acct,
+                    lease_expires=s.now + cfg.eviction_ttl,
+                    lease_real_expires=s.real_now + cfg.eviction_ttl,
                 ),
             )
 
@@ -232,7 +235,7 @@ def transitions(s: State, cfg: Config, mutation: str | None = None):
         )
 
     # 8. TickClock
-    if s.now < cfg.max_time:
+    if s.journal_state == "idle" and s.now < cfg.max_time:
         next_now = s.now + 1
         next_real = s.real_now + 1
         expired = (
@@ -267,16 +270,15 @@ def transitions(s: State, cfg: Config, mutation: str | None = None):
                 if (s.real_now - s.now) < cfg.eviction_ttl
                 else s.real_now
             )
-        reconciled_broker = (
-            s.broker_session
-            if mutation == "drop_journal_reconcile"
-            else (0 if s.journal_state == "broker_applied" else s.broker_session)
-        )
-        reconciled_owner = (
-            s.broker_owner
-            if mutation == "drop_journal_reconcile"
-            else ("none" if s.journal_state == "broker_applied" else s.broker_owner)
-        )
+        # A committed broker row survives recovery, including another crash
+        # while the room is still closed. Preserve the FIRST restart cut.
+        pending = s.journal_state in ("broker_applied", "recovering", "recovering_unknown")
+        if mutation == "drop_journal_reconcile":
+            pending = False
+        sticky = s.journal_state == "recovering_unknown" and mutation != "forget_unknown_on_recrash"
+        phase = "recovering_unknown" if not downtime_known or sticky else "recovering"
+        first_cut = next_now if s.journal_state == "broker_applied" else s.recovery_cut
+        burned = s.journal_state == "prepared"
         had_live = s.lease_state in ("online", "disconnected")
         if mutation == "drop_restart_expiry_guard":
             expired = had_live and (not downtime_known)
@@ -305,17 +307,43 @@ def transitions(s: State, cfg: Config, mutation: str | None = None):
                 s,
                 now=next_now,
                 real_now=next_real,
-                journal_state="idle",
-                journal_epoch=0,
-                journal_owner="none",
-                lease_state=next_lease_state,
+                active_epoch=s.journal_epoch if burned else s.active_epoch,
+                recovery_cut=first_cut if pending else 0,
+                journal_state=phase if pending else "idle",
+                journal_epoch=s.journal_epoch if pending else 0,
+                journal_owner=s.journal_owner if pending else "none",
+                lease_state="ended" if burned else next_lease_state,
                 evicted_epochs=(s.evicted_epochs | {s.active_epoch}) if expired else s.evicted_epochs,
                 lease_expires=s.lease_expires + grace_delta,
                 lease_real_expires=s.lease_real_expires + grace_delta,
-                broker_session=0 if expired else reconciled_broker,
-                broker_owner="none" if expired else reconciled_owner,
+                broker_session=0 if expired else s.broker_session,
+                broker_owner="none" if expired else s.broker_owner,
                 obl_state="uncertain" if (expired and s.obl_state == "accepted") else s.obl_state,
                 last_unknown_evict_ok=next_unknown_ok,
+            ),
+        )
+
+    # Reconcile a positive open witness before admission. A terminal
+    # receipt consumes the epoch without creating a live host.
+    if (s.journal_state in ("recovering", "recovering_unknown")
+            and s.broker_session == s.journal_epoch and s.broker_owner == s.journal_owner):
+        unknown = s.journal_state == "recovering_unknown" and mutation != "ignore_unknown_open"
+        expire_open = unknown or s.now >= s.lease_expires
+        grace = 0 if expire_open else max(0, s.recovery_cut + cfg.restart_grace - s.lease_expires)
+        generation = s.active_epoch if mutation == "discard_open_witness" else s.journal_epoch
+        yield (
+            "FinishRecovery",
+            replace(
+                s,
+                active_epoch=generation,
+                lease_state="evicted" if expire_open else "online",
+                lease_expires=s.lease_expires + grace,
+                lease_real_expires=s.lease_real_expires + grace,
+                broker_session=0 if expire_open else s.broker_session,
+                broker_owner="none" if expire_open else s.broker_owner,
+                evicted_epochs=s.evicted_epochs | {s.journal_epoch} if expire_open else s.evicted_epochs,
+                host_epochs=s.host_epochs if expire_open else s.host_epochs | {s.journal_epoch},
+                journal_state="idle", journal_epoch=0, journal_owner="none", recovery_cut=0,
             ),
         )
 
@@ -439,7 +467,7 @@ def transitions(s: State, cfg: Config, mutation: str | None = None):
                     )
 
     # 17. OperatorRetry
-    if s.obl_state == "uncertain" and s.obl_attempt < cfg.max_attempt:
+    if s.journal_state == "idle" and s.obl_state == "uncertain" and s.obl_attempt < cfg.max_attempt:
         evidence_ok = (
             True
             if mutation == "drop_safe_retry_evidence_guard"
@@ -460,8 +488,24 @@ def transitions(s: State, cfg: Config, mutation: str | None = None):
             )
 
     # 18. OperatorClose
-    if s.obl_state == "uncertain":
+    if s.journal_state == "idle" and s.obl_state == "uncertain":
         yield ("OperatorClose", replace(s, obl_state="closed"))
+
+
+def recovered(cur: State, nxt: State) -> bool:
+    """Observe the transition independently of the restart branch."""
+    if cur.journal_state not in ("recovering", "recovering_unknown"):
+        return True
+    if nxt.journal_state != "idle":
+        return (nxt.recovery_cut == cur.recovery_cut
+                and nxt.journal_epoch == cur.journal_epoch
+                and (cur.journal_state != "recovering_unknown"
+                     or nxt.journal_state == "recovering_unknown"))
+    if nxt.active_epoch != cur.journal_epoch:
+        return False
+    if cur.journal_state == "recovering_unknown" or cur.now >= cur.lease_expires:
+        return nxt.lease_state == "evicted" and nxt.broker_session == 0
+    return nxt.lease_state == "online" and nxt.broker_session == cur.journal_epoch
 
 
 def explore(cfg: Config, mutation: str | None = None):
@@ -486,7 +530,8 @@ def explore(cfg: Config, mutation: str | None = None):
             return False, len(visited), edges, grace_extensions, bad, trace
         for act, nxt in transitions(cur, cfg, mutation=mutation):
             edges += 1
-            if nxt.now < cur.now or nxt.real_now < cur.real_now:
+            monotonic = nxt.now >= cur.now and nxt.real_now >= cur.real_now
+            if not monotonic or not recovered(cur, nxt):
                 trace = [act]
                 node = cur
                 while node is not None:
@@ -495,7 +540,7 @@ def explore(cfg: Config, mutation: str | None = None):
                         trace.append(prev_act)
                     node = prev
                 trace.reverse()
-                return False, len(visited), edges, grace_extensions, ["Prop_MonotonicClocks"], trace
+                return False, len(visited), edges, grace_extensions, ["Prop_MonotonicClocks" if not monotonic else "Prop_Recovery"], trace
             if act.startswith("ServerCrashRestart(known=True") and nxt.lease_expires > cur.lease_expires:
                 grace_extensions += 1
             if nxt not in visited:
@@ -536,6 +581,9 @@ def main() -> int:
         ("drop_unknown_downtime_guard", base, "Inv_NoExpiredResurrection"),
         ("retain_disconnected_unknown", base, "Inv_NoExpiredResurrection"),
         ("drop_journal_reconcile", base, "Inv_NoOrphanedBrokerSession"),
+        ("discard_open_witness", base, "Prop_Recovery"),
+        ("ignore_unknown_open", base, "Prop_Recovery"),
+        ("forget_unknown_on_recrash", base, "Prop_Recovery"),
     ]
     caught = 0
     for mut, cfg, expected in mutations:

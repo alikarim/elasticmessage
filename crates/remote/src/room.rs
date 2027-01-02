@@ -1,4 +1,4 @@
-use crate::leases::{Registry, Setup};
+use crate::leases::{CrossStore, Directory, OpenMode, Registry, Setup};
 use crate::{Authenticator, Authorizer, Credential, Failure, Principal, auth::Policy};
 use em_broker::Broker;
 use std::{
@@ -18,6 +18,7 @@ type Job = Box<dyn FnOnce(&mut State) + Send>;
 pub struct Room {
     id: Arc<str>,
     pub(crate) leased: bool,
+    pub(crate) durable: bool,
     jobs: mpsc::SyncSender<Job>,
 }
 
@@ -80,7 +81,7 @@ impl State {
     fn prepare(&mut self, tick: bool) -> Result<(), Failure> {
         if let Some(reg) = &mut self.registry {
             let was = reg.now_ms;
-            reg.advance(&self.broker, tick)?;
+            reg.prepare(&self.broker, tick)?;
             if tick || was / 1000 != reg.now_ms / 1000 {
                 self.delivery.send_replace(());
             }
@@ -210,6 +211,71 @@ impl State {
 }
 
 impl Room {
+    /// Open one dedicated, journaled room. The caller controls the local
+    /// directory and sibling activation manifest. On Unavailable (including
+    /// restore_hold), keep the endpoint offline or serve Room::unavailable.
+    pub fn open_durable(
+        id: &str,
+        path: &std::path::Path,
+        mode: OpenMode,
+        tokens: impl Authenticator,
+        members: impl Authorizer,
+    ) -> Result<Self, Failure> {
+        Self::with_evidence(id, path, mode, tokens, members, crate::DenyAll)
+    }
+    pub fn with_evidence(
+        id: &str,
+        path: &std::path::Path,
+        mode: OpenMode,
+        tokens: impl Authenticator,
+        members: impl Authorizer,
+        evidence: impl crate::EvidencePolicy,
+    ) -> Result<Self, Failure> {
+        Self::valid(id)?;
+        let dir = Directory::acquire(id, path, mode, Box::new(evidence))?;
+        let broker = Broker::open(&path.join("em.db")).map_err(|_| Failure::Unavailable)?;
+        dir.validate()?;
+        Self::start_inner(
+            id,
+            broker,
+            HashSet::new(),
+            tokens,
+            members,
+            Some(Setup {
+                path,
+                adapter: CrossStore::Journal(dir),
+            }),
+        )
+    }
+    /// Last 256 worker events since activation. Persistent operator outcomes
+    /// and proof digests are recorded separately in the metadata database.
+    pub async fn recent_events(&self) -> Result<Vec<crate::AuditEvent>, Failure> {
+        self.run(|s| Ok(s.registry.as_ref().ok_or(Failure::Denied)?.recent_events()))
+            .await
+    }
+
+    /// Closed queue for a failed activation. No leases or credentials are served.
+    pub fn unavailable(id: &str) -> Self {
+        Self {
+            id: id.into(),
+            leased: true,
+            durable: true,
+            jobs: mpsc::sync_channel(0).0,
+        }
+    }
+
+    fn valid(id: &str) -> Result<(), Failure> {
+        if id.is_empty()
+            || id.len() > 128
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        {
+            return Err(Failure::Denied);
+        }
+        Ok(())
+    }
+
     /// Takes exclusive ownership of a dedicated, pre-provisioned preview store.
     /// The live set is supplied by the local fixture, never by an RPC.
     pub fn start(
@@ -230,14 +296,10 @@ impl Room {
         members: impl Authorizer,
         setup: Option<Setup<'_>>,
     ) -> Result<Self, Failure> {
-        if id.is_empty()
-            || id.len() > 128
-            || !id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-        {
-            return Err(Failure::Denied);
-        }
+        Self::valid(id)?;
+        let durable = setup
+            .as_ref()
+            .is_some_and(|s| matches!(s.adapter, CrossStore::Journal(_)));
         let agents = broker
             .agents(&em_broker::Caller::Operator)
             .map_err(|_| Failure::Unavailable)?;
@@ -247,7 +309,11 @@ impl Room {
             .iter()
             .any(|a| a["project"] != id)
         {
-            return Err(Failure::Denied);
+            return Err(if durable {
+                Failure::Unavailable
+            } else {
+                Failure::Denied
+            });
         }
         let leased = setup.is_some();
         let registry = setup
@@ -280,6 +346,7 @@ impl Room {
         Ok(Self {
             id: id.into(),
             leased,
+            durable,
             jobs,
         })
     }
@@ -294,7 +361,30 @@ impl Room {
         let queued = self
             .jobs
             .try_send(Box::new(move |s| {
-                let outcome = s.prepare(false).and_then(|_| f(s));
+                let mut outcome = s.prepare(false).and_then(|_| f(s));
+                if let Some(r) = &mut s.registry {
+                    if let Err(err) = &outcome {
+                        use crate::AuditKind;
+                        match err {
+                            Failure::Denied | Failure::Unauthenticated | Failure::StaleEpoch => {
+                                r.event(AuditKind::Denied)
+                            }
+                            Failure::Conflict | Failure::NotApplied => r.event(AuditKind::Conflict),
+                            Failure::RateLimited => r.event(AuditKind::RateLimited),
+                            _ => {}
+                        }
+                    }
+                    if r.finish(outcome.is_ok()).is_err() {
+                        outcome = Err(Failure::Unavailable)
+                    }
+                    if r.durable() && matches!(outcome, Err(Failure::Unavailable)) {
+                        r.fail();
+                        for socket in s.sockets.drain(..) {
+                            socket.stop.send_replace(Some(Failure::Unavailable));
+                        }
+                        s.invalidate();
+                    }
+                }
                 // A refused send can still advance broker deadlines.
                 let _ = reply.send(s.update().and(outcome));
             }))

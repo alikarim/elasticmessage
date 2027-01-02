@@ -5,7 +5,7 @@ Formal state-space model for [specs/remote-servers.md](../remote-servers.md).
 ## What it models
 
 - Persistent participant ownership (`partOwner`) decoupled from ephemeral sessions and leases
-- Two-store crash-consistent registration (`meta.db` journal `prepared -> broker_applied -> idle` <-> `em.db`)
+- Two-store open with a reserved epoch, a broker witness and closed admission during recovery. An unapplied reservation is consumed. A proven open retains its epoch and original deadline until the restart rules run.
 - Strict half-open lease deadlines (`now < leaseExpires`; expired at `now >= leaseExpires`)
 - Parameterized `RestartGrace` extending live leases across known-downtime restarts (`EvictionTtl = 3`, `RestartGrace = 2`)
 - Strictly monotonic physical time (`Prop_MonotonicClocks`) with offset-bounded unknown-downtime jumps
@@ -22,7 +22,9 @@ Zero external dependencies (Python 3):
 python3 specs/formal/check_model.py
 ```
 
-The checker explores every reachable state via BFS, verifies all eight safety invariants and strict clock monotonicity on every transition, confirms restart grace genuinely extends live leases, and runs 16 named fault mutations (including shared-predicate weakening, disconnected unknown-downtime retention, older-attempt completion, and a 3-epoch stale-finding check).
+The checker explores all reachable states within the configured bounds. It verifies eight state invariants, monotonic clocks and `Prop_Recovery`, and confirms that restart grace extends live leases. Its 19 named fault mutations include discarding a broker witness, ignoring unknown downtime after a broker-applied open and forgetting that uncertainty on a second crash.
+
+`FinishRecovery` checks the pending owner and epoch against the broker. A repeat crash preserves the first recovery cut. Unknown downtime stays in effect until the recovered epoch is evicted. A known restart grants grace only to strictly unexpired leases. This abstraction models the open and authority boundary. [Process-exit tests](../../crates/remote/src/tests/network/leases/journal/crashes.rs) exercise concrete database phases, receipt payloads and partial expiry batches.
 
 ## Running with TLC (TLA+)
 
