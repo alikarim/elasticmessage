@@ -600,5 +600,141 @@ def main() -> int:
     return 0
 
 
+
+@dataclass(frozen=True)
+class Image:
+    phase: str = "live"
+    origin: str = "queued"
+    job: str = "queued"
+    gate: bool = True
+    rid: int = 0
+    ticket: int = 1
+    lease: int = 1
+    session: int = 1
+    floor: int = 1
+    clock: int = 1
+    evicted: bool = False
+    slot: int = 1
+    review: int = 1
+    worker: bool = False
+    flight: bool = False
+    effects: int = 0
+    later: bool = False
+    indexed: bool = False
+    crashes: int = 0
+
+
+def restore_steps(s, fault):
+    if s.phase == "live":
+        for kind in ("queued", "claimed"):
+            yield "Capture", replace(s, phase="cut", job=kind, origin=kind)
+    if s.phase == "cut":
+        if s.job != "accepted":
+            yield "Accept", replace(s, job="accepted", worker=True)
+        if not s.later:
+            yield "Create", replace(s, later=True, indexed=fault != "lose_index")
+        yield "BeginRestore", replace(s, phase="held", rid=2, gate=False, floor=2,
+                                      clock=2, evicted=True)
+    if s.phase == "held":
+        yield "RestoreFromBackup", replace(s, phase="staged", job=s.origin, lease=1,
+                                            session=1, slot=1 if fault == "mixed_slot" else 2,
+                                            flight=s.flight and fault != "rewind_io",
+                                            floor=1 if fault == "reuse_floor" else s.floor)
+    if s.phase == "staged":
+        task = "held"
+        if fault == "skip_queued" and s.origin == "queued":
+            task = "queued"
+        if fault == "pass_first" and s.origin == "claimed":
+            task = "expired"
+        yield "Quarantine", replace(s, job=task, phase="broker", session=0)
+    if s.phase == "broker":
+        yield "FenceMetadata", replace(s, phase="sealed", lease=int(fault == "skip_fence"),
+                                       ticket=1 if fault == "reuse_credential" else s.rid)
+    if s.phase == "sealed" or (s.phase == "staged" and fault == "early_publish"):
+        yield "PublishSuspended", replace(s, phase="suspended")
+    if s.phase == "suspended":
+        yield "Resume", replace(s, phase="active", gate=True)
+    if s.crashes < 2:
+        phase = "held" if s.phase in ("staged", "broker", "sealed") else s.phase
+        yield "Crash", replace(s, phase=phase, crashes=s.crashes + 1,
+                               rid=0 if fault == "lose_identity" and s.crashes else s.rid,
+                               gate=s.gate or fault == "lose_hold")
+    if s.worker:
+        yield "OldDispatch", replace(s, worker=False, flight=True)
+        yield "WorkerStopped", replace(s, worker=False)
+    if s.flight:
+        yield "OldLands", replace(s, flight=False, effects=s.effects + 1)
+        yield "OldFailed", replace(s, flight=False)
+    if s.phase == "active" and s.job == "held":
+        if s.review == 1:
+            yield "Inspect", replace(s, review=s.rid)
+        if ((s.review == s.rid or fault == "stale_review")
+                and (not s.worker or fault == "ignore_worker")
+                and (not s.flight or fault == "ignore_flight")
+                and (not s.effects or fault == "ignore_effect")):
+            yield "Retry", replace(s, job="retried")
+    if s.job == "retried":
+        yield "RetryLands", replace(s, effects=s.effects + 1, job="done")
+
+
+def restore_error(s, t):
+    if ((s.rid == 2 and t.rid != 2) or t.clock < s.clock or t.floor < s.floor
+            or (s.evicted and not t.evicted)
+            or (s.phase == "held" and t.phase == "staged" and
+                (s.worker, s.flight, s.effects) != (t.worker, t.flight, t.effects))):
+        return "RestorePreservation"
+    if (t.effects > 1 or (t.gate and t.phase not in ("live", "cut", "active"))
+            or (t.later and not t.indexed)):
+        return "RestoreSafety"
+    if t.phase in ("active", "suspended"):
+        if (t.slot != 2 or t.ticket != 2 or t.floor < 2 or t.session or t.lease or not t.evicted
+                or t.job not in ("held", "retried", "done")
+                or (t.job != "held" and (t.review != 2 or t.phase != "active"))):
+            return "RestoreSafety"
+    return None
+
+
+def restore_search(fault=None):
+    seen = {Image()}
+    todo = deque([(Image(), ())])
+    edges = 0
+    while todo:
+        s, trace = todo.popleft()
+        for action, t in restore_steps(s, fault):
+            edges += 1
+            error = restore_error(s, t)
+            if error:
+                return error, trace + (action,)
+            if t not in seen:
+                seen.add(t)
+                todo.append((t, trace + (action,)))
+    assert all(any(s.phase == p and s.crashes == 2 for s in seen)
+               for p in ("live", "cut", "held", "staged", "broker", "sealed", "suspended", "active"))
+    for kind in ("queued", "claimed"):
+        reopened = [s for s in seen if s.phase == "active" and s.origin == kind and s.gate]
+        assert any(s.flight and s.job == "held" for s in reopened)
+        assert any(s.effects == 1 and s.job == "done" and s.later for s in reopened)
+    print(f"Restore: {len(seen)} states, {edges} transitions, both origins resumed and retried")
+    return None
+
+
+def check_restore():
+    if restore_search():
+        raise RuntimeError("Restore model failed")
+    faults = ("skip_queued", "skip_fence", "reuse_credential", "early_publish", "lose_hold",
+              "rewind_io", "ignore_worker", "ignore_flight", "ignore_effect", "mixed_slot",
+              "lose_identity", "stale_review", "pass_first", "lose_index", "reuse_floor")
+    for fault in faults:
+        result = restore_search(fault)
+        expected = ("RestorePreservation" if fault in ("lose_identity", "rewind_io", "reuse_floor")
+                    else "RestoreSafety")
+        if not result or result[0] != expected:
+            raise RuntimeError((fault, result))
+        print(f"CAUGHT {fault} -> {expected}: {' -> '.join(result[1])}")
+    print(f"PASS: {len(faults)}/{len(faults)} restore mutations caught")
+
+
+
 if __name__ == "__main__":
+    check_restore()
     sys.exit(main())

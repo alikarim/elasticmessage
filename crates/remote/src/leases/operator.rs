@@ -28,10 +28,14 @@ struct Choice {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Decision {
-    id: String,
+    pub(super) id: String,
     seq: i64,
     event: i64,
-    attempt: i64,
+    pub(super) attempt: i64,
+    // Fixed for both proof checks. The reservation may burn the next
+    // attempt between checks. Only the snapshot hash goes in the journal.
+    #[serde(skip)]
+    through: i64,
     findings: i64,
     debtor: String,
     sender: String,
@@ -59,7 +63,7 @@ impl Review {
             return Err(Failure::Conflict);
         }
         let mut page = json!({"id":d.id,"debtor":d.debtor,"sender":d.sender,"state":d.state,
-            "attempt":d.attempt,"findings_total":d.findings,"snapshot":d.snapshot,
+            "attempt":d.attempt,"through_attempt":d.through,"findings_total":d.findings,"snapshot":d.snapshot,
             "can_task":self.grant,"records":[],"next":null});
         let mut size = canonical(&page).len() + 32;
         for (n, record) in self.records.iter().enumerate().skip(after) {
@@ -105,6 +109,7 @@ impl Registry {
                         task: r.get(3)?,
                         state: r.get(4)?,
                         attempt: r.get(5)?,
+                        through: 0,
                         event: r.get(6)?,
                         findings: r.get(7)?,
                         retry: false,
@@ -150,8 +155,11 @@ impl Registry {
             "session_id":r.get::<_,String>(2)?,"attempt":r.get::<_,i64>(3)?,"received_ms":r.get::<_,i64>(4)?,"note":r.get::<_,String>(5)?})))?{
             records.push(item?);
         }
+        d.through = self.through(id, d.attempt)?;
         d.snapshot = sha(&canonical(&json!([
             self.room,
+            self.directory()?.incarnation(),
+            d.through,
             account,
             delegate,
             revision,
@@ -179,10 +187,21 @@ impl Registry {
             room: &self.room,
             operator: subject,
             obligation: &d.id,
+            incarnation: self.directory()?.incarnation(),
+            through_attempt: d.through as u64,
             debtor: &d.debtor,
             attempt: d.attempt as u64,
             snapshot: &d.snapshot,
         };
+        if let Some(t) = self.tracker()
+            && t.access(|db| {
+                Ok(db
+                    .prepare("SELECT 1 FROM proofs WHERE room=? AND digest=? AND inc<>?")?
+                    .exists(params![self.room, sha(reference.as_bytes()), t.inc])?)
+            })?
+        {
+            return Err(Failure::Denied);
+        }
         let proof = self
             .directory()?
             .evidence
@@ -190,7 +209,9 @@ impl Registry {
             .ok_or(Failure::Denied)?;
         let (kind, material) = match proof {
             RetryProof::Dedup { effect_key }
-                if !effect_key.trim().is_empty() && effect_key.len() <= 256 =>
+                if !effect_key.trim().is_empty()
+                    && effect_key.len() <= 256
+                    && (self.tracker().is_none() || effect_key == d.id) =>
             {
                 ("dedup", json!(effect_key))
             }
@@ -449,6 +470,22 @@ pub(crate) fn operator(s: &State, a: &Access, method: &str, mut args: Value) -> 
         }
         let (kind, hash) =
             reg.proof(&d, subject, choice.proof.as_deref().ok_or(Failure::Denied)?)?;
+        if let Some(t) = reg.tracker() {
+            t.access(|db| {
+                let digest = sha(choice.proof.as_ref().ok_or(Failure::Denied)?.as_bytes());
+                if db
+                    .prepare("SELECT 1 FROM proofs WHERE room=? LIMIT 1 OFFSET 65535")?
+                    .exists([&t.id])?
+                {
+                    return Err(Failure::RateLimited);
+                }
+                db.execute(
+                    "INSERT OR IGNORE INTO proofs VALUES(?,?,?)",
+                    params![t.id, digest, t.inc],
+                )?;
+                Ok(())
+            })?;
+        }
         d.kind = kind;
         d.proof = Some(hash);
     } else if choice.proof.is_some() {

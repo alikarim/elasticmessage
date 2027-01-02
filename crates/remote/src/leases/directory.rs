@@ -31,6 +31,7 @@ pub(crate) struct Directory {
     pub creating: bool,
     pub managed: bool,
     pub health: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    pub tracker: Option<crate::store::Tracker>,
     pub ticket: Option<crate::room::Ticket>,
     manifest: PathBuf,
     expected: Manifest,
@@ -117,6 +118,7 @@ impl Directory {
         let d = Self {
             managed: inc.is_some(),
             health: None,
+            tracker: None,
             ticket,
             path: path.into(),
             creating,

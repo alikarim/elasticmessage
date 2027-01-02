@@ -506,7 +506,8 @@ Next ==
     \/ OperatorRetry
     \/ OperatorClose
 
-Spec == Init /\ [][Next]_vars
+VARIABLE image
+Spec == (Init /\ image = 0) /\ [][Next /\ UNCHANGED image]_<<vars,image>>
 
 (* --- Eight State-Derived Safety Invariants + Clock Monotonicity Property --- *)
 
@@ -552,4 +553,105 @@ Prop_Recovery ==
 Prop_MonotonicClocks ==
     [][now' >= now /\ realNow' >= realNow]_vars
 
+\* Second configuration. Freeze the restart model and explore the cut
+\* between two generations. Worker and I/O state live outside the image.
+RestoreInit ==
+    image = [phase |-> "live", origin |-> "queued", job |-> "queued",
+             gate |-> TRUE, rid |-> 0, ticket |-> 1, lease |-> 1, session |-> 1,
+             floor |-> 1, clock |-> 1, evicted |-> {}, slot |-> 1,
+             review |-> 1, worker |-> FALSE, flight |-> FALSE,
+             effects |-> 0, later |-> FALSE, indexed |-> FALSE, crashes |-> 0]
+
+Capture ==
+    /\ image.phase = "live"
+    /\ \E kind \in {"queued","claimed"} :
+        image' = [image EXCEPT !.origin = kind, !.job = kind, !.phase = "cut"]
+
+AfterCut ==
+    /\ image.phase = "cut"
+    /\ \/ /\ image.job # "accepted"
+          /\ image' = [image EXCEPT !.job = "accepted", !.worker = TRUE]
+       \/ /\ ~image.later
+          /\ image' = [image EXCEPT !.later = TRUE, !.indexed = TRUE]
+
+BeginRestore ==
+    /\ image.phase = "cut"
+    /\ image' = [image EXCEPT !.phase = "held", !.rid = 2, !.gate = FALSE,
+                 !.clock = 2, !.floor = 2, !.evicted = {1}]
+
+RestoreFromBackup ==
+    /\ image.phase = "held"
+    /\ image' = [image EXCEPT !.phase = "staged", !.job = image.origin,
+                 !.session = 1, !.lease = 1, !.slot = 2]
+
+Quarantine ==
+    /\ image.phase = "staged"
+    /\ image' = [image EXCEPT !.phase = "broker", !.job = "held", !.session = 0]
+
+FenceMetadata ==
+    /\ image.phase = "broker"
+    /\ image' = [image EXCEPT !.lease = 0, !.ticket = image.rid, !.phase = "sealed"]
+
+PublishSuspended ==
+    /\ image.phase = "sealed"
+    /\ image' = [image EXCEPT !.phase = "suspended"]
+
+Resume ==
+    /\ image.phase = "suspended"
+    /\ image' = [image EXCEPT !.phase = "active", !.gate = TRUE]
+
+RestoreCrash ==
+    /\ image.crashes < 2
+    /\ image' = [image EXCEPT !.crashes = @ + 1,
+        !.phase = IF @ \in {"staged","broker","sealed"} THEN "held" ELSE @]
+
+Outside ==
+    \/ /\ image.worker
+       /\ image' = [image EXCEPT !.worker = FALSE, !.flight = TRUE]
+    \/ /\ image.worker
+       /\ image' = [image EXCEPT !.worker = FALSE]
+    \/ /\ image.flight
+       /\ image' = [image EXCEPT !.flight = FALSE, !.effects = @ + 1]
+    \/ /\ image.flight
+       /\ image' = [image EXCEPT !.flight = FALSE]
+
+FreshDecision ==
+    /\ image.phase = "active" /\ image.job = "held"
+    /\ \/ /\ image.review = 1
+          /\ image' = [image EXCEPT !.review = image.rid]
+       \/ /\ image.review = image.rid
+          /\ ~image.worker
+          /\ ~image.flight
+          /\ image.effects = 0
+          /\ image' = [image EXCEPT !.job = "retried"]
+
+RetryLands ==
+    /\ image.job = "retried"
+    /\ image' = [image EXCEPT !.job = "done", !.effects = @ + 1]
+
+RestoreNext ==
+    Capture \/ AfterCut \/ BeginRestore \/ RestoreFromBackup \/ Quarantine
+    \/ FenceMetadata \/ PublishSuspended \/ Resume \/ RestoreCrash \/ Outside
+    \/ FreshDecision \/ RetryLands
+
+RestoreSpec ==
+    (Init /\ RestoreInit) /\ [][RestoreNext /\ UNCHANGED vars]_<<vars,image>>
+
+RestoreSafety ==
+    /\ image.effects <= 1
+    /\ (image.gate => image.phase \in {"live","cut","active"})
+    /\ (image.later => image.indexed)
+    /\ (image.phase \in {"suspended","active"} =>
+        /\ image.slot = 2 /\ image.ticket = 2 /\ image.floor >= 2
+        /\ image.session = 0 /\ image.lease = 0 /\ 1 \in image.evicted
+        /\ image.job \in {"held","retried","done"}
+        /\ (image.job # "held" => image.review = 2 /\ image.phase = "active"))
+
+RestorePreservation ==
+    [][ /\ (image.rid = 2 => image'.rid = 2)
+        /\ image'.clock >= image.clock /\ image'.floor >= image.floor
+        /\ image.evicted \subseteq image'.evicted
+        /\ ((image.phase = "held" /\ image'.phase = "staged") =>
+            UNCHANGED <<image.worker, image.flight, image.effects>>)
+      ]_image
 =============================================================================

@@ -6,7 +6,7 @@ Elastic Message defines [messages and calls](02-protocol.md), [delivery and obli
 
 The reference local server uses a Unix socket, kernel process identity (`em-peer`), and a controlling terminal. Those mechanisms exist only on one computer. This specification defines how a **remote Elastic Message server** establishes identity, enforces authorization, maintains participant continuity, tracks liveness without inspecting remote OS processes, reconciles crashes, and carries `em/0.3` calls over TLS.
 
-The [Stage 6.5a library](../crates/remote/README.md#embedding-a-managed-store) serves managed rooms and standalone pairs over loopback TLS 1.3. Managed data routes require the room incarnation. Restore quarantine, public network service and the remote CLI are later stages. The endpoint list below describes the full target.
+The [Stage 6.5b library](../crates/remote/README.md#embedding-a-managed-store) serves managed rooms and standalone pairs over loopback TLS 1.3. Managed data routes require the room incarnation. Managed backup and R20 restore are local embedding operations. Public network service and the remote CLI remain later stages. The endpoint list below describes the full target.
 
 ---
 
@@ -360,7 +360,11 @@ The remote wire envelope uses a **JSON-RPC-style structure with EM-specific vers
 
 ## 10. Operational lifecycle, retention, and security boundaries
 
-**Stage 6.4 restore hold.** The trusted directory owner must mark a restore with `restore_hold` before replacing files. A marker, missing or mismatched sibling activation manifest, wrong incarnation or mismatched file identities blocks activation before delivery. Keep the endpoint offline or serve 503. File identities cannot detect an undeclared in-place rollback of the same files. Stage 6.5b must quarantine even untimed queued work before a restored room can reopen. A hold alone does not satisfy R20.
+**Stage 6.4 restore hold.** The trusted directory owner must mark a restore with `restore_hold` before replacing files. A marker, missing or mismatched sibling activation manifest, wrong incarnation or mismatched file identities blocks activation before delivery. Keep the endpoint offline or serve 503. File identities cannot detect an undeclared in-place rollback of the same files. Use the managed recovery path for R20.
+
+**Managed recovery (6.5b).** The [local recovery API](../crates/remote/README.md#managed-backup-and-recovery) takes one worker barrier and one committed cut of the room databases. An external catalog retains authority, immutable image identities, receipts and bounded references to work after the cut. Allocate omitted message IDs before reserving them. At 65,536 references, decline new sends with 429 and preserve safety operations.
+
+The durable order is held, staged, quarantined, sealed, published suspended and separately resumed. Broker quarantine precedes ordinary timer processing. Withdraw outstanding deliveries, keep closed obligations and history, hold live questions as escalated and hold every live task as uncertain. This includes untimed queued tasks. Preserve visibility, attempts and evidence. Fence sessions and leases, advance allocation floors, clear grants and rotate room credentials. An interrupted installation rebuilds under the same identity. Selection happens in one catalog transaction. Review post-cut exceptions before resume. Require a fresh operator snapshot and evidence covering the full external attempt history for retry.
 
 - **Retention & backup:** Rooms transition `active → suspended → archived → deleted`. Backups MUST snapshot `meta.db` and `rooms/<room_id>/em.db` consistently (via SQLite online backup / WAL checkpoint) and record an explicit restore marker so restored uncertain obligations never auto-repeat (Conformance `R20`).
 - **Observability:** Emit structured audit events (excluding message bodies and credentials) plus counters for active rooms, online/disconnected/evicted sessions, AuthZ denials, lease expirations, journal reconciliations, and rate-limit hits.

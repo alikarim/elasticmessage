@@ -3,6 +3,7 @@ mod directory;
 mod journal;
 mod managed;
 mod operator;
+mod snapshot;
 mod witness;
 use crate::{EvidencePolicy, RetryContext, RetryProof, rpc::Answer};
 pub(crate) use directory::Directory;
@@ -215,7 +216,7 @@ impl Registry {
                     params![recipient, json!(senders).to_string()],
                 )?;
                 tx.commit()?;
-                self.record_meta(key, &Value::Null)?;
+                self.record_meta(key, &Value::Null, None)?;
                 Value::Null
             }
         };
@@ -499,6 +500,24 @@ impl Registry {
         {
             return Err(Failure::Denied);
         }
+        if let Some(t) = self.tracker() {
+            let id: i64 = self
+                .meta
+                .query_row(
+                    "SELECT lease_id FROM leases WHERE session_id=?",
+                    [&n.session_id],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or(Failure::Denied)?;
+            if t.access(|db| {
+                Ok(db
+                    .prepare("SELECT 1 FROM restores WHERE inc=? AND lease>=?")?
+                    .exists(params![t.inc, id])?)
+            })? {
+                return Err(Failure::Denied);
+            }
+        }
         let name: String = self
             .meta
             .query_row(
@@ -538,7 +557,7 @@ impl Registry {
             return Err(Failure::RateLimited);
         }
         let result = json!({"note_id":id});
-        self.record_meta(key, &result)?;
+        self.record_meta(key, &result, None)?;
         Ok(result)
     }
 }

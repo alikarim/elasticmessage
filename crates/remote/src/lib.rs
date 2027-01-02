@@ -7,8 +7,8 @@ mod room;
 mod rpc;
 mod store;
 pub use store::{
-    Change, Limits, LocalRoomStore, Receipt, Revocation, RoomPermit, RoomPolicy, RoomStore,
-    StorePolicy, Transition,
+    Change, Limits, LocalRoomStore, OfflineRestore, Receipt, RecoveryItem, Revocation, RoomPermit,
+    RoomPolicy, RoomStore, StorePolicy, Transition,
 };
 mod transport;
 

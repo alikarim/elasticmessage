@@ -428,6 +428,15 @@ impl Registry {
             {
                 return Err(Failure::Unavailable);
             }
+            if let Some(t) = self.tracker() {
+                t.access(|db| {
+                    db.execute(
+                        "UPDATE floors SET clock=?1 WHERE room=?2 AND clock<?1",
+                        params![next, t.id],
+                    )?;
+                    Ok(())
+                })?;
+            }
             self.now_ms = next;
             self.elapsed_ms = elapsed;
         }

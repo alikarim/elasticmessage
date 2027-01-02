@@ -338,7 +338,7 @@ impl Room {
         &self,
         access: Access,
         reservation: Arc<()>,
-        draft: Draft,
+        mut draft: Draft,
     ) -> Result<Answer, Failure> {
         self.run(move |s| {
             let _hold = reservation;
@@ -350,6 +350,7 @@ impl Room {
                         return Err(Failure::Denied);
                     }
                 }
+                reg.reserve_message(&mut draft, from)?;
             }
             s.check(&access)?;
             Ok(send(s, from, draft))

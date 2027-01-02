@@ -449,7 +449,19 @@ impl Registry {
                      VALUES(?,?,?,?,?)",
                     params![id, self.room, name, owner, mode],
                 )?;
-                db.execute("INSERT INTO epoch_floor VALUES(?,0)", [id])?;
+                let floor = if let Some(t) = self.tracker() {
+                    t.access(|db| {
+                        Ok(db
+                            .query_row("SELECT epoch FROM restores WHERE inc=?", [&t.inc], |r| {
+                                r.get::<_, i64>(0)
+                            })
+                            .optional()?
+                            .unwrap_or(0))
+                    })?
+                } else {
+                    0
+                };
+                db.execute("INSERT INTO epoch_floor VALUES(?,?)", params![id, floor])?;
             }
             Intent::Retire {
                 id,

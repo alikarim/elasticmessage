@@ -34,6 +34,7 @@ impl Inner {
             .map_or_else(|| Box::new(DenyAll) as Box<dyn EvidencePolicy>, |f| f());
         let path = r.path(self);
         let mut dir = Directory::open(&r.id, &path, mode, evidence, Some(&r.inc), ticket)?;
+        dir.tracker = Some(Tracker::new(self, r));
         dir.health = Some(self.healthy.clone());
         let broker = Broker::open(&path.join("em.db")).map_err(|_| Failure::Unavailable)?;
         dir.validate()?;
@@ -157,6 +158,8 @@ impl Inner {
             if r.owner != self.policy.rooms[&id].owner {
                 return Err(Failure::Unavailable);
             }
+            self.recover_image(&r)?;
+            let r = self.record(&id)?.ok_or(Failure::Unavailable)?;
             self.resume_action(&r, &mut local)?;
             let r = self.record(&id)?.ok_or(Failure::Unavailable)?;
             if r.state == "active" {
