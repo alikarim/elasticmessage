@@ -42,7 +42,7 @@ pub struct Snapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub requests: Option<Vec<Value>>,
 }
-trait Query {
+pub(super) trait Query {
     async fn query(&self, m: &str, p: Value) -> Result<Value>;
 }
 impl Query for Remote {
@@ -114,7 +114,7 @@ async fn scan(c: &impl Query, f: Option<&Fence<'_>>) -> Result<Snapshot> {
     }
     Err(Error::Changed)
 }
-async fn outstanding(c: &impl Query, f: &Fence<'_>) -> Result<Vec<Value>> {
+pub(super) async fn outstanding(c: &impl Query, f: &Fence<'_>) -> Result<Vec<Value>> {
     let mut after = 0;
     let mut requests = Vec::new();
     loop {

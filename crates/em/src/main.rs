@@ -60,7 +60,7 @@ fn main() {
     unsafe { std::env::remove_var("EM_COMPOSER") };
     let mut a: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(feature = "remote-client")]
-    if matches!(a.first().map(String::as_str), Some("connect" | "--server")) {
+    if remote::selected(&a) {
         if let Err(e) = remote::command(&a) {
             eprintln!("em remote: {e}");
             std::process::exit(2);

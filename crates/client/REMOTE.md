@@ -1,6 +1,6 @@
 # Connecting to a managed room
 
-The optional client can observe a room, send information, ask a question, cancel its own question and recover a send after a lost reply. The [managed server](../remote/README.md) runs separately. This client does not register participants, run agents, renew leases, retry tasks or make operator decisions.
+The optional client can observe a room, send information, ask a question, cancel its own question and recover a send after a lost reply. The [managed server](../remote/README.md) runs separately. An agent profile can supervise a local host and renew its room lease. Registration, eviction and operator decisions stay with the server operator.
 
 ## Build
 
@@ -67,12 +67,36 @@ Only one outstanding logical send is admitted per binding. Aliases sharing the b
 
 `watch` emits JSON snapshots. It permits five transient reconnects with increasing delay and a full resync. Policy closure and authentication errors stop the watcher. The response bound is 512 KiB per assembled message and the request bound is 256 KiB. Up to six ordinary calls share a socket. Outstanding request data is limited to 2 MiB with at most 64 queued calls. The client's one-shot commands use HTTPS.
 
+## Foreground agents
+
+Provision an agent participant, a dedicated host and a bearer with room read, send and supervision rights. The profile probes read access. Only a successful open establishes the participant. Use the same host slot across aliases for the same host and room. This is a local label. The server authorizes the actual host and can replace a competing connection.
+
+```sh
+em connect lab --url https://localhost:9443 --room review_A \
+  --incarnation inc_123456789ABC --ca /trusted/room-ca.der \
+  --mode agent --name worker --host-slot laptop
+em --server lab run claude --tasks-from lead
+em --server lab pending
+em --server lab stop
+em --server lab run claude --replace --tasks-from lead
+em --server lab reconcile op_123456789ABC --note-fd 4
+```
+
+- Run `claude` for hook and MCP callbacks. `run mcp -- PROGRAM ARGS` runs a foreground MCP host configured to launch this same `em mcp` as a descendant. The plain MCP adapter accepts questions and information only. External attach, resume, worktrees, pairing, local broker commands and other agent adapters are unavailable through this entry point.
+- Omit `--tasks-from` to send an explicit empty list, or give distinct comma-separated names. The server also checks grants. New grants require a new session. A revocation applies immediately to the next send.
+- The launcher waits for a recorded open, a heartbeat on that exact lease and a fresh room scan. The private callback socket accepts one request per connection from the live process tree. A same-user process with local OS access remains within the trust boundary. Process groups and start checks do not sandbox tools or track a detached external effect.
+- Heartbeats normally run every five seconds. On interruption the supervisor holds callbacks until it rechecks the host, renews the original lease and refreshes the room. The server controls the 20-second presence and 300-second eviction deadlines. A policy close stops the launch. The exit path records the original stop key and fence before sending the stop.
+- After a crash, verify the prior process group is gone. Use `stop` to settle a known pending session. A missing open reply after local launch loss stays on hold for operator investigation and confirmed expiry or eviction. Do not discard the journal or start a competing profile. An unauthorized or ambiguous response supplies no replacement authority.
+- Use `--replace` only after the supervisor confirms lease loss with the original incarnation and a correlated stale heartbeat. Inspect pending obligations and effects first. A replacement requires a higher epoch. A prior accepted action is not permission to repeat work. The terminal start check supplied by the agent tool consumes a durable one-use permission. A failed check or missing result means stop and inspect. Keep the original request ID as the target deduplication key where supported.
+- For a late outcome, find the external action ID in `pending`. Feed a nonblank UTF-8 note of at most 4,000 characters without NUL through a separate inherited pipe, then close it. Use the same note and ID to recover a missing acknowledgement. The journal preserves a distinct append key. The server requires the terminal session, matching attempt and claim. Evidence leaves the operator decision open. Treat unresolved journal payloads and notes as private data.
+
 ## Local verification
 
 ```sh
 cargo test --locked -p em-client --features remote-client
 cargo test --locked -p em --features remote-client --bin em --test packages
 cargo test --locked -p em --features remote,remote-client --test remote_client
+cargo test --locked -p em --features remote,remote-client,test-clock --test remote_client lease_deadlines_and_reconnect
 ```
 
-The integration fixture uses Python 3, OpenSSL, a temporary CA, a disposable managed store and synthetic credentials. It includes negative TLS cases, a lost reply after commit and checks on the live SQLite sidecars. No public server or live agent is required.
+The integration fixture uses Python 3, OpenSSL, a temporary CA, a disposable managed store and synthetic credentials. It includes negative TLS cases, a lost reply after commit and checks on the live SQLite sidecars. The supervision fixture exercises real callbacks with a stand-in host. It requires no live provider or public server. Set `EM_STOP_SAMPLES=100` to repeat the exit timing measurement.

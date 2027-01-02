@@ -131,6 +131,13 @@ pub(super) fn decode(mut v: Value, id: u64, code: u16) -> Result<Value> {
 }
 impl Remote {
     pub(super) async fn http(&self, call: Option<(u64, String)>) -> Result<Value> {
+        self.exchange(call, None).await
+    }
+    pub(super) async fn exchange(
+        &self,
+        call: Option<(u64, String)>,
+        note: Option<(&str, String)>,
+    ) -> Result<Value> {
         tokio::time::timeout(DEADLINE, async {
             let tls = tls::dial(&self.profile, &self.connector).await?;
             let (mut tx, conn) = http1::Builder::new()
@@ -152,6 +159,23 @@ impl Remote {
                         .header(CONTENT_TYPE, "application/json")
                         .body(Full::new(Bytes::from(s))),
                 ),
+                None if note.is_some() => {
+                    let (key, body) = note.ok_or(Error::Protocol)?;
+                    if body.len() > self.request {
+                        return Err(Error::TooLarge);
+                    }
+                    (
+                        None,
+                        request
+                            .method("POST")
+                            .uri(format!("/v0.3/rooms/{}/reconciliation", self.profile.room))
+                            .header(AUTHORIZATION, self.credential.header())
+                            .header("X-EM-Incarnation", &self.profile.incarnation)
+                            .header("Idempotency-Key", key)
+                            .header(CONTENT_TYPE, "application/json")
+                            .body(Full::new(Bytes::from(body))),
+                    )
+                }
                 None => (
                     None,
                     request
