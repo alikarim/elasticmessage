@@ -38,6 +38,10 @@ pub struct HostScopes {
 
 pub trait Authenticator: Send + 'static {
     fn resolve(&self, credential: &Credential) -> Option<&Principal>;
+    /// Stable subject of a dedicated operator:decide credential.
+    fn operator_subject(&self, _credential: &Credential) -> Option<&str> {
+        None
+    }
     fn host_scopes(&self, _credential: &Credential) -> HostScopes {
         HostScopes::default()
     }
@@ -64,6 +68,13 @@ pub enum Role {
 
 pub trait Authorizer: Send + 'static {
     fn role(&self, account: &str) -> Option<Role>;
+    fn room_owner_may_decide(&self) -> bool {
+        false
+    }
+    /// Increment on any change to the room's operator policy.
+    fn decision_revision(&self) -> u64 {
+        0
+    }
     fn owns_history(&self, account: &str, name: &str) -> bool;
     fn revoke(&mut self, account: &str);
 }
@@ -119,5 +130,39 @@ impl Policy {
         } else {
             Err(Failure::Denied)
         }
+    }
+}
+
+/// The provider is local and synchronous. It must bind the reference to
+/// this exact reviewed request and keep its guarantee through redispatch.
+pub struct RetryContext<'a> {
+    pub room: &'a str,
+    pub operator: &'a str,
+    pub obligation: &'a str,
+    pub debtor: &'a str,
+    pub attempt: u64,
+    pub snapshot: &'a str,
+}
+pub enum RetryProof {
+    /// The target enforces one effect key across the old and new attempts.
+    Dedup { effect_key: String },
+    /// A durable barrier covers old hosts AND in-flight calls. The negative
+    /// observation must be strictly later in the provider's ordered history.
+    QuiescentThenAbsent {
+        barrier: String,
+        quiescent_at: u64,
+        absent_at: u64,
+    },
+}
+pub trait EvidencePolicy: Send + 'static {
+    /// Verification must be repeatable. The worker checks the proof before
+    /// and after preparing a new retry, and does not redispatch on recovery.
+    /// Return None for stale, unbound, untrusted or no-longer-guarded evidence.
+    fn verify(&self, context: &RetryContext<'_>, reference: &str) -> Option<RetryProof>;
+}
+pub struct DenyAll;
+impl EvidencePolicy for DenyAll {
+    fn verify(&self, _: &RetryContext<'_>, _: &str) -> Option<RetryProof> {
+        None
     }
 }

@@ -56,6 +56,7 @@ impl Failure {
         match self {
             Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Denied | Self::StaleEpoch => StatusCode::FORBIDDEN,
+            Self::Conflict | Self::NotApplied => StatusCode::CONFLICT,
             Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
@@ -123,6 +124,16 @@ async fn capabilities(State(c): State<Connection>) -> Response {
             );
         }
     }
+    if c.room.durable {
+        if c.room.run(|_| Ok(())).await.is_err() {
+            return Failure::Unavailable.into_response();
+        }
+        caps["operation_id"] = json!(true);
+        caps["methods"]
+            .as_array_mut()
+            .expect("methods")
+            .extend(["request.inspect", "request.retry", "request.close"].map(Value::from));
+    }
     response(StatusCode::OK, caps.to_string())
 }
 
@@ -153,6 +164,24 @@ async fn login(
     c.room.login(room, Credential::bearer(secret)?).await
 }
 
+fn idempotency(headers: &HeaderMap) -> Result<Option<String>, Failure> {
+    let mut keys = headers.get_all("idempotency-key").iter();
+    let key = keys
+        .next()
+        .map(|v| {
+            v.to_str()
+                .ok()
+                .filter(|s| em_protocol::id_ok(s, "op_"))
+                .map(str::to_owned)
+                .ok_or(Failure::Denied)
+        })
+        .transpose()?;
+    if keys.next().is_some() {
+        return Err(Failure::Denied);
+    }
+    Ok(key)
+}
+
 async fn rpc(
     State(c): State<Connection>,
     Path(room): Path<String>,
@@ -165,7 +194,10 @@ async fn rpc(
         .await
         .map_err(|_| Failure::Unavailable)?
         .map_err(|_| Failure::TooLarge)?;
-    let result = c.room.dispatch(&access, &bytes).await;
+    let result = c
+        .room
+        .dispatch_key(&access, &bytes, idempotency(&headers)?)
+        .await;
     if result.failure.is_none() {
         c.room.run(move |s| s.check(&access)).await?;
     }
@@ -180,12 +212,13 @@ async fn control(
     body: Body,
 ) -> Result<Response, Failure> {
     let access = login(&c, &path["room"], &uri, &headers).await?;
+    let mut key = idempotency(&headers)?;
     let action = if let Some(sid) = path.get("session") {
         Control::Evict(sid.clone())
     } else if uri.path().ends_with("/participants") {
         Control::Participants
     } else {
-        Control::Reconcile
+        Control::Reconcile(key.take())
     };
     let raw = timeout(IO, to_bytes(body, MAX_REQUEST))
         .await
@@ -193,12 +226,15 @@ async fn control(
         .map_err(|_| Failure::TooLarge)?;
     let text = std::str::from_utf8(&raw).map_err(|_| Failure::Denied)?;
     em_protocol::read(text).map_err(|_| Failure::Denied)?;
-    let args = crate::rpc::unique_params(&mut serde_json::Deserializer::from_str(text))
+    let mut args = crate::rpc::unique_params(&mut serde_json::Deserializer::from_str(text))
         .map_err(|_| Failure::Denied)?;
+    crate::rpc::merge_key(&mut args, key)?;
+    let who = access.clone();
     let result = c
         .room
-        .run(move |s| agent::control(s, &access, action, args))
+        .run(move |s| agent::control(s, &who, action, args))
         .await?;
+    c.room.run(move |s| s.check(&access)).await?;
     Ok(response(StatusCode::OK, result.to_string()))
 }
 

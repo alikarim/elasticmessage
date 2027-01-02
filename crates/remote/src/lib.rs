@@ -8,8 +8,10 @@ mod rpc;
 mod transport;
 
 pub use auth::{
-    Authenticator, Authorizer, Credential, HostScopes, Membership, Principal, Role, Tokens,
+    Authenticator, Authorizer, Credential, DenyAll, EvidencePolicy, HostScopes, Membership,
+    Principal, RetryContext, RetryProof, Role, Tokens,
 };
+pub use leases::{AuditEvent, AuditKind, OpenMode};
 pub use room::Room;
 pub use tokio_rustls::rustls;
 pub use transport::serve;
@@ -18,6 +20,8 @@ pub use transport::serve;
 pub enum Failure {
     Unauthenticated,
     Denied,
+    Conflict,
+    NotApplied,
     StaleEpoch,
     TooLarge,
     RateLimited,

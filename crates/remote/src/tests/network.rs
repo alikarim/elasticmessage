@@ -135,6 +135,9 @@ impl Server {
     }
 
     async fn http(&self, path: &str, token: &str, body: &str) -> (u16, Value) {
+        self.http_header(path, token, body, "").await
+    }
+    async fn http_header(&self, path: &str, token: &str, body: &str, extra: &str) -> (u16, Value) {
         let mut conn = self.connect().await;
         let method = if body.is_empty() { "GET" } else { "POST" };
         let auth = if token.is_empty() {
@@ -143,7 +146,7 @@ impl Server {
             format!("Authorization: Bearer {token}\r\n")
         };
         let request = format!(
-            "{method} {path} HTTP/1.1\r\nHost: localhost\r\n{auth}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "{method} {path} HTTP/1.1\r\nHost: localhost\r\n{auth}{extra}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         );
         conn.write_all(request.as_bytes()).await.unwrap();
